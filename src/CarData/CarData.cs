@@ -1,0 +1,1253 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using GameReaderCommon;
+using SimHub.Plugins;
+
+namespace User.CarDataPlugin
+{
+    /// <summary>
+    /// SimHub plugin "Car Data & Effects":
+    /// manages vehicles, engine presets and vehicle classes (saved automatically in its own JSON files),
+    /// exposes the fully computed engine data as individual CarData.* properties and provides the
+    /// two JavaScript formulas (gain and frequency) for a ShakeIt custom effect via the clipboard.
+    /// </summary>
+    [PluginDescription("Vehicle and engine data for realistic engine vibrations in a ShakeIt custom effect")]
+    [PluginAuthor("Lars")]
+    [PluginName("Car Data & Effects")]
+    public class CarData : IPlugin, IDataPlugin, IWPFSettingsV2
+    {
+        // Names of the settings files: PluginsData\Common\CarData.<Name>.json
+        // Vehicles have one file per simulation: CarData.Vehicles.<Simulation>.json
+        private const string StorePrefix = "CarData.";
+        private const string StoreVehicles = "Vehicles";
+        private const string StoreEngines = "Engines";
+        private const string StoreClasses = "Classes";
+        private const string StoreSettings = "Settings";
+        private const int MaxBackupVersions = 10;
+
+        private readonly object _sync = new object();
+
+        private readonly ObservableCollection<SimVehicleList> _simLists = new ObservableCollection<SimVehicleList>();
+        // List of the simulation selected in SimHub; empty and never saved until the simulation is known.
+        private SimVehicleList _activeList = new SimVehicleList();
+        private readonly ObservableCollection<EnginePreset> _engines = new ObservableCollection<EnginePreset>();
+        private readonly ObservableCollection<CarClass> _classes = new ObservableCollection<CarClass>();
+        private readonly PluginSettings _settings = new PluginSettings();
+
+        private volatile ActiveEngineData _active = new ActiveEngineData();
+        private volatile bool _initialized;
+        private bool _resolutionDirty = true;
+        private DataPart _dirtyParts = DataPart.None;
+        private bool _propertiesAttached;
+        private ImageSource _pictureIcon;
+
+        // Live information from the game (updated in DataUpdate)
+        private bool _gameRunning;
+        private bool _engineIgnitionOn;
+        private bool _engineStarted;
+        private string _liveCarId = "";
+        private string _liveCarModel = "";
+        private string _liveCarClass = "";
+        private double _liveMaxRpm;
+        private double _liveRpms;
+        private DateTime _lastErrorLogUtc = DateTime.MinValue;
+
+        // Automatic detection of new sim cars (used on the UI thread only)
+        private readonly NewCarPromptTracker _promptTracker = new NewCarPromptTracker();
+        private DispatcherTimer _carWatchTimer;
+        private NewVehiclePopup _popup;
+
+        public PluginManager PluginManager { get; set; }
+
+        public ImageSource PictureIcon
+        {
+            get
+            {
+                if (_pictureIcon != null) { return _pictureIcon; }
+                try
+                {
+                    using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ev-icon.png"))
+                    {
+                        if (stream == null) { return null; }
+                        using (var bitmap = new System.Drawing.Bitmap(stream))
+                        {
+                            _pictureIcon = this.ToIcon(bitmap);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    LogWarn("Icon could not be loaded: " + ex.Message);
+                }
+                return _pictureIcon;
+            }
+        }
+
+        public string LeftMenuTitle
+        {
+            get { return "Car Data & Effects"; }
+        }
+
+        // ---------- Data access for the UI ----------
+
+        /// <summary>Vehicle lists of all known simulations, sorted by name.</summary>
+        public ObservableCollection<SimVehicleList> SimLists { get { return _simLists; } }
+
+        /// <summary>Vehicle list of the simulation selected in SimHub; the only one used for properties, effect and popup.</summary>
+        public SimVehicleList ActiveList { get { return _activeList; } }
+
+        /// <summary>The simulation selected in SimHub has changed (raised on the UI thread).</summary>
+        public event EventHandler ActiveListChanged;
+
+        public ObservableCollection<EnginePreset> Engines { get { return _engines; } }
+        public ObservableCollection<CarClass> Classes { get { return _classes; } }
+        public PluginSettings Settings { get { return _settings; } }
+
+        /// <summary>Most recently resolved data of the active vehicle.</summary>
+        public ActiveEngineData Current { get { return _active; } }
+
+        // ---------- Lifecycle ----------
+
+        public void Init(PluginManager pluginManager)
+        {
+            try
+            {
+                if (pluginManager != null) { PluginManager = pluginManager; }
+                // As usual for SimHub, language files live in the "Languages" folder of the SimHub installation.
+                Loc.Initialize(GetLanguagesDirectory());
+                Loc.LanguageChanged -= Loc_LanguageChanged;
+                Loc.LanguageChanged += Loc_LanguageChanged;
+                DataPart missing;
+                lock (_sync)
+                {
+                    missing = LoadAllLocked();
+                    _resolutionDirty = true;
+                }
+                EnsureResolved();
+                RefreshSimulation();
+
+                if (!_propertiesAttached)
+                {
+                    AttachProperties();
+                    _propertiesAttached = true;
+                }
+
+                _initialized = true;
+                StartCarWatch();
+
+                if (missing != DataPart.None)
+                {
+                    // First run: write the defaults to files right away
+                    // so that the stored data is visible from the start.
+                    try { SaveAll(); }
+                    catch (Exception ex) { LogWarn("Default files could not be written: " + ex.Message); }
+                }
+
+                LogInfo(string.Format(CultureInfo.InvariantCulture,
+                    "initialized: {0} simulations, {1} vehicles, {2} engines, {3} classes, range {4}-{5} Hz, language {6} (SimHub {7}), storage: {8}",
+                    _simLists.Count, AllVehicles().Count(), _engines.Count, _classes.Count, _settings.FrequencyMinHz, _settings.FrequencyMaxHz,
+                    Loc.CurrentLanguageCode, Loc.SimHubLanguageCode, GetStorageDirectory()));
+            }
+            catch (Exception ex)
+            {
+                LogError("Init failed: " + ex);
+            }
+        }
+
+        public void DataUpdate(PluginManager pluginManager, ref GameData data)
+        {
+            if (!_initialized) { return; }
+            try
+            {
+                var running = data != null && data.GameRunning;
+                var carId = "";
+                var carModel = "";
+                var carClass = "";
+                var engineIgnitionOn = false;
+                var engineStarted = false;
+                double maxRpm = 0;
+                double rpms = 0;
+
+                if (running)
+                {
+                    var nd = data.NewData;
+                    if (nd != null)
+                    {
+                        carId = (nd.CarId ?? "").Trim();
+                        carModel = (nd.CarModel ?? "").Trim();
+                        carClass = (nd.CarClass ?? "").Trim();
+                        maxRpm = nd.MaxRpm;
+                        if (double.IsNaN(maxRpm) || double.IsInfinity(maxRpm) || maxRpm < 0) { maxRpm = 0; }
+                        // Same value as the property DataCorePlugin.GameData.Rpms.
+                        rpms = nd.Rpms;
+                        if (double.IsNaN(rpms) || double.IsInfinity(rpms) || rpms < 0) { rpms = 0; }
+                        // Same value as the property DataCorePlugin.GameData.EngineIgnitionOn (1 = ignition on).
+                        engineIgnitionOn = nd.EngineIgnitionOn == 1;
+                        // Same value as the property DataCorePlugin.GameData.EngineStarted (1 = engine running).
+                        engineStarted = nd.EngineStarted == 1;
+                    }
+                }
+
+                var changed = false;
+                lock (_sync)
+                {
+                    if (!running)
+                    {
+                        if (_gameRunning || _liveCarId.Length > 0 || _liveCarModel.Length > 0 || _liveCarClass.Length > 0 || _liveMaxRpm != 0)
+                        {
+                            _gameRunning = false;
+                            _liveCarId = "";
+                            _liveCarModel = "";
+                            _liveCarClass = "";
+                            _liveMaxRpm = 0;
+                            changed = true;
+                        }
+                    }
+                    else if (carId.Length > 0 || carModel.Length > 0)
+                    {
+                        if (!_gameRunning
+                            || !string.Equals(carId, _liveCarId, StringComparison.Ordinal)
+                            || !string.Equals(carModel, _liveCarModel, StringComparison.Ordinal)
+                            || !string.Equals(carClass, _liveCarClass, StringComparison.Ordinal)
+                            || Math.Abs(maxRpm - _liveMaxRpm) > 0.01)
+                        {
+                            _gameRunning = true;
+                            _liveCarId = carId;
+                            _liveCarModel = carModel;
+                            _liveCarClass = carClass;
+                            _liveMaxRpm = maxRpm;
+                            changed = true;
+                        }
+                    }
+                    else if (!_gameRunning)
+                    {
+                        // The game is running but currently provides no car data (e.g. in a menu):
+                        // keep the last known car data.
+                        _gameRunning = true;
+                        changed = true;
+                    }
+
+                    _liveRpms = running ? rpms : 0;
+                    _engineIgnitionOn = engineIgnitionOn;
+                    _engineStarted = engineStarted;
+                    if (changed) { _resolutionDirty = true; }
+                }
+
+                if (changed) { EnsureResolved(); }
+            }
+            catch (Exception ex)
+            {
+                LogErrorThrottled("DataUpdate: " + ex.Message);
+            }
+        }
+
+        public void End(PluginManager pluginManager)
+        {
+            try
+            {
+                _initialized = false;
+                Loc.LanguageChanged -= Loc_LanguageChanged;
+                if (_carWatchTimer != null) { _carWatchTimer.Stop(); }
+                ClosePopupSilently();
+                _promptTracker.Reset();
+                SaveAll();
+                LogInfo("stopped, all data saved.");
+            }
+            catch (Exception ex)
+            {
+                LogError("End: " + ex.Message);
+            }
+        }
+
+        /// <summary>Rebuilds standard names and translated values such as ActiveSource after a language change.</summary>
+        private void Loc_LanguageChanged(object sender, EventArgs e)
+        {
+            DataEdited(LocalizeStandardNames());
+        }
+
+        /// <summary>
+        /// Shows the standard names of engine presets and classes in the active language.
+        /// Names changed by the user are left untouched. Returns the changed parts.
+        /// </summary>
+        private DataPart LocalizeStandardNames()
+        {
+            var changed = DataPart.None;
+            foreach (var e in _engines)
+            {
+                var name = EngineModel.LocalizedStandardName("Default_Engine_", e.Id, e.Name);
+                if (name != e.Name) { e.Name = name; changed |= DataPart.Engines; }
+            }
+            foreach (var c in _classes)
+            {
+                var name = EngineModel.LocalizedStandardName("Default_Class_", c.Id, c.Name);
+                if (name != c.Name) { c.Name = name; changed |= DataPart.Classes; }
+            }
+            return changed;
+        }
+
+        public Control GetWPFSettingsControl(PluginManager pluginManager)
+        {
+            if (pluginManager != null) { PluginManager = pluginManager; }
+            return new CarDataControl(this);
+        }
+
+        // ---------- Properties for SimHub / ShakeIt ----------
+
+        private void AttachProperties()
+        {
+            // Fully computed engine data: basis of the two ShakeIt formulas, free to use in other effects
+            this.AttachDelegate("ActiveCylinders", () => _active.Cylinders);
+            this.AttachDelegate("ActiveLayout", () => _active.Layout);
+            this.AttachDelegate("ActiveIsElectric", () => _active.IsElectric);
+            this.AttachDelegate("ActiveIdleRpm", () => _active.IdleRpm);
+            this.AttachDelegate("ActiveMaxRpm", () => _active.MaxRpm);
+            this.AttachDelegate("ActiveRoughness", () => _active.Roughness);
+            this.AttachDelegate("ActiveGainIdle", () => _active.GainIdle);
+            this.AttachDelegate("ActiveGainMaxRpm", () => _active.GainMaxRpm);
+            this.AttachDelegate("ActiveGainLoad", () => _active.GainLoad);
+            this.AttachDelegate("ActiveGainOverrun", () => _active.GainOverrun);
+            this.AttachDelegate("ActiveGain", () => _active.ClassGainPercent);
+
+            // Names and origin (for displays and dashboards)
+            this.AttachDelegate("ActiveVehicleId", () => _active.VehicleId);
+            this.AttachDelegate("ActiveVehicleName", () => _active.VehicleName);
+            this.AttachDelegate("ActiveEngineName", () => _active.EngineName);
+            this.AttachDelegate("ActiveClassId", () => _active.ClassId);
+            this.AttachDelegate("ActiveClassName", () => _active.ClassName);
+            this.AttachDelegate("ActiveSource", () => _active.Source);
+
+            // Frequency range (page 2)
+            this.AttachDelegate("FrequencyMinHz", () => _settings.FrequencyMinHz);
+            this.AttachDelegate("FrequencyMaxHz", () => _settings.FrequencyMaxHz);
+
+            // Live information from the game
+            this.AttachDelegate("GameRunning", () => _gameRunning);
+            this.AttachDelegate("GameCarId", () => _liveCarId);
+            this.AttachDelegate("GameCarModel", () => _liveCarModel);
+            this.AttachDelegate("GameCarClass", () => _liveCarClass);
+            this.AttachDelegate("GameMaxRpm", () => _liveMaxRpm);
+        }
+
+        // ---------- Formulas ----------
+
+        /// <summary>Returns the gain formula (result 0..100).</summary>
+        public string GetGainScript()
+        {
+            return FormulaGenerator.BuildGainScript();
+        }
+
+        /// <summary>Returns the frequency formula (result in Hz).</summary>
+        public string GetFrequencyScript()
+        {
+            return FormulaGenerator.BuildFrequencyScript();
+        }
+
+        // ---------- Loading / saving ----------
+
+        private T ReadStore<T>(string name) where T : class
+        {
+            try
+            {
+                return this.ReadCommonSettings<T>(name, () => null);
+            }
+            catch (Exception ex)
+            {
+                LogWarn("File " + name + " could not be read: " + ex.Message);
+                return null;
+            }
+        }
+
+        private static string GetLanguagesDirectory()
+        {
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Languages");
+        }
+
+        /// <summary>Loads all vehicle lists from their files.</summary>
+        private void LoadSimListsLocked()
+        {
+            _simLists.Clear();
+            _activeList = new SimVehicleList();
+            var directory = GetStorageDirectory();
+            if (directory.Length == 0 || !Directory.Exists(directory)) { return; }
+
+            foreach (var file in Directory.GetFiles(directory, StorePrefix + StoreVehicles + ".*.json").OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+            {
+                var storeName = Path.GetFileNameWithoutExtension(file).Substring(StorePrefix.Length);
+                var list = ReadStore<SimVehicleList>(storeName);
+                if (list == null) { continue; }
+                while (list.Vehicles.Remove(null)) { }
+
+                // Files created by hand may lack the header fields.
+                var nameFromFile = storeName.Substring(StoreVehicles.Length + 1);
+                if (string.IsNullOrWhiteSpace(list.Simulation)) { list.Simulation = nameFromFile; }
+                if (string.IsNullOrWhiteSpace(list.Name)) { list.Name = nameFromFile; }
+                list.StoreName = storeName;
+                list.IsDirty = false;
+
+                if (FindSimListLocked(list.Simulation) != null)
+                {
+                    LogWarn("File " + storeName + " ignored: there already is a list for simulation " + list.Simulation);
+                    continue;
+                }
+                InsertSimListLocked(list);
+            }
+        }
+
+        private SimVehicleList FindSimListLocked(string simulation)
+        {
+            return _simLists.FirstOrDefault(x => EngineModel.SameKey(x.Simulation, simulation));
+        }
+
+        private void InsertSimListLocked(SimVehicleList list)
+        {
+            var index = _simLists.Count(x => string.Compare(x.Name, list.Name, StringComparison.CurrentCultureIgnoreCase) <= 0);
+            _simLists.Insert(index, list);
+        }
+
+        /// <summary>Loads all files into the existing collections/settings. Returns the missing parts.</summary>
+        private DataPart LoadAllLocked()
+        {
+            var missing = DataPart.None;
+
+            var loadedSettings = ReadStore<PluginSettings>(StoreSettings);
+            if (loadedSettings == null)
+            {
+                missing |= DataPart.Settings;
+                loadedSettings = new PluginSettings();
+            }
+            var range = EngineModel.NormalizeRange(loadedSettings.FrequencyMinHz, loadedSettings.FrequencyMaxHz);
+            _settings.SetFrequencyRange(range[0], range[1]);
+
+            var engineStore = ReadStore<EngineStore>(StoreEngines);
+            _engines.Clear();
+            if (engineStore == null)
+            {
+                missing |= DataPart.Engines;
+                foreach (var e in EngineModel.CreateDefaultEngines()) { _engines.Add(e); }
+            }
+            else if (engineStore.Engines != null)
+            {
+                foreach (var e in engineStore.Engines) { if (e != null) { _engines.Add(e); } }
+            }
+
+            var classStore = ReadStore<ClassStore>(StoreClasses);
+            _classes.Clear();
+            if (classStore == null)
+            {
+                missing |= DataPart.Classes;
+                foreach (var c in EngineModel.CreateDefaultClasses()) { _classes.Add(c); }
+            }
+            else if (classStore.Classes != null)
+            {
+                foreach (var c in classStore.Classes) { if (c != null) { _classes.Add(c); } }
+            }
+
+            LoadSimListsLocked();
+
+            // Normalize references maintained by hand (name instead of ID) to the matching ID.
+            foreach (var v in AllVehicles())
+            {
+                if (!string.IsNullOrWhiteSpace(v.Engine) && !_engines.Any(e => EngineModel.SameKey(e.Id, v.Engine)))
+                {
+                    var byName = _engines.FirstOrDefault(e => EngineModel.SameKey(e.Name, v.Engine));
+                    if (byName != null) { v.Engine = byName.Id ?? ""; }
+                }
+                if (!string.IsNullOrWhiteSpace(v.CarClass) && !_classes.Any(c => EngineModel.SameKey(c.Id, v.CarClass)))
+                {
+                    var byName = _classes.FirstOrDefault(c => EngineModel.SameKey(c.Name, v.CarClass));
+                    if (byName != null) { v.CarClass = byName.Id ?? ""; }
+                }
+            }
+
+            // Only after the references have been normalized, as they may contain the previous names.
+            _dirtyParts |= LocalizeStandardNames();
+
+            return missing;
+        }
+
+        /// <summary>Marks a change for saving (auto-save) and recomputes the active engine data.</summary>
+        public void DataEdited(DataPart part)
+        {
+            lock (_sync)
+            {
+                _dirtyParts |= part & DataPart.All;
+                _resolutionDirty = true;
+            }
+            EnsureResolved();
+        }
+
+        /// <summary>Immediately saves the given parts to their JSON files if they are marked as changed.</summary>
+        public void SaveParts(DataPart parts)
+        {
+            DataPart pending;
+            lock (_sync)
+            {
+                pending = parts & _dirtyParts;
+                if (pending == DataPart.None) { return; }
+                _dirtyParts &= ~pending;
+            }
+            try
+            {
+                SaveCore(pending);
+            }
+            catch
+            {
+                lock (_sync) { _dirtyParts |= pending; }
+                throw;
+            }
+        }
+
+        /// <summary>Saves engines, classes and settings regardless of pending changes, and all changed vehicle lists.</summary>
+        public void SaveAll()
+        {
+            lock (_sync) { _dirtyParts = DataPart.All; }
+            SaveParts(DataPart.All);
+        }
+
+        private void SaveCore(DataPart parts)
+        {
+            lock (_sync)
+            {
+                if ((parts & DataPart.Vehicles) != 0)
+                {
+                    foreach (var list in _simLists.Where(x => x.IsDirty))
+                    {
+                        this.SaveCommonSettings(list.StoreName, list, MaxBackupVersions);
+                        list.IsDirty = false;
+                    }
+                }
+                if ((parts & DataPart.Engines) != 0)
+                {
+                    var store = new EngineStore { Engines = _engines.ToList() };
+                    this.SaveCommonSettings(StoreEngines, store, MaxBackupVersions);
+                }
+                if ((parts & DataPart.Classes) != 0)
+                {
+                    var store = new ClassStore { Classes = _classes.ToList() };
+                    this.SaveCommonSettings(StoreClasses, store, MaxBackupVersions);
+                }
+                if ((parts & DataPart.Settings) != 0)
+                {
+                    this.SaveCommonSettings(StoreSettings, _settings, MaxBackupVersions);
+                }
+            }
+        }
+
+        /// <summary>Full path of the folder that contains the JSON files.</summary>
+        public string GetStorageDirectory()
+        {
+            try
+            {
+                var manager = SimHub.Plugins.PluginManager.GetInstance() ?? PluginManager;
+                var path = manager.GetCommonStoragePath(StorePrefix + StoreSettings + ".json");
+                return Path.GetDirectoryName(Path.GetFullPath(path)) ?? "";
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        // ---------- Simulation selected in SimHub ----------
+
+        /// <summary>Follows the simulation selected in SimHub, whether or not it is running.</summary>
+        private void RefreshSimulation()
+        {
+            try
+            {
+                var manager = PluginManager;
+                if (manager != null) { ActivateSimulation(manager.GetPropertyValue("DataCorePlugin.CurrentGame") as string); }
+            }
+            catch (Exception ex)
+            {
+                LogErrorThrottled("Simulation detection: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Makes the vehicle list of the simulation the active one and creates its file if there is none yet.
+        /// Without a simulation, the current list stays active. Must be called on the UI thread.
+        /// </summary>
+        public void ActivateSimulation(string simulation)
+        {
+            simulation = (simulation ?? "").Trim();
+            if (simulation.Length == 0 || EngineModel.SameKey(simulation, _activeList.Simulation)) { return; }
+
+            SimVehicleList list;
+            var created = false;
+            lock (_sync)
+            {
+                list = FindSimListLocked(simulation);
+                if (list == null)
+                {
+                    created = true;
+                    var name = SimulationNames.DisplayName(simulation);
+                    var storeName = StoreVehicles + "." + SimulationNames.FileName(name);
+                    // Two simulations with the same readable name must not share a file.
+                    if (_simLists.Any(x => EngineModel.SameKey(x.StoreName, storeName))) { storeName += " (" + SimulationNames.FileName(simulation) + ")"; }
+                    list = new SimVehicleList { Simulation = simulation, Name = name, StoreName = storeName, IsDirty = true };
+                    InsertSimListLocked(list);
+                    _dirtyParts |= DataPart.Vehicles;
+                }
+                _activeList = list;
+                _resolutionDirty = true;
+            }
+            EnsureResolved();
+            LogInfo("Active simulation: " + list.Name + " (" + list.Simulation + "), " + list.Vehicles.Count + " vehicles" + (created ? ", new list created" : ""));
+
+            if (created)
+            {
+                try { SaveParts(DataPart.Vehicles); }
+                catch (Exception ex) { LogWarn("New vehicle list could not be saved immediately: " + ex.Message); }
+            }
+
+            var handler = ActiveListChanged;
+            if (handler != null) { handler(this, EventArgs.Empty); }
+        }
+
+        /// <summary>Vehicles of all simulations. Engines and classes are shared, so renaming or deleting them affects all lists.</summary>
+        public IEnumerable<Vehicle> AllVehicles()
+        {
+            var lists = _simLists.Contains(_activeList) ? _simLists : _simLists.Concat(new[] { _activeList });
+            return lists.SelectMany(x => x.Vehicles);
+        }
+
+        // ---------- Vehicle/engine/class assignment ----------
+
+        private void EnsureResolved()
+        {
+            lock (_sync)
+            {
+                if (!_resolutionDirty) { return; }
+                _resolutionDirty = false;
+                ResolveLocked();
+            }
+        }
+
+        private void ResolveLocked()
+        {
+            Vehicle vehicle;
+            string source;
+            SelectVehicleLocked(out vehicle, out source);
+
+            EnginePreset preset = vehicle != null ? FindEngineLocked(vehicle.Engine) : null;
+            CarClass cls = vehicle != null ? FindClassLocked(vehicle.CarClass) : null;
+            // Without a valid preset, the default engine applies.
+            var engine = preset ?? new EnginePreset { Cylinders = EngineModel.FallbackCylinders, Layout = EngineModel.FallbackLayout };
+            var electric = EngineModel.IsElectric(engine);
+
+            var d = new ActiveEngineData
+            {
+                HasVehicle = vehicle != null,
+                VehicleId = vehicle != null ? (vehicle.Id ?? "") : "",
+                VehicleName = vehicle != null ? (vehicle.Name ?? "") : "",
+                HasEnginePreset = preset != null,
+                EngineId = preset != null ? (preset.Id ?? "") : "",
+                EngineName = preset != null ? DisplayName(preset.Name, preset.Id, Loc.T("Engine_Unnamed")) : EngineModel.FallbackEngineName,
+                HasClass = cls != null,
+                ClassId = cls != null ? (cls.Id ?? "") : "",
+                ClassName = cls != null ? DisplayName(cls.Name, cls.Id, Loc.T("Class_Unnamed")) : Loc.T("Engine_StandardClass"),
+                ClassGainPercent = cls != null ? cls.Gain : 100,
+                Source = source,
+                IsElectric = electric,
+                Cylinders = engine.Cylinders,
+                Layout = engine.Layout,
+                Roughness = EngineModel.RoughnessOf(engine),
+                GainIdle = engine.GainIdle,
+                GainMaxRpm = engine.GainMaxRpm,
+                GainLoad = electric ? 0 : engine.GainLoad,
+                GainOverrun = electric ? 0 : engine.GainOverrun
+            };
+
+            // Effective RPM values: vehicle value, else game value, else default; idle without a value is a share of max.
+            var vehicleMax = vehicle != null ? vehicle.MaxRpm : 0;
+            var vehicleIdle = vehicle != null ? vehicle.IdleRpm : 0;
+            var gameMax = _gameRunning ? _liveMaxRpm : 0;
+            var max = vehicleMax > 500 ? vehicleMax : (gameMax > 500 ? gameMax : (d.IsElectric ? EngineModel.FallbackMaxRpmEv : EngineModel.FallbackMaxRpmIce));
+            var idle = d.IsElectric ? 0 : (vehicleIdle > 0 ? vehicleIdle : max * EngineModel.IdleShare);
+            if (max <= idle + 100) { max = idle + 1000; }
+            d.MaxRpm = (int)Math.Round(max);
+            d.IdleRpm = (int)Math.Round(idle);
+
+            foreach (var v in AllVehicles()) { v.IsActive = ReferenceEquals(v, vehicle); }
+
+            _active = d;
+        }
+
+        private void SelectVehicleLocked(out Vehicle vehicle, out string source)
+        {
+            vehicle = null;
+            source = "";
+
+            // 1. Manually selected vehicle (overrides detection)
+            var manual = (_activeList.ManualVehicleId ?? "").Trim();
+            if (manual.Length > 0)
+            {
+                vehicle = FindVehicleLocked(manual);
+                if (vehicle != null) { source = Loc.T("Source_Manual"); return; }
+            }
+
+            // 2. Detect the sim car automatically (only while a game is running)
+            if (_gameRunning && (_liveCarId.Length > 0 || _liveCarModel.Length > 0))
+            {
+                var liveId = _liveCarId.Trim();
+                var liveModel = _liveCarModel.Trim();
+                if (liveId.Length > 0) { vehicle = FindVehicleLocked(liveId); }
+                if (vehicle == null && liveModel.Length > 0) { vehicle = FindVehicleLocked(liveModel); }
+                if (vehicle == null) { vehicle = MatchLiveVehicleLocked(liveId, liveModel); }
+                if (vehicle != null) { source = Loc.T("Source_GameDetected"); return; }
+            }
+
+            // 3. Fallback vehicle
+            var fallback = (_activeList.FallbackVehicleId ?? "").Trim();
+            if (fallback.Length > 0)
+            {
+                vehicle = FindVehicleLocked(fallback);
+                if (vehicle != null) { source = Loc.T("Source_FallbackVehicle"); return; }
+            }
+
+            // 4. First vehicle
+            if (_activeList.Vehicles.Count > 0)
+            {
+                vehicle = _activeList.Vehicles[0];
+                source = Loc.T("Source_FirstVehicle");
+                return;
+            }
+
+            source = Loc.T("Source_NoVehicle");
+        }
+
+        private Vehicle FindVehicleLocked(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key)) { return null; }
+            foreach (var v in _activeList.Vehicles) { if (EngineModel.SameKey(v.Id, key)) { return v; } }
+            foreach (var v in _activeList.Vehicles) { if (EngineModel.SameKey(v.Name, key)) { return v; } }
+            return null;
+        }
+
+        /// <summary>
+        /// Compares the sim car (CarId, CarModel) with the vehicles:
+        /// exact matches on ID/name take precedence, followed by normalized matches (without special characters/spaces).
+        /// </summary>
+        private Vehicle MatchLiveVehicleLocked(string liveId, string liveModel)
+        {
+            liveId = liveId ?? "";
+            liveModel = liveModel ?? "";
+            var nLiveId = EngineModel.NormKey(liveId);
+            var nLiveModel = EngineModel.NormKey(liveModel);
+            Vehicle best = null;
+            var bestScore = 0;
+            foreach (var v in _activeList.Vehicles)
+            {
+                var vid = v.Id ?? "";
+                var vname = v.Name ?? "";
+                var score = 0;
+                if (liveId.Length > 0 && EngineModel.SameKey(vid, liveId)) { score = Math.Max(score, 100); }
+                if (liveModel.Length > 0 && EngineModel.SameKey(vname, liveModel)) { score = Math.Max(score, 90); }
+                if (liveModel.Length > 0 && EngineModel.SameKey(vid, liveModel)) { score = Math.Max(score, 70); }
+                if (liveId.Length > 0 && EngineModel.SameKey(vname, liveId)) { score = Math.Max(score, 60); }
+                var nVid = EngineModel.NormKey(vid);
+                var nVName = EngineModel.NormKey(vname);
+                if (nLiveId.Length > 0 && nVid.Length > 0 && nVid == nLiveId) { score = Math.Max(score, 50); }
+                if (nLiveModel.Length > 0 && nVName.Length > 0 && nVName == nLiveModel) { score = Math.Max(score, 45); }
+                if (nLiveModel.Length > 0 && nVid.Length > 0 && nVid == nLiveModel) { score = Math.Max(score, 30); }
+                if (nLiveId.Length > 0 && nVName.Length > 0 && nVName == nLiveId) { score = Math.Max(score, 25); }
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = v;
+                }
+            }
+            return best;
+        }
+
+        private EnginePreset FindEngineLocked(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key)) { return null; }
+            foreach (var e in _engines) { if (EngineModel.SameKey(e.Id, key)) { return e; } }
+            foreach (var e in _engines) { if (EngineModel.SameKey(e.Name, key)) { return e; } }
+            return null;
+        }
+
+        private CarClass FindClassLocked(string key)
+        {
+            if (string.IsNullOrWhiteSpace(key)) { return null; }
+            foreach (var c in _classes) { if (EngineModel.SameKey(c.Id, key)) { return c; } }
+            foreach (var c in _classes) { if (EngineModel.SameKey(c.Name, key)) { return c; } }
+            return null;
+        }
+
+        private static string DisplayName(string name, string id, string fallback)
+        {
+            if (!string.IsNullOrWhiteSpace(name)) { return name.Trim(); }
+            if (!string.IsNullOrWhiteSpace(id)) { return id.Trim(); }
+            return fallback;
+        }
+
+        // ---------- Changes made by the UI ----------
+
+        /// <summary>Adds a new vehicle to the given list (without saving; the UI takes care of that).</summary>
+        public Vehicle AddVehicle(SimVehicleList list)
+        {
+            Vehicle v;
+            lock (_sync)
+            {
+                v = new Vehicle
+                {
+                    Id = EngineModel.NextNumberedId("vehicle", list.Vehicles.Select(x => x.Id)),
+                    Name = Loc.T("Default_VehicleName"),
+                    Engine = "",
+                    IdleRpm = 0,
+                    MaxRpm = 0,
+                    CarClass = ""
+                };
+                list.Vehicles.Add(v);
+            }
+            DataEdited(DataPart.Vehicles);
+            return v;
+        }
+
+        /// <summary>Removes a vehicle from the list and clears the manual selection or fallback vehicle if they pointed to it.</summary>
+        public bool DeleteVehicle(SimVehicleList list, Vehicle vehicle)
+        {
+            if (vehicle == null) { return false; }
+            bool removed;
+            lock (_sync)
+            {
+                removed = list.Vehicles.Remove(vehicle);
+                if (removed)
+                {
+                    if (EngineModel.SameKey(list.ManualVehicleId, vehicle.Id)) { list.ManualVehicleId = ""; }
+                    if (EngineModel.SameKey(list.FallbackVehicleId, vehicle.Id)) { list.FallbackVehicleId = ""; }
+                }
+            }
+            if (removed) { DataEdited(DataPart.Vehicles); }
+            return removed;
+        }
+
+        /// <summary>Adds a new engine preset (without saving).</summary>
+        public EnginePreset AddEngine()
+        {
+            EnginePreset e;
+            lock (_sync)
+            {
+                e = new EnginePreset
+                {
+                    Id = EngineModel.NextNumberedId("engine", _engines.Select(x => x.Id)),
+                    Name = Loc.T("Default_EngineName"),
+                    Cylinders = 4,
+                    Layout = "I"
+                };
+                _engines.Add(e);
+            }
+            DataEdited(DataPart.Engines);
+            return e;
+        }
+
+        /// <summary>Removes an engine preset; affected vehicles lose their engine assignment.</summary>
+        public bool DeleteEngine(EnginePreset engine)
+        {
+            if (engine == null) { return false; }
+            var parts = DataPart.Engines;
+            bool removed;
+            lock (_sync)
+            {
+                removed = _engines.Remove(engine);
+                if (removed)
+                {
+                    foreach (var v in AllVehicles())
+                    {
+                        if (EngineModel.SameKey(v.Engine, engine.Id) || EngineModel.SameKey(v.Engine, engine.Name))
+                        {
+                            v.Engine = "";
+                            parts |= DataPart.Vehicles;
+                        }
+                    }
+                }
+            }
+            if (removed) { DataEdited(parts); }
+            return removed;
+        }
+
+        /// <summary>Adds a new vehicle class (without saving).</summary>
+        public CarClass AddClass()
+        {
+            CarClass c;
+            lock (_sync)
+            {
+                c = new CarClass
+                {
+                    Id = EngineModel.NextNumberedId("class", _classes.Select(x => x.Id)),
+                    Name = Loc.T("Default_ClassName"),
+                    Gain = 100
+                };
+                _classes.Add(c);
+            }
+            DataEdited(DataPart.Classes);
+            return c;
+        }
+
+        /// <summary>Removes a vehicle class; affected vehicles end up without a class (gain 100%).</summary>
+        public bool DeleteClass(CarClass carClass)
+        {
+            if (carClass == null) { return false; }
+            var parts = DataPart.Classes;
+            bool removed;
+            lock (_sync)
+            {
+                removed = _classes.Remove(carClass);
+                if (removed)
+                {
+                    foreach (var v in AllVehicles())
+                    {
+                        if (EngineModel.SameKey(v.CarClass, carClass.Id) || EngineModel.SameKey(v.CarClass, carClass.Name))
+                        {
+                            v.CarClass = "";
+                            parts |= DataPart.Vehicles;
+                        }
+                    }
+                }
+            }
+            if (removed) { DataEdited(parts); }
+            return removed;
+        }
+
+        /// <summary>Counts the vehicles of all simulations that refer to the engine preset (for the delete confirmation).</summary>
+        public int CountEngineUsage(EnginePreset engine)
+        {
+            if (engine == null) { return 0; }
+            lock (_sync)
+            {
+                return AllVehicles().Count(v => EngineModel.SameKey(v.Engine, engine.Id) || EngineModel.SameKey(v.Engine, engine.Name));
+            }
+        }
+
+        /// <summary>Counts the vehicles of all simulations that refer to the class.</summary>
+        public int CountClassUsage(CarClass carClass)
+        {
+            if (carClass == null) { return 0; }
+            lock (_sync)
+            {
+                return AllVehicles().Count(v => EngineModel.SameKey(v.CarClass, carClass.Id) || EngineModel.SameKey(v.CarClass, carClass.Name));
+            }
+        }
+
+        /// <summary>
+        /// Adds the sim car confirmed in the popup to the active list (with the selected engine and class).
+        /// Saves immediately, even if the settings page is not open.
+        /// </summary>
+        public NewCarAcceptResult AcceptNewCar(string popupKey, string engineId, string classId)
+        {
+            Vehicle created;
+            var message = "";
+            lock (_sync)
+            {
+                var carId = (_liveCarId ?? "").Trim();
+                var carModel = (_liveCarModel ?? "").Trim();
+                if (!_gameRunning || (carId.Length == 0 && carModel.Length == 0))
+                {
+                    return new NewCarAcceptResult { Status = NewCarAcceptStatus.NotAvailable, Message = "No sim car detected." };
+                }
+
+                var currentKey = LiveCarKeyLocked(carId, carModel);
+                if (!string.IsNullOrWhiteSpace(popupKey) && !EngineModel.SameKey(currentKey, popupKey))
+                {
+                    return new NewCarAcceptResult { Status = NewCarAcceptStatus.CarChanged, Message = "The sim car has changed." };
+                }
+
+                var existing = MatchLiveVehicleLocked(carId, carModel);
+                if (existing != null)
+                {
+                    return new NewCarAcceptResult
+                    {
+                        Status = NewCarAcceptStatus.AlreadyKnown,
+                        Vehicle = existing,
+                        Message = "The sim car already exists as vehicle \"" + DisplayName(existing.Name, existing.Id, "?") + "\" (ID: " + existing.Id + ")."
+                    };
+                }
+
+                var engine = FindEngineLocked(engineId);
+                var cls = FindClassLocked(classId);
+                var proposedId = carId.Length > 0 ? carId : carModel;
+                var proposedName = carModel.Length > 0 ? carModel : carId;
+                var maxRpm = _liveMaxRpm > 0 ? (int)Math.Round(EngineModel.Clamp(_liveMaxRpm, 0, EngineModel.MaxRpmLimit)) : 0;
+                created = new Vehicle
+                {
+                    Id = EngineModel.MakeUniqueId(proposedId, _activeList.Vehicles.Select(x => x.Id)),
+                    Name = proposedName,
+                    Engine = engine != null ? (engine.Id ?? "") : "",
+                    IdleRpm = EngineModel.ComputeIdleRpm(engine, _liveRpms, _liveMaxRpm, _engineStarted),
+                    MaxRpm = maxRpm,
+                    CarClass = cls != null ? (cls.Id ?? "") : ""
+                };
+                _activeList.Vehicles.Add(created);
+                // IDs instead of names, as the names depend on the language.
+                message = "Vehicle \"" + created.Name + "\" (ID: " + created.Id + ") added from the sim car (engine: "
+                    + (engine != null ? engine.Id : "default")
+                    + ", class: " + (cls != null ? cls.Id : "none")
+                    + ", idle: " + created.IdleRpm + " RPM).";
+            }
+
+            DataEdited(DataPart.Vehicles);
+            try
+            {
+                SaveParts(DataPart.Vehicles);
+            }
+            catch (Exception ex)
+            {
+                LogWarn("New vehicle could not be saved immediately: " + ex.Message);
+            }
+            return new NewCarAcceptResult { Status = NewCarAcceptStatus.Created, Vehicle = created, Message = message };
+        }
+
+        /// <summary>Checks once per second whether the sim car has changed and manages the popup for unknown cars.</summary>
+        public void CheckForNewCar()
+        {
+            if (!_initialized) { return; }
+            try
+            {
+                var gameRunning = false;
+                var ignitionOn = false;
+                var engineStarted = false;
+                double liveMaxRpm = 0;
+                double liveRpms = 0;
+                var carId = "";
+                var carModel = "";
+                var key = "";
+                var known = false;
+                lock (_sync)
+                {
+                    gameRunning = _gameRunning;
+                    ignitionOn = _engineIgnitionOn;
+                    engineStarted = _engineStarted;
+                    liveMaxRpm = _liveMaxRpm;
+                    liveRpms = _liveRpms;
+                    if (gameRunning)
+                    {
+                        carId = (_liveCarId ?? "").Trim();
+                        carModel = (_liveCarModel ?? "").Trim();
+                        if (carId.Length > 0 || carModel.Length > 0)
+                        {
+                            key = LiveCarKeyLocked(carId, carModel);
+                            known = MatchLiveVehicleLocked(carId, carModel) != null;
+                        }
+                    }
+                }
+
+                var displayName = carModel.Length > 0 ? carModel : carId;
+                // Only show the popup once the ignition is on (DataCorePlugin.GameData.EngineIgnitionOn = 1)
+                // and the engine is running (DataCorePlugin.GameData.EngineStarted = 1).
+                var action = _promptTracker.Evaluate(key, known, gameRunning, ignitionOn, engineStarted);
+                if (action == NewCarPromptAction.Close)
+                {
+                    ClosePopupSilently();
+                }
+                else if (action == NewCarPromptAction.Open)
+                {
+                    ClosePopupSilently();
+                    if (key.Length > 0)
+                    {
+                        ShowPopup(new NewCarSnapshot { Key = key, CarId = carId, CarModel = carModel, DisplayName = displayName }, liveMaxRpm, liveRpms, engineStarted);
+                    }
+                }
+                else if (_popup != null && key.Length > 0 && EngineModel.SameKey(_popup.CarKey, key))
+                {
+                    // Same car: update the model name (if provided late) and the detected RPM values.
+                    if (displayName.Length > 0) { _popup.UpdateCarName(displayName); }
+                    _popup.UpdateLiveValues(liveMaxRpm, liveRpms, engineStarted);
+                }
+            }
+            catch (Exception ex)
+            {
+                LogErrorThrottled("Vehicle detection: " + ex.Message);
+            }
+        }
+
+        private static string LiveCarKeyLocked(string carId, string carModel)
+        {
+            var id = (carId ?? "").Trim();
+            return id.Length > 0 ? id : (carModel ?? "").Trim();
+        }
+
+        private void StartCarWatch()
+        {
+            try
+            {
+                if (_carWatchTimer == null)
+                {
+                    var dispatcher = System.Windows.Application.Current != null ? System.Windows.Application.Current.Dispatcher : Dispatcher.CurrentDispatcher;
+                    _carWatchTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background,
+                        delegate { Loc.RefreshLanguage(); RefreshSimulation(); CheckForNewCar(); }, dispatcher);
+                }
+                _carWatchTimer.Start();
+            }
+            catch (Exception ex)
+            {
+                LogWarn("Vehicle monitoring could not be started: " + ex.Message);
+            }
+        }
+
+        private void ShowPopup(NewCarSnapshot snap, double liveMaxRpm, double liveRpms, bool engineStarted)
+        {
+            var engines = new List<Choice>();
+            var classes = new List<Choice>();
+            lock (_sync)
+            {
+                foreach (var e in _engines)
+                {
+                    engines.Add(new Choice { Id = e.Id ?? "", Name = EngineModel.EngineChoiceName(e), Source = e });
+                }
+                foreach (var c in _classes)
+                {
+                    classes.Add(new Choice { Id = c.Id ?? "", Name = EngineModel.ClassChoiceName(c), Source = c });
+                }
+            }
+
+            var popup = new NewVehiclePopup(snap.Key, snap.DisplayName, engines, classes);
+            popup.UpdateLiveValues(liveMaxRpm, liveRpms, engineStarted);
+            popup.Accepted += Popup_Accepted;
+            popup.Cancelled += Popup_Cancelled;
+            _popup = popup;
+            try
+            {
+                popup.Show();
+                LogInfo("Popup opened for unknown sim car: " + snap.DisplayName);
+            }
+            catch (Exception ex)
+            {
+                // The popup cannot be shown (e.g. no UI): do not retry every second.
+                _promptTracker.OnDismissed(snap.Key);
+                ClosePopupSilently();
+                LogWarn("Popup for unknown sim car could not be opened: " + ex.Message);
+            }
+        }
+
+        private void ClosePopupSilently()
+        {
+            var popup = _popup;
+            _popup = null;
+            if (popup == null) { return; }
+            popup.Accepted -= Popup_Accepted;
+            popup.Cancelled -= Popup_Cancelled;
+            popup.CloseFromPlugin();
+        }
+
+        private void Popup_Accepted(object sender, EventArgs e)
+        {
+            var popup = sender as NewVehiclePopup;
+            if (popup == null) { return; }
+            NewCarAcceptResult result;
+            try
+            {
+                result = AcceptNewCar(popup.CarKey, popup.SelectedEngineId, popup.SelectedClassId);
+            }
+            catch (Exception ex)
+            {
+                LogError("Vehicle could not be added: " + ex.Message);
+                _promptTracker.OnDismissed(popup.CarKey);
+                if (ReferenceEquals(_popup, popup)) { ClosePopupSilently(); }
+                return;
+            }
+
+            if (result.Status == NewCarAcceptStatus.Created) { LogInfo(result.Message); }
+            _promptTracker.OnClosed(popup.CarKey);
+            if (ReferenceEquals(_popup, popup)) { ClosePopupSilently(); }
+            if (result.Status == NewCarAcceptStatus.CarChanged || result.Status == NewCarAcceptStatus.NotAvailable)
+            {
+                // The car changed between opening and OK: check the current state immediately.
+                CheckForNewCar();
+            }
+        }
+
+        private void Popup_Cancelled(object sender, EventArgs e)
+        {
+            var popup = sender as NewVehiclePopup;
+            if (popup == null) { return; }
+            _promptTracker.OnDismissed(popup.CarKey);
+            if (ReferenceEquals(_popup, popup)) { ClosePopupSilently(); }
+        }
+
+        /// <summary>Resets the frequency range to the default (20–80 Hz).</summary>
+        public void ResetFrequencyRange()
+        {
+            _settings.SetFrequencyRange(EngineModel.DefaultMinHz, EngineModel.DefaultMaxHz);
+        }
+
+        // ---------- Display/diagnostic data for the UI ----------
+
+        public UiState GetUiState()
+        {
+            var d = _active;
+            var storage = GetStorageDirectory();
+            lock (_sync)
+            {
+                return new UiState
+                {
+                    GameRunning = _gameRunning,
+                    SimulationName = _activeList.Name,
+                    LiveCarId = _liveCarId,
+                    LiveCarModel = _liveCarModel,
+                    LiveGameClass = _liveCarClass,
+                    LiveMaxRpm = _liveMaxRpm,
+                    HasLiveCar = _liveCarId.Length > 0 || _liveCarModel.Length > 0,
+                    HasVehicle = d.HasVehicle,
+                    HasEnginePreset = d.HasEnginePreset,
+                    HasClass = d.HasClass,
+                    ActiveVehicleId = d.VehicleId,
+                    ActiveVehicleName = d.VehicleName,
+                    ActiveEngineName = d.EngineName,
+                    ActiveClassId = d.ClassId,
+                    ActiveClassName = d.ClassName,
+                    ActiveSource = d.Source,
+                    ActiveCylinders = d.Cylinders,
+                    ActiveLayout = d.Layout,
+                    ActiveIsElectric = d.IsElectric,
+                    ActiveRoughness = d.Roughness,
+                    ActiveGainIdle = d.GainIdle,
+                    ActiveGainMaxRpm = d.GainMaxRpm,
+                    ActiveGainLoad = d.GainLoad,
+                    ActiveGainOverrun = d.GainOverrun,
+                    ActiveGain = d.ClassGainPercent,
+                    ActiveIdleRpm = d.IdleRpm,
+                    ActiveMaxRpm = d.MaxRpm,
+                    FrequencyMinHz = _settings.FrequencyMinHz,
+                    FrequencyMaxHz = _settings.FrequencyMaxHz,
+                    StorageDirectory = storage
+                };
+            }
+        }
+
+        // ---------- Logging (always English) ----------
+
+        private static void LogInfo(string message)
+        {
+            try { SimHub.Logging.Current.Info("CarData: " + message); } catch { }
+        }
+
+        internal static void LogWarn(string message)
+        {
+            try { SimHub.Logging.Current.Info("CarData (warning): " + message); } catch { }
+        }
+
+        /// <summary>For recurring checks: never logs more than once per minute.</summary>
+        private void LogErrorThrottled(string message)
+        {
+            if (DateTime.UtcNow - _lastErrorLogUtc <= TimeSpan.FromMinutes(1)) { return; }
+            _lastErrorLogUtc = DateTime.UtcNow;
+            LogError(message);
+        }
+
+        private static void LogError(string message)
+        {
+            try { SimHub.Logging.Current.Error("CarData: " + message); } catch { }
+        }
+    }
+}

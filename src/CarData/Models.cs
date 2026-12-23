@@ -1,0 +1,902 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json;
+
+namespace User.CarDataPlugin
+{
+    /// <summary>Part of the data to be saved (bit mask for auto-save).</summary>
+    [Flags]
+    public enum DataPart
+    {
+        None = 0,
+        Vehicles = 1,
+        Engines = 2,
+        Classes = 4,
+        Settings = 8,
+        All = Vehicles | Engines | Classes | Settings
+    }
+
+    /// <summary>Base for models that report changes to the UI.</summary>
+    public abstract class ObservableModel : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        protected void Raise([CallerMemberName] string propertyName = null)
+        {
+            var handler = PropertyChanged;
+            if (handler != null) { handler(this, new PropertyChangedEventArgs(propertyName)); }
+        }
+
+        protected bool Set<T>(ref T field, T value, [CallerMemberName] string propertyName = null)
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value)) { return false; }
+            field = value;
+            Raise(propertyName);
+            return true;
+        }
+
+        /// <summary>
+        /// Like <see cref="Set{T}"/>, but if the (clamped) value equals the previous one and differs
+        /// from the entered value, the UI is notified anyway
+        /// so that an invalid input (e.g. 99999) does not remain in the text box.
+        /// </summary>
+        protected bool SetClamped<T>(ref T field, T value, T requested, [CallerMemberName] string propertyName = null)
+        {
+            if (Set(ref field, value, propertyName)) { return true; }
+            if (!EqualityComparer<T>.Default.Equals(requested, field)) { Raise(propertyName); }
+            return false;
+        }
+    }
+
+    /// <summary>A vehicle in the vehicle list. Id is the key used to match the sim car.</summary>
+    public class Vehicle : ObservableModel
+    {
+        private string _id = "";
+        private string _name = "";
+        private string _engine = "";
+        private int _idleRpm;
+        private int _maxRpm;
+        private string _carClass = "";
+        private bool _isActive;
+
+        public string Id { get { return _id; } set { Set(ref _id, value ?? ""); } }
+        public string Name { get { return _name; } set { Set(ref _name, value ?? ""); } }
+        public string Engine { get { return _engine; } set { Set(ref _engine, value ?? ""); } }
+        public int IdleRpm { get { return _idleRpm; } set { SetClamped(ref _idleRpm, (int)EngineModel.Clamp(Math.Round((double)value), 0, EngineModel.MaxRpmLimit), value); } }
+        public int MaxRpm { get { return _maxRpm; } set { SetClamped(ref _maxRpm, (int)EngineModel.Clamp(Math.Round((double)value), 0, EngineModel.MaxRpmLimit), value); } }
+        public string CarClass { get { return _carClass; } set { Set(ref _carClass, value ?? ""); } }
+
+        /// <summary>For the UI only: marks the currently active vehicle.</summary>
+        [JsonIgnore]
+        public bool IsActive { get { return _isActive; } set { Set(ref _isActive, value); } }
+    }
+
+    /// <summary>An engine preset (layout, number of cylinders, roughness factor and gains).</summary>
+    public class EnginePreset : ObservableModel
+    {
+        private string _id = "";
+        private string _name = "";
+        private int _cylinders = 4;
+        private string _layout = "I";
+        private double _roughness = EngineModel.DefaultRoughness;
+        // null = default of the layout (combustion and electric differ)
+        private double? _gainIdle;
+        private double? _gainMaxRpm;
+        private double _gainLoad = EngineModel.DefaultGainLoad;
+        private double _gainOverrun = EngineModel.DefaultGainOverrun;
+
+        public string Id { get { return _id; } set { Set(ref _id, value ?? ""); } }
+        public string Name { get { return _name; } set { Set(ref _name, value ?? ""); } }
+
+        /// <summary>Number of cylinders; 0 = electric car.</summary>
+        public int Cylinders
+        {
+            get { return _cylinders; }
+            set
+            {
+                var v = (int)EngineModel.Clamp(Math.Round((double)value), 0, EngineModel.MaxCylinders);
+                if (v != _cylinders)
+                {
+                    _cylinders = v;
+                    Raise();
+                    var wantLayout = v == 0 ? "E" : (_layout == "E" ? "I" : _layout);
+                    if (wantLayout != _layout) { _layout = wantLayout; Raise(nameof(Layout)); RaiseLayoutDependents(); }
+                }
+                else if (v != value)
+                {
+                    // Clamped value unchanged: reset the text box to the valid value.
+                    Raise();
+                }
+            }
+        }
+
+        /// <summary>I = inline, V = V engine, W = W engine, B = boxer, E = electric.</summary>
+        public string Layout
+        {
+            get { return _layout; }
+            set
+            {
+                var l = EngineModel.NormalizeLayout(value);
+                var consistent = l == "E" ? _cylinders == 0 : _cylinders > 0;
+                if (l == _layout && consistent) { return; }
+                _layout = l;
+                Raise();
+                RaiseLayoutDependents();
+                if (l == "E")
+                {
+                    if (_cylinders != 0) { _cylinders = 0; Raise(nameof(Cylinders)); }
+                }
+                else if (_cylinders == 0)
+                {
+                    _cylinders = 4;
+                    Raise(nameof(Cylinders));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Engine roughness factor (0..2, default 1): multiplies the automatic value derived from layout
+        /// and number of cylinders. null from older files (formerly "automatic") is skipped and stays 1.
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public double Roughness
+        {
+            get { return _roughness; }
+            set
+            {
+                Set(ref _roughness, Math.Round(EngineModel.Clamp(value, 0, EngineModel.MaxRoughness), 2));
+                // Always notify so that clamped or invalid input does not remain in the text box.
+                Raise(nameof(RoughnessText));
+            }
+        }
+
+        /// <summary>Text form of the roughness factor (accepts comma and dot; empty = default 1).</summary>
+        [JsonIgnore]
+        public string RoughnessText
+        {
+            get { return _roughness.ToString("0.##", CultureInfo.InvariantCulture); }
+            set
+            {
+                var t = (value ?? "").Trim().Replace(',', '.');
+                double d;
+                if (t.Length == 0) { Roughness = EngineModel.DefaultRoughness; }
+                else if (double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) { Roughness = d; }
+                else { Raise(); }
+            }
+        }
+
+        /// <summary>Strength at idle without throttle (0..100); the layout's default unless changed.</summary>
+        public double GainIdle
+        {
+            get { return _gainIdle ?? DefaultGainIdle; }
+            set { SetGain(ref _gainIdle, value, DefaultGainIdle); }
+        }
+
+        /// <summary>Base strength at maximum RPM under full throttle (0..100); the layout's default unless changed.</summary>
+        public double GainMaxRpm
+        {
+            get { return _gainMaxRpm ?? DefaultGainMaxRpm; }
+            set { SetGain(ref _gainMaxRpm, value, DefaultGainMaxRpm); }
+        }
+
+        /// <summary>Additional strength at full throttle (0..100); no effect for electric.</summary>
+        public double GainLoad
+        {
+            get { return _gainLoad; }
+            set { SetClamped(ref _gainLoad, EngineModel.RoundGain(value), value); }
+        }
+
+        /// <summary>Additional strength on overrun (0..100); no effect for electric.</summary>
+        public double GainOverrun
+        {
+            get { return _gainOverrun; }
+            set { SetClamped(ref _gainOverrun, EngineModel.RoundGain(value), value); }
+        }
+
+        /// <summary>For the UI only: roughness, load and overrun only affect combustion engines.</summary>
+        [JsonIgnore]
+        public bool IsCombustion { get { return _layout != "E"; } }
+
+        private double DefaultGainIdle { get { return IsCombustion ? EngineModel.DefaultGainIdle : EngineModel.DefaultGainIdleEv; } }
+
+        private double DefaultGainMaxRpm { get { return IsCombustion ? EngineModel.DefaultGainMaxRpm : EngineModel.DefaultGainMaxRpmEv; } }
+
+        private void SetGain(ref double? field, double value, double defaultValue, [CallerMemberName] string propertyName = null)
+        {
+            var v = EngineModel.RoundGain(value);
+            double? stored = v == defaultValue ? (double?)null : v;
+            var changed = !Nullable.Equals(field, stored);
+            field = stored;
+            // Also notify if the input was clamped: the text box then shows the valid value again.
+            if (changed || v != value) { Raise(propertyName); }
+        }
+
+        private void RaiseLayoutDependents()
+        {
+            Raise(nameof(IsCombustion));
+            Raise(nameof(GainIdle));
+            Raise(nameof(GainMaxRpm));
+        }
+    }
+
+    /// <summary>A vehicle class whose gain is the final effect multiplier (percent).</summary>
+    public class CarClass : ObservableModel
+    {
+        private string _id = "";
+        private string _name = "";
+        private double _gain = 100;
+
+        public string Id { get { return _id; } set { Set(ref _id, value ?? ""); } }
+        public string Name { get { return _name; } set { Set(ref _name, value ?? ""); } }
+
+        /// <summary>Gain in percent; 100 = unchanged, 50 = half as strong, 0 = off.</summary>
+        public double Gain
+        {
+            get { return _gain; }
+            set { SetClamped(ref _gain, Math.Round(EngineModel.Clamp(value, EngineModel.MinGainPercent, EngineModel.MaxGainPercent), 1), value); }
+        }
+    }
+
+    /// <summary>
+    /// Vehicle list of one simulation, stored in its own JSON file. Manual selection and fallback vehicle
+    /// belong to the list, as a vehicle of one simulation usually does not exist in another.
+    /// </summary>
+    public class SimVehicleList : ObservableModel
+    {
+        private string _manualVehicleId = "";
+        private string _fallbackVehicleId = "";
+
+        public SimVehicleList()
+        {
+            Vehicles = new ObservableCollection<Vehicle>();
+            Vehicles.CollectionChanged += Vehicles_CollectionChanged;
+            PropertyChanged += delegate { IsDirty = true; };
+        }
+
+        /// <summary>Simulation code from SimHub (DataCorePlugin.CurrentGame), e.g. "AssettoCorsaEVO".</summary>
+        public string Simulation { get; set; } = "";
+
+        /// <summary>Readable name of the simulation, e.g. "Assetto Corsa EVO".</summary>
+        public string Name { get; set; } = "";
+
+        /// <summary>Empty = automatic assignment via the sim car; otherwise the ID of the manually selected vehicle.</summary>
+        public string ManualVehicleId { get { return _manualVehicleId; } set { Set(ref _manualVehicleId, value ?? ""); } }
+
+        /// <summary>ID of the vehicle used if the sim car is unknown; empty = first vehicle.</summary>
+        public string FallbackVehicleId { get { return _fallbackVehicleId; } set { Set(ref _fallbackVehicleId, value ?? ""); } }
+
+        public ObservableCollection<Vehicle> Vehicles { get; private set; }
+
+        /// <summary>Name of the settings file without the prefix "CarData." and the extension.</summary>
+        [JsonIgnore]
+        public string StoreName { get; set; } = "";
+
+        /// <summary>Whether the list has changed since it was last loaded or saved.</summary>
+        [JsonIgnore]
+        public bool IsDirty { get; set; }
+
+        /// <summary>For the UI only: vehicles can be added once the simulation is known.</summary>
+        [JsonIgnore]
+        public bool HasSimulation { get { return Simulation.Length > 0; } }
+
+        private void Vehicles_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            IsDirty = true;
+            if (e.OldItems != null)
+            {
+                foreach (var v in e.OldItems.OfType<Vehicle>()) { v.PropertyChanged -= Vehicle_PropertyChanged; }
+            }
+            if (e.NewItems != null)
+            {
+                foreach (var v in e.NewItems.OfType<Vehicle>()) { v.PropertyChanged += Vehicle_PropertyChanged; }
+            }
+        }
+
+        private void Vehicle_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(Vehicle.IsActive)) { IsDirty = true; }
+        }
+    }
+
+    /// <summary>Readable names for the simulation codes used by SimHub.</summary>
+    public static class SimulationNames
+    {
+        // Only codes whose name cannot be derived by splitting them into words.
+        private static readonly Dictionary<string, string> Known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "LMU", "Le Mans Ultimate" },
+            { "IRacing", "iRacing" },
+            { "FM7", "Forza Motorsport 7" },
+            { "FM8", "Forza Motorsport" },
+            { "FH4", "Forza Horizon 4" },
+            { "FH5", "Forza Horizon 5" },
+            { "RRRE", "RaceRoom Racing Experience" },
+            { "RFactor1", "rFactor" },
+            { "RFactor2", "rFactor 2" },
+            { "PCars", "Project CARS" },
+            { "PCars2", "Project CARS 2" },
+            { "BeamNgDrive", "BeamNG.drive" },
+            { "ETS2", "Euro Truck Simulator 2" },
+            { "ATS", "American Truck Simulator" },
+            { "LFS", "Live for Speed" }
+        };
+
+        public static string DisplayName(string code)
+        {
+            code = (code ?? "").Trim();
+            string name;
+            if (Known.TryGetValue(code, out name)) { return name; }
+            // "F12024" -> "F1 2024"; "AssettoCorsaEVO" -> "Assetto Corsa EVO"; "Automobilista2" -> "Automobilista 2"
+            name = Regex.Replace(code, @"^F1(?=20\d\d$)", "F1 ");
+            return Regex.Replace(name, @"(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])", " ");
+        }
+
+        /// <summary>The name without characters that are not allowed in file names.</summary>
+        public static string FileName(string name)
+        {
+            return string.Concat(name.Split(Path.GetInvalidFileNameChars())).Trim().TrimEnd('.');
+        }
+    }
+
+    public class EngineStore
+    {
+        public List<EnginePreset> Engines { get; set; } = new List<EnginePreset>();
+    }
+
+    public class ClassStore
+    {
+        public List<CarClass> Classes { get; set; } = new List<CarClass>();
+    }
+
+    /// <summary>Settings of page 2.</summary>
+    public class PluginSettings : ObservableModel
+    {
+        private double _frequencyMinHz = EngineModel.DefaultMinHz;
+        private double _frequencyMaxHz = EngineModel.DefaultMaxHz;
+
+        /// <summary>
+        /// Lower frequency limit in Hz. Clamped so that a distance of at least
+        /// <see cref="EngineModel.MinRangeGapHz"/> Hz to the upper limit always remains.
+        /// </summary>
+        public double FrequencyMinHz
+        {
+            get { return _frequencyMinHz; }
+            set
+            {
+                var rounded = Math.Round(value, 1);
+                if (double.IsNaN(rounded) || double.IsInfinity(rounded)) { rounded = _frequencyMinHz; }
+                var v = EngineModel.Clamp(rounded, EngineModel.AbsoluteMinHz, Math.Max(EngineModel.AbsoluteMinHz, _frequencyMaxHz - EngineModel.MinRangeGapHz));
+                SetClamped(ref _frequencyMinHz, v, value);
+            }
+        }
+
+        /// <summary>Upper frequency limit in Hz (at least <see cref="EngineModel.MinRangeGapHz"/> Hz above the lower limit).</summary>
+        public double FrequencyMaxHz
+        {
+            get { return _frequencyMaxHz; }
+            set
+            {
+                var rounded = Math.Round(value, 1);
+                if (double.IsNaN(rounded) || double.IsInfinity(rounded)) { rounded = _frequencyMaxHz; }
+                var v = EngineModel.Clamp(rounded, Math.Min(EngineModel.AbsoluteMaxHz, _frequencyMinHz + EngineModel.MinRangeGapHz), EngineModel.AbsoluteMaxHz);
+                SetClamped(ref _frequencyMaxHz, v, value);
+            }
+        }
+
+        /// <summary>Sets the frequency range without the individual clamping of the setters (for valid values from file/defaults).</summary>
+        public void SetFrequencyRange(double min, double max)
+        {
+            var range = EngineModel.NormalizeRange(min, max);
+            _frequencyMinHz = range[0];
+            _frequencyMaxHz = range[1];
+            Raise(nameof(FrequencyMinHz));
+            Raise(nameof(FrequencyMaxHz));
+        }
+    }
+
+    /// <summary>Snapshot for the live display of the UI.</summary>
+    public sealed class UiState
+    {
+        public bool GameRunning { get; set; }
+        public string SimulationName { get; set; } = "";
+        public string LiveCarId { get; set; } = "";
+        public string LiveCarModel { get; set; } = "";
+        public string LiveGameClass { get; set; } = "";
+        public double LiveMaxRpm { get; set; }
+        public bool HasLiveCar { get; set; }
+
+        public bool HasVehicle { get; set; }
+        public bool HasEnginePreset { get; set; }
+        public bool HasClass { get; set; }
+        public string ActiveVehicleId { get; set; } = "";
+        public string ActiveVehicleName { get; set; } = "";
+        public string ActiveEngineName { get; set; } = "";
+        public string ActiveClassId { get; set; } = "";
+        public string ActiveClassName { get; set; } = "";
+        public string ActiveSource { get; set; } = "";
+        public int ActiveCylinders { get; set; }
+        public string ActiveLayout { get; set; } = "";
+        public bool ActiveIsElectric { get; set; }
+        public double ActiveRoughness { get; set; }
+        public double ActiveGainIdle { get; set; }
+        public double ActiveGainMaxRpm { get; set; }
+        public double ActiveGainLoad { get; set; }
+        public double ActiveGainOverrun { get; set; }
+        public double ActiveGain { get; set; }
+        public int ActiveIdleRpm { get; set; }
+        public int ActiveMaxRpm { get; set; }
+
+        public double FrequencyMinHz { get; set; }
+        public double FrequencyMaxHz { get; set; }
+        public string StorageDirectory { get; set; } = "";
+    }
+
+    /// <summary>
+    /// Fully computed data of the active vehicle. A new state always replaces the whole object;
+    /// the SimHub properties and the UI read from it.
+    /// </summary>
+    public sealed class ActiveEngineData
+    {
+        /// <summary>Number of cylinders; 0 = electric.</summary>
+        public int Cylinders { get; set; }
+        public string Layout { get; set; } = "I";
+        /// <summary>Effective idle RPM (vehicle value or automatic, electric 0).</summary>
+        public int IdleRpm { get; set; }
+        /// <summary>Effective maximum RPM (vehicle value, game value or default).</summary>
+        public int MaxRpm { get; set; }
+        /// <summary>Effective roughness: automatic value times factor (0 = smooth, at most 1.8).</summary>
+        public double Roughness { get; set; }
+        public double GainIdle { get; set; }
+        public double GainMaxRpm { get; set; }
+        /// <summary>Addition under load; electric 0.</summary>
+        public double GainLoad { get; set; }
+        /// <summary>Addition on overrun; electric 0.</summary>
+        public double GainOverrun { get; set; }
+        public bool IsElectric { get; set; }
+        public double ClassGainPercent { get; set; } = 100;
+
+        public bool HasVehicle { get; set; }
+        public bool HasEnginePreset { get; set; }
+        public bool HasClass { get; set; }
+        public string VehicleId { get; set; } = "";
+        public string VehicleName { get; set; } = "";
+        public string EngineId { get; set; } = "";
+        public string EngineName { get; set; } = "";
+        public string ClassId { get; set; } = "";
+        public string ClassName { get; set; } = "";
+        public string Source { get; set; } = "";
+    }
+
+    public enum NewCarPromptAction
+    {
+        None,
+        Close,
+        Open
+    }
+
+    public enum NewCarAcceptStatus
+    {
+        Created,
+        AlreadyKnown,
+        CarChanged,
+        NotAvailable
+    }
+
+    /// <summary>The still unknown car currently reported by the game (for the popup).</summary>
+    public sealed class NewCarSnapshot
+    {
+        public string Key { get; set; } = "";
+        public string CarId { get; set; } = "";
+        public string CarModel { get; set; } = "";
+        public string DisplayName { get; set; } = "";
+    }
+
+    /// <summary>Result of accepting the popup.</summary>
+    public sealed class NewCarAcceptResult
+    {
+        public NewCarAcceptStatus Status { get; set; }
+        public Vehicle Vehicle { get; set; }
+        public string Message { get; set; } = "";
+    }
+
+    /// <summary>
+    /// State logic for automatic vehicle detection (without UI, hence testable):
+    /// decides on every check whether the popup stays open, is closed or is (re)opened.
+    /// </summary>
+    public sealed class NewCarPromptTracker
+    {
+        /// <summary>Key of the car the popup is currently open for (empty = no popup).</summary>
+        public string PopupKey { get; private set; } = "";
+        /// <summary>Key of the car dismissed via Cancel/ESC (empty = none).</summary>
+        public string DismissedKey { get; private set; } = "";
+        public bool HasPopup { get { return PopupKey.Length > 0; } }
+
+        /// <summary>
+        /// currentKey = CarId (or CarModel if CarId is empty), isKnown = the vehicle is in the list.
+        /// ignitionOn corresponds to DataCorePlugin.GameData.EngineIgnitionOn = 1: while the ignition is off,
+        /// no popup is opened and an open one is closed; the dismissal of a car is kept.
+        /// engineStarted corresponds to DataCorePlugin.GameData.EngineStarted = 1 and is only required for opening:
+        /// some sims switch the ignition on during intro sequences. Stalling the engine keeps an open popup.
+        /// </summary>
+        public NewCarPromptAction Evaluate(string currentKey, bool isKnown, bool gameRunning, bool ignitionOn, bool engineStarted)
+        {
+            currentKey = (currentKey ?? "").Trim();
+            if (!gameRunning)
+            {
+                // Game closed: dismissed cars are offered again in the next session.
+                DismissedKey = "";
+                if (PopupKey.Length > 0) { PopupKey = ""; return NewCarPromptAction.Close; }
+                return NewCarPromptAction.None;
+            }
+            if (currentKey.Length == 0)
+            {
+                if (PopupKey.Length > 0) { PopupKey = ""; return NewCarPromptAction.Close; }
+                return NewCarPromptAction.None;
+            }
+            if (DismissedKey.Length > 0 && !EngineModel.SameKey(DismissedKey, currentKey)) { DismissedKey = ""; }
+
+            if (!ignitionOn)
+            {
+                // Ignition off: do not open, but close an open popup so that it is not in the way.
+                if (PopupKey.Length > 0) { PopupKey = ""; return NewCarPromptAction.Close; }
+                return NewCarPromptAction.None;
+            }
+
+            if (isKnown || (DismissedKey.Length > 0 && EngineModel.SameKey(DismissedKey, currentKey)))
+            {
+                if (PopupKey.Length > 0) { PopupKey = ""; return NewCarPromptAction.Close; }
+                return NewCarPromptAction.None;
+            }
+
+            if (PopupKey.Length > 0 && EngineModel.SameKey(PopupKey, currentKey))
+            {
+                // Same car: the popup stays open with the user's selection.
+                return NewCarPromptAction.None;
+            }
+
+            if (!engineStarted)
+            {
+                // Wait for the engine; an open popup belongs to the previous car.
+                if (PopupKey.Length > 0) { PopupKey = ""; return NewCarPromptAction.Close; }
+                return NewCarPromptAction.None;
+            }
+
+            // New unknown car (or the car changed while the popup was open): (re)open.
+            PopupKey = currentKey;
+            return NewCarPromptAction.Open;
+        }
+
+        public void OnDismissed(string key)
+        {
+            DismissedKey = (key ?? "").Trim();
+            PopupKey = "";
+        }
+
+        public void OnClosed(string key)
+        {
+            if (PopupKey.Length > 0 && EngineModel.SameKey(PopupKey, key)) { PopupKey = ""; }
+        }
+
+        public void Reset()
+        {
+            PopupKey = "";
+            DismissedKey = "";
+        }
+    }
+
+    /// <summary>Domain logic for engine values, validation and defaults.</summary>
+    public static class EngineModel
+    {
+        public const int FallbackCylinders = 5;
+        public const string FallbackLayout = "I";
+        /// <summary>Display name of the default engine (vehicle without a preset) in the current UI language.</summary>
+        public static string FallbackEngineName { get { return Loc.T("Engine_FallbackName"); } }
+        public const double IdleShare = 0.11;
+        public const double FallbackMaxRpmIce = 7000;
+        public const double FallbackMaxRpmEv = 16000;
+        public const double DefaultMinHz = 20.0;
+        public const double DefaultMaxHz = 80.0;
+        public const double AbsoluteMinHz = 10.0;
+        public const double AbsoluteMaxHz = 120.0;
+        public const double MinRangeGapHz = 2.0;
+        public const double MinGainPercent = 0.0;
+        public const double MaxGainPercent = 200.0;
+        public const int MaxCylinders = 24;
+        public const int MaxRpmLimit = 30000;
+        public const double DefaultRoughness = 1.0;
+        public const double MaxRoughness = 2.0;
+        public const double DefaultGainIdle = 20;
+        public const double DefaultGainMaxRpm = 68;
+        public const double DefaultGainIdleEv = 5;
+        public const double DefaultGainMaxRpmEv = 30;
+        public const double DefaultGainLoad = 24;
+        public const double DefaultGainOverrun = 18;
+        public const double MinPlausibleMaxRpm = 500;
+        public const double IdleMinPlausibleRpm = 300;
+        public const double IdleMaxShare = 0.40;
+
+        public static readonly string[] Layouts = { "I", "V", "W", "B", "E" };
+
+        /// <summary>The live maximum RPM from the game is plausible if it is above 500 RPM.</summary>
+        public static bool IsPlausibleLiveMaxRpm(double liveMaxRpm)
+        {
+            return !double.IsNaN(liveMaxRpm) && !double.IsInfinity(liveMaxRpm) && liveMaxRpm > MinPlausibleMaxRpm;
+        }
+
+        /// <summary>
+        /// The live idle RPM (current RPM value) is plausible if it is at least 300 RPM
+        /// and at most 40% of the maximum RPM (without a plausible maximum: 7000 RPM).
+        /// 0 RPM with the engine started is correct as well: an electric car at standstill.
+        /// </summary>
+        public static bool IsPlausibleLiveIdleRpm(double liveRpms, double liveMaxRpm, bool engineStarted)
+        {
+            if (engineStarted && liveRpms >= 0 && liveRpms < 0.5) { return true; }
+            if (double.IsNaN(liveRpms) || double.IsInfinity(liveRpms) || liveRpms < IdleMinPlausibleRpm) { return false; }
+            var max = IsPlausibleLiveMaxRpm(liveMaxRpm) ? liveMaxRpm : FallbackMaxRpmIce;
+            return liveRpms <= max * IdleMaxShare;
+        }
+
+        /// <summary>
+        /// Idle RPM when adding the sim car: the current RPM value
+        /// (DataCorePlugin.GameData.Rpms) if plausible. Without a plausible value
+        /// (e.g. engine off), the automatic suggestion (11% of the maximum RPM) is used.
+        /// For electric vehicles, idle is always 0. An electric car detected by 0 RPM with the engine started
+        /// also gets 0 (= automatic), so that the value is still right if the electric preset is selected later.
+        /// </summary>
+        public static int ComputeIdleRpm(EnginePreset selectedEngine, double liveRpms, double liveMaxRpm, bool engineStarted)
+        {
+            if (selectedEngine != null && IsElectric(selectedEngine)) { return 0; }
+            var max = IsPlausibleLiveMaxRpm(liveMaxRpm) ? liveMaxRpm : FallbackMaxRpmIce;
+            if (IsPlausibleLiveIdleRpm(liveRpms, liveMaxRpm, engineStarted))
+            {
+                return (int)Math.Round(Clamp(Math.Round(liveRpms), 0, MaxRpmLimit));
+            }
+            // Engine off or unrealistic value: use the suggested value (11% of max).
+            return (int)Math.Round(Clamp(Math.Round(max * IdleShare), 0, MaxRpmLimit));
+        }
+
+        /// <summary>Display name of an engine preset: exactly the name from the table, or the ID if there is no name.</summary>
+        public static string EngineChoiceName(EnginePreset e)
+        {
+            if (e == null) { return ""; }
+            if (!string.IsNullOrWhiteSpace(e.Name)) { return e.Name; }
+            return string.IsNullOrWhiteSpace(e.Id) ? Loc.T("Engine_Unnamed") : e.Id;
+        }
+
+        /// <summary>Display name of a vehicle class for the drop-down lists (table and popup).</summary>
+        public static string ClassChoiceName(CarClass c)
+        {
+            if (c == null) { return ""; }
+            var name = (c.Name ?? "").Trim();
+            if (name.Length == 0) { name = (c.Id ?? "").Trim(); }
+            if (name.Length == 0) { name = Loc.T("Class_Unnamed"); }
+            return Loc.F("Class_ChoiceName", "name", name, "gain", c.Gain.ToString("0.#", CultureInfo.CurrentCulture));
+        }
+
+        /// <summary>Returns I, V, W, B or E; older codes (EV, VX) are converted, unknown ones become I.</summary>
+        public static string NormalizeLayout(string layout)
+        {
+            var l = (layout ?? "").Trim().ToUpperInvariant();
+            switch (l)
+            {
+                case "I":
+                case "INLINE":
+                case "REIHE":
+                case "R":
+                    return "I";
+                case "V":
+                case "VX":
+                case "CROSSPLANE":
+                    return "V";
+                case "W":
+                    return "W";
+                case "B":
+                case "BOXER":
+                    return "B";
+                case "E":
+                case "EV":
+                case "ELECTRIC":
+                case "ELEKTRO":
+                    return "E";
+                default:
+                    return "I";
+            }
+        }
+
+        /// <summary>Strength value of an engine preset: 0..100 with one decimal place.</summary>
+        public static double RoundGain(double value)
+        {
+            return Math.Round(Clamp(value, 0, 100), 1);
+        }
+
+        public static double Clamp(double value, double min, double max)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value)) { return min; }
+            return value < min ? min : (value > max ? max : value);
+        }
+
+        /// <summary>Compares two keys (ID, name, CarId ...) ignoring case and leading/trailing spaces.</summary>
+        public static bool SameKey(string a, string b)
+        {
+            return string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Normalized comparison key: letters and digits only, lower case.</summary>
+        public static string NormKey(string value)
+        {
+            if (string.IsNullOrEmpty(value)) { return ""; }
+            var sb = new StringBuilder(value.Length);
+            foreach (var ch in value)
+            {
+                if (char.IsLetterOrDigit(ch)) { sb.Append(char.ToLowerInvariant(ch)); }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Automatic roughness (0..0.9) derived from the number of cylinders and the layout.</summary>
+        public static double AutoRoughness(int cylinders, string layout)
+        {
+            if (cylinders <= 0) { return 0; }
+            var l = NormalizeLayout(layout);
+            if (l == "E") { return 0; }
+            var r = 1.9 / cylinders;
+            if (l == "B") { r = r * 1.25; }
+            else if (l == "W") { r = r * 0.90; }
+            else if (l == "V") { r = r * 0.95; }
+            else if (l == "I" && (cylinders == 3 || cylinders == 5)) { r = r * 1.12; }
+            return Clamp(r, 0, 0.9);
+        }
+
+        public static bool IsElectric(EnginePreset preset)
+        {
+            return preset != null && (preset.Cylinders <= 0 || NormalizeLayout(preset.Layout) == "E");
+        }
+
+        /// <summary>Effective roughness: automatic value from layout and number of cylinders times the preset's factor.</summary>
+        public static double RoughnessOf(EnginePreset preset)
+        {
+            if (preset == null) { return Math.Round(AutoRoughness(FallbackCylinders, FallbackLayout), 3); }
+            if (IsElectric(preset)) { return 0; }
+            return Math.Round(AutoRoughness(preset.Cylinders, preset.Layout) * preset.Roughness, 3);
+        }
+
+        /// <summary>Validates the frequency range; returns {min, max}.</summary>
+        public static double[] NormalizeRange(double min, double max)
+        {
+            var defMin = DefaultMinHz;
+            var defMax = DefaultMaxHz;
+            if (double.IsNaN(min) || double.IsInfinity(min)) { min = defMin; }
+            if (double.IsNaN(max) || double.IsInfinity(max)) { max = defMax; }
+            // First round to 0.1 Hz, then clamp and round again
+            // so that e.g. 9.94 -> 10.0 and 119.96 -> 120.0 end up exactly at the limit.
+            min = Clamp(Math.Round(min, 1), AbsoluteMinHz, AbsoluteMaxHz);
+            max = Clamp(Math.Round(max, 1), AbsoluteMinHz, AbsoluteMaxHz);
+            min = Math.Round(min, 1);
+            max = Math.Round(max, 1);
+            if (max - min < MinRangeGapHz)
+            {
+                // Unusable range (e.g. from a file edited by hand): use the default.
+                min = defMin;
+                max = defMax;
+            }
+            min = Clamp(min, AbsoluteMinHz, AbsoluteMaxHz - MinRangeGapHz);
+            max = Clamp(max, AbsoluteMinHz + MinRangeGapHz, AbsoluteMaxHz);
+            if (max - min < MinRangeGapHz)
+            {
+                max = Math.Min(AbsoluteMaxHz, min + MinRangeGapHz);
+                if (max - min < MinRangeGapHz) { min = Math.Max(AbsoluteMinHz, max - MinRangeGapHz); }
+            }
+            return new[] { min, max };
+        }
+
+        // ---------- Standard presets for the first run ----------
+
+        public static List<EnginePreset> CreateDefaultEngines()
+        {
+            return new List<EnginePreset>
+            {
+                new EnginePreset { Id = "i3", Name = Loc.T("Default_Engine_i3"), Cylinders = 3, Layout = "I" },
+                new EnginePreset { Id = "i4", Name = Loc.T("Default_Engine_i4"), Cylinders = 4, Layout = "I" },
+                new EnginePreset { Id = "i5", Name = Loc.T("Default_Engine_i5"), Cylinders = 5, Layout = "I" },
+                new EnginePreset { Id = "i6", Name = Loc.T("Default_Engine_i6"), Cylinders = 6, Layout = "I" },
+                new EnginePreset { Id = "v6", Name = Loc.T("Default_Engine_v6"), Cylinders = 6, Layout = "V" },
+                new EnginePreset { Id = "v8", Name = Loc.T("Default_Engine_v8"), Cylinders = 8, Layout = "V" },
+                new EnginePreset { Id = "v10", Name = Loc.T("Default_Engine_v10"), Cylinders = 10, Layout = "V" },
+                new EnginePreset { Id = "v12", Name = Loc.T("Default_Engine_v12"), Cylinders = 12, Layout = "V" },
+                new EnginePreset { Id = "w12", Name = Loc.T("Default_Engine_w12"), Cylinders = 12, Layout = "W" },
+                new EnginePreset { Id = "w16", Name = Loc.T("Default_Engine_w16"), Cylinders = 16, Layout = "W" },
+                new EnginePreset { Id = "b4", Name = Loc.T("Default_Engine_b4"), Cylinders = 4, Layout = "B" },
+                new EnginePreset { Id = "b6", Name = Loc.T("Default_Engine_b6"), Cylinders = 6, Layout = "B" },
+                new EnginePreset { Id = "ev", Name = Loc.T("Default_Engine_ev"), Cylinders = 0, Layout = "E" }
+            };
+        }
+
+        public static List<CarClass> CreateDefaultClasses()
+        {
+            return new List<CarClass>
+            {
+                new CarClass { Id = "road", Name = Loc.T("Default_Class_road"), Gain = 80 },
+                new CarClass { Id = "race", Name = Loc.T("Default_Class_race"), Gain = 100 },
+                new CarClass { Id = "formula", Name = Loc.T("Default_Class_formula"), Gain = 110 }
+            };
+        }
+
+        /// <summary>
+        /// Name of a standard preset or class in the active language, as long as it still has its standard name
+        /// in any language; a name chosen by the user is returned unchanged.
+        /// </summary>
+        public static string LocalizedStandardName(string keyPrefix, string id, string name)
+        {
+            var key = keyPrefix + (id ?? "").Trim();
+            return Loc.IsTextInAnyLanguage(key, name) ? Loc.T(key) : name;
+        }
+
+        // ---------- Copies ----------
+
+        public static Vehicle Clone(Vehicle v)
+        {
+            if (v == null) { return null; }
+            return new Vehicle { Id = v.Id, Name = v.Name, Engine = v.Engine, IdleRpm = v.IdleRpm, MaxRpm = v.MaxRpm, CarClass = v.CarClass };
+        }
+
+        public static EnginePreset Clone(EnginePreset e)
+        {
+            if (e == null) { return null; }
+            return new EnginePreset
+            {
+                Id = e.Id, Name = e.Name, Cylinders = e.Cylinders, Layout = e.Layout, Roughness = e.Roughness,
+                GainIdle = e.GainIdle, GainMaxRpm = e.GainMaxRpm, GainLoad = e.GainLoad, GainOverrun = e.GainOverrun
+            };
+        }
+
+        public static CarClass Clone(CarClass c)
+        {
+            if (c == null) { return null; }
+            return new CarClass { Id = c.Id, Name = c.Name, Gain = c.Gain };
+        }
+
+        public static PluginSettings Clone(PluginSettings s)
+        {
+            s = s ?? new PluginSettings();
+            var copy = new PluginSettings();
+            copy.SetFrequencyRange(s.FrequencyMinHz, s.FrequencyMaxHz);
+            return copy;
+        }
+
+        // ---------- Unique IDs ----------
+
+        public static string MakeUniqueId(string proposed, IEnumerable<string> existingIds)
+        {
+            var set = new HashSet<string>((existingIds ?? Enumerable.Empty<string>()).Where(x => x != null), StringComparer.OrdinalIgnoreCase);
+            var baseId = (proposed ?? "").Trim();
+            if (baseId.Length == 0) { baseId = "id"; }
+            if (!set.Contains(baseId)) { return baseId; }
+            for (var i = 2; i < 100000; i++)
+            {
+                var candidate = baseId + "-" + i;
+                if (!set.Contains(candidate)) { return candidate; }
+            }
+            return baseId + "-" + Guid.NewGuid().ToString("N").Substring(0, 6);
+        }
+
+        public static string NextNumberedId(string prefix, IEnumerable<string> existingIds)
+        {
+            var set = new HashSet<string>((existingIds ?? Enumerable.Empty<string>()).Where(x => x != null), StringComparer.OrdinalIgnoreCase);
+            for (var i = 1; i < 100000; i++)
+            {
+                var candidate = prefix + i;
+                if (!set.Contains(candidate)) { return candidate; }
+            }
+            return prefix + Guid.NewGuid().ToString("N").Substring(0, 6);
+        }
+    }
+}

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <SimHubPath Condition="'$(SimHubPath)' == ''">C:\Program Files (x86)\SimHub</SimHubPath>
+    <Nullable>disable</Nullable>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="User.CarData">
+      <HintPath>..\..\src\CarData\bin\Release\User.CarData.dll</HintPath>
+    </Reference>
+    <Reference Include="SimHub.Plugins"><HintPath>$(SimHubPath)\SimHub.Plugins.dll</HintPath></Reference>
+    <Reference Include="SimHub.Logging"><HintPath>$(SimHubPath)\SimHub.Logging.dll</HintPath></Reference>
+    <Reference Include="GameReaderCommon"><HintPath>$(SimHubPath)\GameReaderCommon.dll</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>$(SimHubPath)\Newtonsoft.Json.dll</HintPath></Reference>
+    <Reference Include="WoteverCommon"><HintPath>$(SimHubPath)\WoteverCommon.dll</HintPath></Reference>
+    <Reference Include="log4net"><HintPath>$(SimHubPath)\log4net.dll</HintPath></Reference>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+</Project>

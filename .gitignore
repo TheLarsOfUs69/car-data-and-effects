@@ -1,0 +1,11 @@
+# Build output (also contains test screenshots)
+bin/
+obj/
+
+# Editor settings
+.vs/
+.vscode/
+*.user
+
+# Backups of replaced language files (tools\install.ps1)
+backup/

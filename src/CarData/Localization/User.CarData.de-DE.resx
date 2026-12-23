@@ -1,0 +1,681 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <!--
+    Car Data & Effects - language file German (de-DE)
+
+    Only change the texts between <value> and </value>.
+    Leave placeholders in curly braces such as {name}, {count} or {value}
+    unchanged; they are replaced at runtime.
+    Do not change the keys (name="...").
+    If missing, this file is created from the template embedded in the plugin
+    and never overwritten automatically afterwards.
+  -->
+  <data name="Common_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+
+  <!-- Tabs and sections -->
+  <data name="UI_Tab_VehiclesEnginesClasses" xml:space="preserve">
+    <value>Fahrzeuge, Motoren &amp; Klassen</value>
+  </data>
+  <data name="UI_Tab_Vehicles" xml:space="preserve">
+    <value>Fahrzeuge</value>
+  </data>
+  <data name="UI_Tab_Engines" xml:space="preserve">
+    <value>Motor-Presets</value>
+  </data>
+  <data name="UI_Tab_Classes" xml:space="preserve">
+    <value>Fahrzeugklassen</value>
+  </data>
+  <data name="UI_Tab_EffectFormulas" xml:space="preserve">
+    <value>Effekt &amp; Formeln</value>
+  </data>
+  <data name="UI_Section_Status" xml:space="preserve">
+    <value>Status &amp; Zuordnung</value>
+  </data>
+  <data name="UI_Section_FrequencyRange" xml:space="preserve">
+    <value>Frequenzbereich (Hz)</value>
+  </data>
+  <data name="UI_Section_CopyFormulas" xml:space="preserve">
+    <value>Formeln für ShakeIt kopieren</value>
+  </data>
+  <data name="UI_Section_Setup" xml:space="preserve">
+    <value>Einrichtung in ShakeIt (Custom Effect)</value>
+  </data>
+  <data name="UI_Section_CurrentData" xml:space="preserve">
+    <value>Aktuelle Daten (SimHub-Properties)</value>
+  </data>
+
+  <!-- Page 1: status and assignment -->
+  <data name="UI_Status_ManualVehicle" xml:space="preserve">
+    <value>Fahrzeugwahl:</value>
+  </data>
+  <data name="UI_Status_ManualVehicle_Tooltip" xml:space="preserve">
+    <value>Wähle das Fahrzeug manuell, oder lass es automatisch aus der Sim erkennen. Gilt nur für die angezeigte Simulation.</value>
+  </data>
+  <data name="UI_Status_FallbackVehicle" xml:space="preserve">
+    <value>Ersatzfahrzeug:</value>
+  </data>
+  <data name="UI_Status_FallbackVehicle_Tooltip" xml:space="preserve">
+    <value>Wird kein Fahrzeug in der Sim erkannt, während die Fahrzeugwahl auf „automatisch“ steht, wird das hier gewählte Fahrzeug verwendet. Ohne Auswahl gilt das erste Fahrzeug der Liste. Gilt nur für die angezeigte Simulation.</value>
+  </data>
+  <data name="Status_OtherSim" xml:space="preserve">
+    <value>Angezeigt wird die Liste von {shown}. Aktiv ist {active}: Fahrzeug und Effekt richten sich weiter nach der in SimHub eingestellten Simulation.</value>
+  </data>
+  <data name="UI_Sim_Tooltip" xml:space="preserve">
+    <value>Zeigt die in SimHub eingestellte Simulation. Eine andere Auswahl ändert nur die angezeigte Liste, nicht das aktive Fahrzeug.</value>
+  </data>
+  <data name="UI_Sim_Label" xml:space="preserve">
+    <value>Simulation:</value>
+  </data>
+  <data name="UI_Status_AutoSaveHint" xml:space="preserve">
+    <value>Jede Änderung wird automatisch gespeichert und wirkt sofort in den ShakeIt-Formeln.</value>
+  </data>
+
+  <!-- Page 1: vehicles -->
+  <data name="UI_Vehicles_AddButton" xml:space="preserve">
+    <value>+ Fahrzeug</value>
+  </data>
+  <data name="UI_Vehicles_AssignmentHint" xml:space="preserve">
+    <value>Wurde ein Fahrzeug manuell gewählt, gilt immer dieses Fahrzeug. Sonst wird das Fahrzeug der laufenden Sim über ID oder Name erkannt (Groß-/Kleinschreibung und Sonderzeichen sind egal), alternativ das Ersatzfahrzeug.
+Ein neues, unbekanntes Fahrzeug wird automatisch erkannt: ein Popup fragt direkt in der Sim die benötigten Daten ab.</value>
+  </data>
+  <data name="UI_Vehicles_Col_Id" xml:space="preserve">
+    <value>Fahrzeug-ID</value>
+  </data>
+  <data name="UI_Vehicles_Col_Id_Tooltip" xml:space="preserve">
+    <value>Ermittelt aus Property CarId</value>
+  </data>
+  <data name="UI_Col_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="UI_Vehicles_Col_Name" xml:space="preserve">
+    <value>Fahrzeugname</value>
+  </data>
+  <data name="UI_Vehicles_Col_Name_Tooltip" xml:space="preserve">
+    <value>Ermittelt aus Property CarModel</value>
+  </data>
+  <data name="UI_Col_EnginePreset" xml:space="preserve">
+    <value>Motor</value>
+  </data>
+  <data name="UI_Vehicles_Col_Idle" xml:space="preserve">
+    <value>Leerlauf</value>
+  </data>
+  <data name="UI_Vehicles_Col_Idle_Tooltip" xml:space="preserve">
+    <value>Leerlaufdrehzahl in RPM. Wird bei der Erkennung des Fahrzeugs über das Popup gesetzt. Kann kein Wert ermittelt werden, wird 11 % der Maximaldrehzahl gesetzt.</value>
+  </data>
+  <data name="UI_Vehicles_Col_MaxRpm" xml:space="preserve">
+    <value>Max RPM</value>
+  </data>
+  <data name="UI_Vehicles_Col_MaxRpm_Tooltip" xml:space="preserve">
+    <value>Maximaldrehzahl in RPM, ermittelt aus GameData.MaxRpm. Kann kein Wert ermittelt werden, dann 7000 RPM (Elektro 16000 RPM).</value>
+  </data>
+  <data name="UI_Vehicles_Col_Class" xml:space="preserve">
+    <value>Fahrzeugklasse</value>
+  </data>
+  <data name="UI_Vehicles_Active_Tooltip" xml:space="preserve">
+    <value>Dieses Fahrzeug liefert gerade die aktiven Motordaten.</value>
+  </data>
+  <data name="UI_Button_Remove" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
+  <data name="UI_Vehicles_RpmHint" xml:space="preserve">
+    <value>Ist der Leerlauf 0, wird automatisch 11 % der Maximaldrehzahl genutzt, bei Elektro 0. Ist Max RPM 0, gilt der Wert aus der Sim, ersatzweise 7000 RPM (Elektro 16000). Liegt Max RPM nicht mindestens 100 RPM über dem Leerlauf, wird es auf Leerlauf + 1000 RPM angehoben.
+Der rote Rahmen markiert das Fahrzeug, dessen Daten gerade verwendet werden.</value>
+  </data>
+
+  <!-- Page 1: engine presets -->
+  <data name="UI_Engines_AddButton" xml:space="preserve">
+    <value>+ Motor-Preset</value>
+  </data>
+  <data name="UI_Engines_Hint" xml:space="preserve">
+    <value>Ein Preset beschreibt Bauform und Zylinderzahl. Daraus ergeben sich Zündfrequenz und Motorunruhe.
+Die Fahrzeuge verweisen über die ID oder den Namen auf ein Preset – nach dem Umbenennen einer ID werden die Fahrzeuge automatisch mitgeführt.</value>
+  </data>
+  <data name="UI_Col_Id" xml:space="preserve">
+    <value>ID</value>
+  </data>
+  <data name="UI_Engines_Col_Cylinders" xml:space="preserve">
+    <value>Zylinder</value>
+  </data>
+  <data name="UI_Engines_Col_Cylinders_Tooltip" xml:space="preserve">
+    <value>Zylinderzahl (0 = Elektroauto).</value>
+  </data>
+  <data name="UI_Engines_Col_Layout" xml:space="preserve">
+    <value>Bauform</value>
+  </data>
+  <data name="UI_Engines_Col_Layout_Tooltip" xml:space="preserve">
+    <value>I = Reihe, V = V-Motor, W = W-Motor, B = Boxer, E = Elektro</value>
+  </data>
+  <data name="UI_Engines_Col_Roughness" xml:space="preserve">
+    <value>Unruhe</value>
+  </data>
+  <data name="UI_Engines_Col_Roughness_Tooltip" xml:space="preserve">
+    <value>Regler für die Motorunruhe (0–2). 1 = automatischer Wert aus Bauform und Zylinderzahl, 0 = völlig ruhig, 2 = doppelt so unruhig.</value>
+  </data>
+  <data name="UI_Engines_Col_GainIdle" xml:space="preserve">
+    <value>Gain Leerlauf</value>
+  </data>
+  <data name="UI_Engines_Col_GainIdle_Tooltip" xml:space="preserve">
+    <value>Stärke im Leerlauf ohne Gas (0–100). Standard 20, Elektro 5.</value>
+  </data>
+  <data name="UI_Engines_Col_GainMaxRpm" xml:space="preserve">
+    <value>Gain Max RPM</value>
+  </data>
+  <data name="UI_Engines_Col_GainMaxRpm_Tooltip" xml:space="preserve">
+    <value>Grundstärke bei Maximaldrehzahl unter Vollgas (0–100). Last und Begrenzer kommen noch dazu. Standard 68, Elektro 30.</value>
+  </data>
+  <data name="UI_Engines_Col_GainLoad" xml:space="preserve">
+    <value>Gain Last</value>
+  </data>
+  <data name="UI_Engines_Col_GainLoad_Tooltip" xml:space="preserve">
+    <value>Zusätzliche Stärke beim Gasgeben (0–100). Standard 24. Wirkt nicht bei Elektro.</value>
+  </data>
+  <data name="UI_Engines_Col_GainOverrun" xml:space="preserve">
+    <value>Gain Schub</value>
+  </data>
+  <data name="UI_Engines_Col_GainOverrun_Tooltip" xml:space="preserve">
+    <value>Zusätzliche Stärke im Schubbetrieb, also ohne Gas bei rollendem Fahrzeug (0–100). Standard 18. Wirkt nicht bei Elektro.</value>
+  </data>
+  <data name="UI_Engines_TuningHint" xml:space="preserve">
+    <value>Tunen im Betrieb: Änderungen am Preset des aktiven Fahrzeugs wirken sofort. Enter übernimmt die Eingabe, Pfeil hoch/runter ändert den Wert schrittweise.</value>
+  </data>
+  <data name="UI_Engines_FooterHint" xml:space="preserve">
+    <value>Die Motorunruhe wird immer automatisch aus Bauform und Zylinderzahl berechnet: Wenige Zylinder und Boxer laufen unruhiger, viele Zylinder und W-Motoren ruhiger. Die Spalte „Unruhe“ schwächt diesen Wert ab oder verstärkt ihn (0–2, Standard 1). Bauform E setzt die Zylinder auf 0; Zylinder 0 setzt die Bauform auf E. Beim Wechsel von E auf eine andere Bauform werden 4 Zylinder eingetragen.</value>
+  </data>
+
+  <!-- Page 1: vehicle classes -->
+  <data name="UI_Classes_AddButton" xml:space="preserve">
+    <value>+ Klasse</value>
+  </data>
+  <data name="UI_Classes_Hint" xml:space="preserve">
+    <value>Die Fahrzeugklasse wird ausschließlich am Fahrzeug gewählt (nicht aus der Sim übernommen).
+Ihr Gain ist der endgültige Effekt-Multiplikator: 100 % = unverändert, 80 % = auf 80 % abgeschwächt, 0 % = Effekt aus, maximal 200 %. Ohne Klasse gilt Gain 100 %.</value>
+  </data>
+  <data name="UI_Classes_Col_Gain" xml:space="preserve">
+    <value>Gain (%)</value>
+  </data>
+  <data name="UI_Classes_Col_Gain_Tooltip" xml:space="preserve">
+    <value>Endgültiger Multiplikator des Effekts in Prozent (0–200).</value>
+  </data>
+  <data name="UI_Classes_FooterHint" xml:space="preserve">
+    <value>Der Gain wirkt am Ende der Berechnung: die Formel begrenzt die Grundstärke zuerst auf 0–100 und multipliziert sie anschließend mit dem Klassen-Gain (Ergebnis wieder auf 0–100 begrenzt).
+Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuordnung und laufen mit 100 %.</value>
+  </data>
+
+  <!-- Page 2: frequency range -->
+  <data name="UI_Range_Hint" xml:space="preserve">
+    <value>Die Frequenz-Formel bildet die echte Zündfrequenz logarithmisch auf diesen Bereich ab. Einstellbar sind 10–120 Hz mit mindestens 2 Hz Abstand zwischen unten und oben.</value>
+  </data>
+  <data name="UI_Range_MinLabel" xml:space="preserve">
+    <value>Untere Grenze:</value>
+  </data>
+  <data name="UI_Range_Hz" xml:space="preserve">
+    <value>Hz</value>
+  </data>
+  <data name="UI_Range_MaxLabel" xml:space="preserve">
+    <value>Obere Grenze:</value>
+  </data>
+  <data name="UI_Range_ResetButton" xml:space="preserve">
+    <value>Auf 20–80 Hz zurücksetzen</value>
+  </data>
+  <data name="UI_Range_LiveHint" xml:space="preserve">
+    <value>Änderungen wirken sofort in den bereits eingefügten Formeln. Die Eingaben werden beim Verlassen des Feldes übernommen und automatisch gespeichert.</value>
+  </data>
+
+  <!-- Page 2: copying -->
+  <data name="UI_Copy_Hint1" xml:space="preserve">
+    <value>Beide Formeln lesen die fertig berechneten Werte live aus den Properties des Plugins. Änderungen an Fahrzeug, Motor-Preset, Fahrzeugklasse (Gain) und Frequenzbereich wirken daher sofort, ohne erneutes Kopieren. Ist das Plugin deaktiviert, bleibt der Effekt aus.</value>
+  </data>
+  <data name="UI_Copy_Hint2" xml:space="preserve">
+    <value>Die Gain-Formel liefert die Stärke (0–100), die Frequenz-Formel die Tonfrequenz in Hz.</value>
+  </data>
+  <data name="UI_Copy_GainButton" xml:space="preserve">
+    <value>1) Gain-Formel kopieren (Stärke)</value>
+  </data>
+  <data name="UI_Copy_FrequencyButton" xml:space="preserve">
+    <value>2) Frequenz-Formel kopieren (Hz)</value>
+  </data>
+
+  <!-- Page 2: setup -->
+  <data name="UI_Setup_Step1" xml:space="preserve">
+    <value>1. In SimHub unter ShakeIt einen „Custom Effect“ anlegen bzw. den bestehenden Motorvibrations-Effekt öffnen und bearbeiten.</value>
+  </data>
+  <data name="UI_Setup_Step2" xml:space="preserve">
+    <value>2. Aggregation (Bündelung) auf „Mono“ stellen.</value>
+  </data>
+  <data name="UI_Setup_Step3" xml:space="preserve">
+    <value>3. „Erzwungene Frequenzen“ aktivieren (engl. „Forced Frequencies – will bypass output assigned frequencies“).</value>
+  </data>
+  <data name="UI_Setup_Step4" xml:space="preserve">
+    <value>4. Beim Wert (Value) die mit Button 1 kopierte Gain-Formel in das Feld „Vorne links“ (Front left) einfügen und im Formel-Editor „JavaScript verwenden“ (Use JavaScript) aktivieren.</value>
+  </data>
+  <data name="UI_Setup_Step5" xml:space="preserve">
+    <value>5. Bei den erzwungenen Frequenzen die mit Button 2 kopierte Frequenz-Formel in das Feld „Vorne links“ (Front left) einfügen und ebenfalls „JavaScript verwenden“ aktivieren.</value>
+  </data>
+  <data name="UI_Setup_Step6" xml:space="preserve">
+    <value>6. Die übrigen Kanäle (Vorne rechts, Hinten links, Hinten rechts) bleiben bei Wert und Frequenz leer. ShakeIt nimmt pro Kanal das Maximum aller vier Werte – alte Restformeln oder feste Werte dort würden die Vibrationsstärke übersteuern.</value>
+  </data>
+  <data name="UI_Setup_Step7" xml:space="preserve">
+    <value>7. Der Effekt-Gain in ShakeIt dient als Lautstärkevorgabe. Die tatsächliche Stärke und Frequenz steuern die beiden Formeln. Bei zu schwachem Effekt zuerst den Effekt-Gain erhöhen, bevor die Klassen-Gains oder Werte der Motor-Presets angepasst werden.</value>
+  </data>
+  <data name="UI_Setup_Note" xml:space="preserve">
+    <value>Hinweis: Das aktive Fahrzeug wird in dieser Reihenfolge bestimmt: manuelle Wahl, erkanntes Sim-Fahrzeug, Ersatzfahrzeug, erstes Fahrzeug der Liste. Wechselt es, passen sich Stärke und Frequenz ohne erneutes Kopieren an.</value>
+  </data>
+
+  <!-- Page 2: diagnostics -->
+  <data name="UI_Data_PropertiesHint" xml:space="preserve">
+    <value>Diese Properties lassen sich direkt auch in anderen Effekten und Dashboards verwenden. Alle Werte sind fertig berechnet.</value>
+  </data>
+
+  <!-- Popup for new sim cars -->
+  <data name="Popup_CarLine" xml:space="preserve">
+    <value>Neues Fahrzeug: {name}</value>
+  </data>
+  <data name="Popup_UnknownCar" xml:space="preserve">
+    <value>unbekanntes Fahrzeug</value>
+  </data>
+  <data name="Popup_Hint" xml:space="preserve">
+    <value>Lass den Motor im Leerlauf laufen und klicke dann auf OK</value>
+  </data>
+  <data name="Popup_MaxRpm" xml:space="preserve">
+    <value>Max RPM erkannt: {value}</value>
+  </data>
+  <data name="Popup_IdleRpm" xml:space="preserve">
+    <value>Leerlauf RPM erkannt: {value}</value>
+  </data>
+  <data name="Popup_MaxRpm_Initial" xml:space="preserve">
+    <value>Max RPM erkannt: 0</value>
+  </data>
+  <data name="Popup_IdleRpm_Initial" xml:space="preserve">
+    <value>Leerlauf RPM erkannt: 0</value>
+  </data>
+
+  <!-- Drop-down lists, generated names and sources -->
+  <data name="Engine_Unnamed" xml:space="preserve">
+    <value>Unbenannter Motor</value>
+  </data>
+  <data name="Engine_StandardClass" xml:space="preserve">
+    <value>Standard (100 %)</value>
+  </data>
+  <data name="Class_Unnamed" xml:space="preserve">
+    <value>Unbenannte Klasse</value>
+  </data>
+  <data name="Class_ChoiceName" xml:space="preserve">
+    <value>{name} · Gain {gain} %</value>
+  </data>
+  <data name="Engine_FallbackName" xml:space="preserve">
+    <value>Standardmotor (Reihe 5-Zylinder)</value>
+  </data>
+  <data name="Source_Manual" xml:space="preserve">
+    <value>Manuell gewählt</value>
+  </data>
+  <data name="Source_GameDetected" xml:space="preserve">
+    <value>Sim-Fahrzeug erkannt</value>
+  </data>
+  <data name="Source_FallbackVehicle" xml:space="preserve">
+    <value>Ersatzfahrzeug</value>
+  </data>
+  <data name="Source_FirstVehicle" xml:space="preserve">
+    <value>Erstes Fahrzeug (Ersatz)</value>
+  </data>
+  <data name="Source_NoVehicle" xml:space="preserve">
+    <value>Kein Fahrzeug vorhanden</value>
+  </data>
+  <data name="Choice_VehicleNoIdName" xml:space="preserve">
+    <value>(Fahrzeug ohne ID und Namen)</value>
+  </data>
+  <data name="Choice_VehicleWithId" xml:space="preserve">
+    <value>{name} (ID: {id})</value>
+  </data>
+  <data name="Choice_NoEngine" xml:space="preserve">
+    <value>kein Motor (Standardmotor)</value>
+  </data>
+  <data name="Choice_NoClass" xml:space="preserve">
+    <value>keine Klasse (Gain 100 %)</value>
+  </data>
+  <data name="Choice_ManualAuto" xml:space="preserve">
+    <value>automatisch</value>
+  </data>
+  <data name="Choice_FallbackFirst" xml:space="preserve">
+    <value>erstes Fahrzeug der Liste</value>
+  </data>
+  <data name="Default_VehicleName" xml:space="preserve">
+    <value>Neues Fahrzeug</value>
+  </data>
+  <data name="Default_EngineName" xml:space="preserve">
+    <value>Neuer Motor</value>
+  </data>
+  <data name="Default_ClassName" xml:space="preserve">
+    <value>Neue Klasse</value>
+  </data>
+
+  <!-- Standard names of engine presets and classes (follow the language until renamed) -->
+  <data name="Default_Engine_i3" xml:space="preserve">
+    <value>Reihe 3-Zylinder</value>
+  </data>
+  <data name="Default_Engine_i4" xml:space="preserve">
+    <value>Reihe 4-Zylinder</value>
+  </data>
+  <data name="Default_Engine_i5" xml:space="preserve">
+    <value>Reihe 5-Zylinder</value>
+  </data>
+  <data name="Default_Engine_i6" xml:space="preserve">
+    <value>Reihe 6-Zylinder</value>
+  </data>
+  <data name="Default_Engine_v6" xml:space="preserve">
+    <value>V6</value>
+  </data>
+  <data name="Default_Engine_v8" xml:space="preserve">
+    <value>V8</value>
+  </data>
+  <data name="Default_Engine_v10" xml:space="preserve">
+    <value>V10</value>
+  </data>
+  <data name="Default_Engine_v12" xml:space="preserve">
+    <value>V12</value>
+  </data>
+  <data name="Default_Engine_w12" xml:space="preserve">
+    <value>W12</value>
+  </data>
+  <data name="Default_Engine_w16" xml:space="preserve">
+    <value>W16</value>
+  </data>
+  <data name="Default_Engine_b4" xml:space="preserve">
+    <value>Boxer 4-Zylinder</value>
+  </data>
+  <data name="Default_Engine_b6" xml:space="preserve">
+    <value>Boxer 6-Zylinder</value>
+  </data>
+  <data name="Default_Engine_ev" xml:space="preserve">
+    <value>Elektromotor</value>
+  </data>
+  <data name="Default_Class_road" xml:space="preserve">
+    <value>Straße</value>
+  </data>
+  <data name="Default_Class_race" xml:space="preserve">
+    <value>Rennwagen</value>
+  </data>
+  <data name="Default_Class_formula" xml:space="preserve">
+    <value>Formel</value>
+  </data>
+
+  <!-- Status and save messages -->
+  <data name="Status_CopyNone" xml:space="preserve">
+    <value>Noch nichts kopiert.</value>
+  </data>
+  <data name="Status_AutoSaveActive" xml:space="preserve">
+    <value>Auto-Speichern aktiv.</value>
+  </data>
+  <data name="Status_SavedAt" xml:space="preserve">
+    <value>Automatisch gespeichert um {time} Uhr.</value>
+  </data>
+  <data name="Status_SaveFailed" xml:space="preserve">
+    <value>Speichern fehlgeschlagen: {error}</value>
+  </data>
+  <data name="Status_VehicleAdded" xml:space="preserve">
+    <value>Fahrzeug angelegt und gespeichert.</value>
+  </data>
+  <data name="Status_VehicleAddFailed" xml:space="preserve">
+    <value>Fahrzeug konnte nicht angelegt werden: {error}</value>
+  </data>
+  <data name="Status_VehicleRemoved" xml:space="preserve">
+    <value>Fahrzeug entfernt und gespeichert.</value>
+  </data>
+  <data name="Status_VehicleRemoveFailed" xml:space="preserve">
+    <value>Fahrzeug konnte nicht entfernt werden: {error}</value>
+  </data>
+  <data name="Status_EngineAdded" xml:space="preserve">
+    <value>Motor-Preset angelegt und gespeichert.</value>
+  </data>
+  <data name="Status_EngineAddFailed" xml:space="preserve">
+    <value>Motor-Preset konnte nicht angelegt werden: {error}</value>
+  </data>
+  <data name="Status_EngineRemoved" xml:space="preserve">
+    <value>Motor-Preset entfernt und gespeichert.</value>
+  </data>
+  <data name="Status_EngineRemoveFailed" xml:space="preserve">
+    <value>Motor-Preset konnte nicht entfernt werden: {error}</value>
+  </data>
+  <data name="Status_ClassAdded" xml:space="preserve">
+    <value>Klasse angelegt und gespeichert.</value>
+  </data>
+  <data name="Status_ClassAddFailed" xml:space="preserve">
+    <value>Klasse konnte nicht angelegt werden: {error}</value>
+  </data>
+  <data name="Status_ClassRemoved" xml:space="preserve">
+    <value>Klasse entfernt und gespeichert.</value>
+  </data>
+  <data name="Status_ClassRemoveFailed" xml:space="preserve">
+    <value>Klasse konnte nicht entfernt werden: {error}</value>
+  </data>
+  <data name="Status_CopyGenerateFailed" xml:space="preserve">
+    <value>Formel konnte nicht erzeugt werden: {error}</value>
+  </data>
+  <data name="Copy_Label_Gain" xml:space="preserve">
+    <value>Gain-Formel</value>
+  </data>
+  <data name="Copy_Label_Frequency" xml:space="preserve">
+    <value>Frequenz-Formel</value>
+  </data>
+  <data name="Status_CopySuccess" xml:space="preserve">
+    <value>{label} in die Zwischenablage kopiert ({chars} Zeichen, Stand {time}).</value>
+  </data>
+  <data name="Status_CopyFailed" xml:space="preserve">
+    <value>{label} konnte nicht in die Zwischenablage kopiert werden (Zwischenablage belegt oder blockiert?). Bitte erneut versuchen.</value>
+  </data>
+
+  <!-- Delete confirmations -->
+  <data name="Dialog_ThisVehicle" xml:space="preserve">
+    <value>dieses Fahrzeug</value>
+  </data>
+  <data name="Dialog_DeleteVehicle_Text" xml:space="preserve">
+    <value>Fahrzeug "{name}" wirklich entfernen?</value>
+  </data>
+  <data name="Dialog_DeleteVehicle_Title" xml:space="preserve">
+    <value>Fahrzeug entfernen</value>
+  </data>
+  <data name="Dialog_ThisEngine" xml:space="preserve">
+    <value>dieser Motor</value>
+  </data>
+  <data name="Dialog_DeleteEngine_Text" xml:space="preserve">
+    <value>Motor-Preset "{name}" wirklich entfernen?</value>
+  </data>
+  <data name="Dialog_DeleteEngine_Title" xml:space="preserve">
+    <value>Motor-Preset entfernen</value>
+  </data>
+  <data name="Dialog_DeleteEngine_UsedOne" xml:space="preserve">
+    <value>{count} Fahrzeug (alle Simulationen gezählt) verwendet dieses Preset. Das Fahrzeug verliert die Motorzuordnung und läuft bis zur neuen Auswahl mit dem Standardmotor (Reihe 5-Zylinder).</value>
+  </data>
+  <data name="Dialog_DeleteEngine_UsedOther" xml:space="preserve">
+    <value>{count} Fahrzeuge (alle Simulationen gezählt) verwenden dieses Preset. Die Fahrzeuge verlieren die Motorzuordnung und laufen bis zur neuen Auswahl mit dem Standardmotor (Reihe 5-Zylinder).</value>
+  </data>
+  <data name="Dialog_ThisClass" xml:space="preserve">
+    <value>diese Klasse</value>
+  </data>
+  <data name="Dialog_DeleteClass_Text" xml:space="preserve">
+    <value>Klasse "{name}" wirklich entfernen?</value>
+  </data>
+  <data name="Dialog_DeleteClass_Title" xml:space="preserve">
+    <value>Klasse entfernen</value>
+  </data>
+  <data name="Dialog_DeleteClass_UsedOne" xml:space="preserve">
+    <value>{count} Fahrzeug (alle Simulationen gezählt) verwendet diese Klasse. Das Fahrzeug erhält anschließend den Standard-Gain von 100 %.</value>
+  </data>
+  <data name="Dialog_DeleteClass_UsedOther" xml:space="preserve">
+    <value>{count} Fahrzeuge (alle Simulationen gezählt) verwenden diese Klasse. Die Fahrzeuge erhalten anschließend den Standard-Gain von 100 %.</value>
+  </data>
+
+  <!-- Live display and diagnostics -->
+  <data name="Live_NoGame" xml:space="preserve">
+    <value>{sim}: Sim läuft nicht. Zuordnung: manuelle Wahl → Sim-Fahrzeug (wenn aktiv) → Ersatzfahrzeug → erstes Fahrzeug.</value>
+  </data>
+  <data name="Live_GameRunningNoCar" xml:space="preserve">
+    <value>Sim läuft{game}, SimHub liefert gerade keine Fahrzeugdaten.</value>
+  </data>
+  <data name="Live_IdPart" xml:space="preserve">
+    <value>ID: {id}</value>
+  </data>
+  <data name="Live_GameClassPart" xml:space="preserve">
+    <value>Klasse in der Sim: {className}</value>
+  </data>
+  <data name="Live_GameMaxRpmPart" xml:space="preserve">
+    <value>MaxRpm (Sim): {value}</value>
+  </data>
+  <data name="Live_LiveCar" xml:space="preserve">
+    <value>Sim-Fahrzeug: {parts}{game}</value>
+  </data>
+  <data name="Live_NoName" xml:space="preserve">
+    <value>(ohne Namen)</value>
+  </data>
+  <data name="Live_VehicleIdPart" xml:space="preserve">
+    <value> (ID: {id})</value>
+  </data>
+  <data name="Status_ActiveVehicle" xml:space="preserve">
+    <value>Aktiv: {vehicle}{idPart} → {engine} → {className} (Gain {gain} %)</value>
+  </data>
+  <data name="Status_ActiveNoVehicle" xml:space="preserve">
+    <value>Aktiv: kein Fahrzeug zugeordnet → {engine} → Standard (Gain 100 %)</value>
+  </data>
+  <data name="Status_ActiveDetail" xml:space="preserve">
+    <value>Quelle: {source} · Zylinder {cyl} · Bauform {layout} · Unruhe {rough} · Leerlauf {idle} RPM · Max {maxRpm} RPM · Bereich {rangeMin}–{rangeMax} Hz</value>
+  </data>
+  <data name="Status_WarnNoEngine" xml:space="preserve">
+    <value>Dem Fahrzeug ist kein gültiger Motor zugeordnet – bis zur Auswahl gilt der Standardmotor (Reihe 5-Zylinder).</value>
+  </data>
+  <data name="Status_WarnNoVehicle" xml:space="preserve">
+    <value>Für die aktive Simulation ist kein Fahrzeug vorhanden. Lege auf der Registerkarte „Fahrzeuge“ eines an oder starte in deiner Sim ein Rennen. Das Fahrzeug wird automatisch erkannt und eingetragen.</value>
+  </data>
+  <data name="Status_RangePreview" xml:space="preserve">
+    <value>Wirksam: {min} – {max} Hz (Spanne {span} Hz).</value>
+  </data>
+  <data name="Status_RangeWarning" xml:space="preserve">
+    <value>Hinweis: Die Einstellungen verlassen den empfohlenen Bereich für Shaker von 20–80 Hz. Die Formeln begrenzen die Ausgabe trotzdem auf {min}–{max} Hz.</value>
+  </data>
+  <data name="Status_StoragePath" xml:space="preserve">
+    <value>Ablage: {path}  ·  CarData.Vehicles.*.json (eine Datei pro Simulation), CarData.Engines.json, CarData.Classes.json, CarData.Settings.json</value>
+  </data>
+  <data name="Status_StorageDefault" xml:space="preserve">
+    <value>Ablage: PluginsData\Common im SimHub-Installationsordner (CarData.Vehicles.*.json mit einer Datei pro Simulation, CarData.Engines.json, CarData.Classes.json, CarData.Settings.json)</value>
+  </data>
+</root>

@@ -1,0 +1,935 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using GameReaderCommon;
+using User.CarDataPlugin;
+
+namespace UiTest
+{
+    internal static class Program
+    {
+        private static readonly List<string> BindingMessages = new List<string>();
+
+        [STAThread]
+        private static int Main(string[] args)
+        {
+            var outDir = args.Length > 0 ? args[0] : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "shots");
+            Directory.CreateDirectory(outDir);
+
+            // Binding-Fehler mitschreiben
+            PresentationTraceSources.Refresh();
+            PresentationTraceSources.DataBindingSource.Listeners.Add(new CollectListener());
+            PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
+
+            var app = new Application();
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            AddBrushes(app.Resources);
+
+            // Eigener Sprachordner mit einer kleinen englischen Datei; "Loc.Activate" entspricht dem Wechsel in SimHub
+            var langDir = Path.Combine(outDir, "Languages");
+            if (Directory.Exists(langDir)) { Directory.Delete(langDir, true); }
+            Directory.CreateDirectory(langDir);
+            File.WriteAllText(Path.Combine(langDir, "User.CarData.resx"), "<root><data name=\"UI_Copy_GainButton\"><value>1) Copy gain formula</value></data><data name=\"UI_Tab_Vehicles\"><value>Vehicles</value></data></root>");
+            Loc.Initialize(langDir);
+            Action<string> activate = code => typeof(Loc).GetMethod("Activate", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { code });
+            activate("de-DE");
+
+            var plugin = new User.CarDataPlugin.CarData();
+            plugin.ActivateSimulation("AssettoCorsaEVO");
+            Seed(plugin);
+
+            var control = new CarDataControl(plugin);
+            control.Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E));
+            var window = new Window
+            {
+                Title = "Car Data & Effects – UI-Test",
+                Content = control,
+                Width = 1220,
+                Height = 900,
+                Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E)),
+                Foreground = Brushes.White,
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = 20,
+                Top = 20
+            };
+            window.Show();
+            Pump();
+
+            // Harness-Naeherung an das dunkle SimHub-Theme: weisse Tab-Inhaltsflaeche des SimHub-Styles abdunkeln
+            var pageBrush = new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E));
+            control.Background = pageBrush;
+            control.Foreground = Brushes.White;
+            foreach (var wb in FindVisualChildren<Border>(control).Where(b => b.Background is SolidColorBrush && ((SolidColorBrush)b.Background).Color == Colors.White && b.ActualWidth > 700).ToList())
+            {
+                wb.Background = pageBrush;
+            }
+
+            var tabs = FindVisualChildren<TabControl>(control).ToList();
+            Console.WriteLine("TabControls gefunden: " + tabs.Count);
+            foreach (var w in FindVisualChildren<Border>(control).Where(b => b.Background is SolidColorBrush && ((SolidColorBrush)b.Background).Color == Colors.White && b.ActualWidth > 400).Take(6))
+            {
+                Console.WriteLine("  WEISS: Border " + w.ActualWidth.ToString("0") + "x" + w.ActualHeight.ToString("0") + " Parent=" + VisualTreeHelper.GetParent(w).GetType().Name + " GrandParent=" + VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(w)).GetType().Name);
+            }
+            foreach (var w in FindVisualChildren<Panel>(control).Where(b => b.Background is SolidColorBrush && ((SolidColorBrush)b.Background).Color == Colors.White && b.ActualWidth > 400).Take(6))
+            {
+                Console.WriteLine("  WEISS: Panel " + w.GetType().Name + " " + w.ActualWidth.ToString("0") + "x" + w.ActualHeight.ToString("0"));
+            }
+            foreach (var t in tabs) { Console.WriteLine("  TabControl: " + t.GetType().Name + " Items=" + t.Items.Count + " TotalBreite=" + t.ActualWidth + " Höhe=" + t.ActualHeight); }
+
+            var main = tabs.Count > 0 ? tabs[0] : null;
+            var inner = tabs.Count > 1 ? tabs[1] : null;
+
+            if (inner != null)
+            {
+                for (var i = 0; i < inner.Items.Count; i++)
+                {
+                    inner.SelectedIndex = i;
+                    Pump();
+                    Save(window, control, Path.Combine(outDir, "page1-inner" + i + ".png"));
+                }
+                inner.SelectedIndex = 0;
+            }
+            else
+            {
+                Save(window, control, Path.Combine(outDir, "page1.png"));
+            }
+
+            var uiFailures = 0;
+            if (main != null)
+            {
+                main.SelectedIndex = 1;
+                Pump();
+                Save(window, control, Path.Combine(outDir, "page2.png"));
+                // Sprachwechsel wie durch SimHub: Texte wechseln bei geöffneter Seite, fehlende bleiben lesbar
+                Func<string> gainButtonText = () => FindVisualChildren<Button>(control).Select(b => b.Content as string).FirstOrDefault(c => c != null && c.StartsWith("1)")) ?? "?";
+                foreach (var lang in new[] { Tuple.Create("en", "1) Copy gain", "Vehicles"), Tuple.Create("de", "1) Gain-Formel", "Fahrzeuge") })
+                {
+                    activate(lang.Item1);
+                    PumpFor(80);
+                    var tabOk = inner != null && inner.Items.OfType<TabItem>().Any(t => Equals(t.Header, lang.Item3));
+                    Console.WriteLine("  Sprache " + lang.Item1 + " -> aktiv '" + Loc.CurrentLanguageCode + "', Button '" + gainButtonText() + "', Tab '" + lang.Item3 + "': " + tabOk);
+                    if (!gainButtonText().StartsWith(lang.Item2) || !tabOk) { uiFailures++; }
+                }
+                var copyButtons = FindVisualChildren<Button>(control).Where(b => b.IsVisible && b.Content is string && (((string)b.Content).StartsWith("1)") || ((string)b.Content).StartsWith("2)"))).ToList();
+                foreach (var cb in copyButtons)
+                {
+                    var p0 = cb.TransformToAncestor(control).Transform(new Point(0, 0));
+                    Console.WriteLine("  Kopier-Button '" + cb.Content + "': " + cb.ActualWidth.ToString("0.#") + "x" + cb.ActualHeight.ToString("0.#") + " @ " + p0.X.ToString("0.#") + "," + p0.Y.ToString("0.#") + " Style=" + cb.Style.GetHashCode());
+                }
+                if (copyButtons.Count == 2 && (Math.Abs(copyButtons[0].ActualWidth - copyButtons[1].ActualWidth) > 0.01 || Math.Abs(copyButtons[0].ActualHeight - copyButtons[1].ActualHeight) > 0.01 || Math.Abs(copyButtons[0].TransformToAncestor(control).Transform(new Point(0, 0)).Y - copyButtons[1].TransformToAncestor(control).Transform(new Point(0, 0)).Y) > 0.01))
+                {
+                    Console.WriteLine("  FEHLER: Kopier-Buttons nicht identisch!");
+                    uiFailures++;
+                }
+                // Zweiter Durchlauf mit Warnung (Bereich außerhalb 20-80)
+                plugin.Settings.FrequencyMinHz = 12;
+                plugin.Settings.FrequencyMaxHz = 100;
+                Pump();
+                Save(window, control, Path.Combine(outDir, "page2-range-warning.png"));
+                main.SelectedIndex = 0;
+            }
+
+            // Interaktionspruefung: ComboBox-Auswahl im Fahrzeug setzt die Motor-ID, Binding bleibt erhalten
+            if (inner != null)
+            {
+                inner.SelectedIndex = 0;
+                Pump();
+                var combos = FindVisualChildren<ComboBox>(control).Where(c => c.IsVisible).ToList();
+                var emptyCombos = combos.Where(c => c.SelectedItem == null).ToList();
+                Console.WriteLine("  Leere Auswahlfelder: " + emptyCombos.Count + (emptyCombos.Count > 0 ? " FEHLER" : ""));
+                uiFailures += emptyCombos.Count;
+                var vehicleCombo = combos.FirstOrDefault(c => c.DataContext is Vehicle && c.SelectedValuePath == "Id");
+                Console.WriteLine("Sichtbare ComboBoxen (Fahrzeuge): " + combos.Count + ", Fahrzeug-Combo: " + (vehicleCombo != null));
+                foreach (var dbg in combos.Take(4))
+                {
+                    var pos = dbg.TransformToAncestor(control).Transform(new Point(0, 0));
+                    var dp = dbg.Template.FindName("ContentSite", dbg) as FrameworkElement;
+                    Console.WriteLine("    Combo " + dbg.ActualWidth.ToString("0.#") + "x" + dbg.ActualHeight.ToString("0.#") + " @ " + pos.X.ToString("0.#") + "," + pos.Y.ToString("0.#") + " MinH=" + dbg.MinHeight + " MaxH=" + dbg.MaxHeight + " Style=" + (dbg.Style != null ? dbg.Style.GetHashCode().ToString() : "-"));
+                    DependencyObject a = dbg;
+                    while (a != null && !ReferenceEquals(a, control)) { var fe = a as FrameworkElement; if (fe != null && (fe.ClipToBounds || fe is ScrollContentPresenter)) { Console.WriteLine("      Clip?" + (fe.ClipToBounds ? " ClipToBounds" : "") + " " + fe.GetType().Name + " " + fe.ActualWidth.ToString("0.#") + "x" + fe.ActualHeight.ToString("0.#") + (fe is ScrollContentPresenter ? " CanContentScroll=" + ((ScrollContentPresenter)fe).CanContentScroll : "")); } a = VisualTreeHelper.GetParent(a); }
+                }
+                if (vehicleCombo != null)
+                {
+                    var v = (Vehicle)vehicleCombo.DataContext;
+                    Console.WriteLine("  Vorher: Fahrzeug " + v.Id + " Motor='" + v.Engine + "' Combo.SelectedValue='" + vehicleCombo.SelectedValue + "'");
+                    vehicleCombo.SelectedValue = "v8";
+                    Pump();
+                    Console.WriteLine("  Nach SelectedValue='v8': Motor='" + v.Engine + "'");
+                    if (v.Engine != "v8") { uiFailures++; }
+                    v.Engine = "v6";
+                    Pump();
+                    Console.WriteLine("  Nach Modellwechsel auf 'v6': Combo.SelectedValue='" + vehicleCombo.SelectedValue + "' (Binding " + (Equals(vehicleCombo.SelectedValue, "v6") ? "OK" : "VERLOREN") + ")");
+                    if (!Equals(vehicleCombo.SelectedValue, "v6")) { uiFailures++; }
+                    vehicleCombo.SelectedValue = "";
+                    Pump();
+                    Console.WriteLine("  Sentinel '' -> Motor='" + v.Engine + "' (erwartet '')");
+                    if (v.Engine != "") { uiFailures++; }
+                    v.Engine = "v6"; Pump();
+                }
+                var manualCombo = combos.FirstOrDefault(c => ReferenceEquals(c.ItemsSource, control.ManualChoices));
+                var fallbackCombo = combos.FirstOrDefault(c => ReferenceEquals(c.ItemsSource, control.FallbackChoices));
+                Console.WriteLine("  Manuell-Combo: " + (manualCombo != null) + ", Ersatz-Combo: " + (fallbackCombo != null)
+                    + ", Startwerte: '" + plugin.ActiveList.ManualVehicleId + "' / '" + plugin.ActiveList.FallbackVehicleId + "'");
+                if (manualCombo != null && fallbackCombo != null)
+                {
+                    manualCombo.SelectedValue = "porsche_992_gt3_cup"; Pump();
+                    fallbackCombo.SelectedValue = "vw_golf_gti"; Pump();
+                    Console.WriteLine("  Gewaehlt: manuell='" + plugin.ActiveList.ManualVehicleId + "' Ersatz='" + plugin.ActiveList.FallbackVehicleId + "'");
+                    if (plugin.ActiveList.ManualVehicleId != "porsche_992_gt3_cup" || plugin.ActiveList.FallbackVehicleId != "vw_golf_gti") { uiFailures++; }
+                    plugin.ActiveList.ManualVehicleId = ""; Pump();
+                    Console.WriteLine("  Nach Zuruecksetzen im Modell: Manuell-Combo='" + manualCombo.SelectedValue + "' (erwartet '')");
+                    if (!Equals(manualCombo.SelectedValue, "")) { uiFailures++; }
+                    plugin.ActiveList.FallbackVehicleId = ""; Pump();
+                }
+                var classCombo = combos.FirstOrDefault(c => c.DataContext is Vehicle && c.SelectedValuePath == "Id" && !ReferenceEquals(c, vehicleCombo));
+                if (classCombo != null)
+                {
+                    var v = (Vehicle)classCombo.DataContext;
+                    var before = v.CarClass;
+                    classCombo.SelectedValue = "formula"; Pump();
+                    Console.WriteLine("  Klasse: '" + before + "' -> Combo 'formula' -> Modell '" + v.CarClass + "'");
+                    if (v.CarClass != "formula") { uiFailures++; }
+                    v.CarClass = "race"; Pump();
+                    if (!Equals(classCombo.SelectedValue, "race")) { uiFailures++; Console.WriteLine("  Klassen-Binding verloren!"); }
+                }
+
+                // Roter Rahmen: genau eine Zeile, und zwar die des aktiven Fahrzeugs; Wechsel wandert ohne Größenänderung
+                Func<List<Border>> frames = () => FindVisualChildren<Border>(control).Where(b => b.IsVisible && b.DataContext is Vehicle && b.BorderBrush is SolidColorBrush && ((SolidColorBrush)b.BorderBrush).Color == Color.FromRgb(0xE5, 0x39, 0x35)).ToList();
+                Func<double> rowsHeight = () => FindVisualChildren<ItemsControl>(control).First(i => ReferenceEquals(i.ItemsSource, plugin.ActiveList.Vehicles)).ActualHeight;
+                var h0 = rowsHeight();
+                foreach (var pick in new[] { "vw_golf_gti", "" })
+                {
+                    plugin.ActiveList.ManualVehicleId = pick; Pump();
+                    var f = frames();
+                    var ok = f.Count == 1 && ((Vehicle)f[0].DataContext).Id == plugin.Current.VehicleId && Math.Abs(rowsHeight() - h0) < 0.01;
+                    Console.WriteLine("  Roter Rahmen: " + f.Count + "x, Zeile '" + (f.Count > 0 ? ((Vehicle)f[0].DataContext).Id : "-") + "' -> " + (ok ? "OK" : "FEHLER"));
+                    if (!ok) { uiFailures++; }
+                }
+                foreach (var first in new[] { control.ManualChoices[0], control.FallbackChoices[0], control.EngineChoices[0], control.ClassChoices[0] })
+                {
+                    Console.WriteLine("  Auswahltext: '" + first.Name + "'");
+                    if (first.Name.StartsWith("–") || first.Name.EndsWith("–")) { uiFailures++; }
+                }
+
+                // Motor-Presets: Layout-Combo (inkl. EV-Kopplung) und Bindung
+                inner.SelectedIndex = 1;
+                Pump();
+                var engineCombos = FindVisualChildren<ComboBox>(control).Where(c => c.IsVisible && c.DataContext is EnginePreset).ToList();
+                var layoutCombo = engineCombos.FirstOrDefault(c => c.SelectedValuePath == "Id");
+                if (layoutCombo != null)
+                {
+                    var e = (EnginePreset)layoutCombo.DataContext;
+                    Console.WriteLine("  Layout vor Wechsel: " + e.Id + " cyl=" + e.Cylinders + " layout=" + e.Layout + " Combo='" + layoutCombo.SelectedValue + "'");
+                    var layoutTexts = string.Join(",", layoutCombo.Items.Cast<Choice>().Select(c => c.Name));
+                    Console.WriteLine("  Layout-Auswahl: " + layoutTexts);
+                    if (layoutTexts != "I,V,W,B,E") { uiFailures++; }
+                    layoutCombo.SelectedValue = "E"; Pump();
+                    Console.WriteLine("  Layout 'E' -> cyl=" + e.Cylinders + " layout=" + e.Layout);
+                    if (e.Cylinders != 0 || e.Layout != "E") { uiFailures++; }
+                    layoutCombo.SelectedValue = "V"; Pump();
+                    Console.WriteLine("  Layout 'V' -> cyl=" + e.Cylinders + " layout=" + e.Layout + " Combo='" + layoutCombo.SelectedValue + "'");
+                    if (e.Cylinders != 4 || e.Layout != "V" || !Equals(layoutCombo.SelectedValue, "V")) { uiFailures++; }
+                    e.Layout = "B"; Pump();
+                    if (!Equals(layoutCombo.SelectedValue, "B")) { uiFailures++; Console.WriteLine("  Layout-Binding verloren!"); }
+                    e.Layout = "I"; e.Cylinders = 6; Pump();
+                }
+                // Tunen: Pfeiltasten und Enter wirken sofort auf das aktive Fahrzeug
+                var tuned = plugin.Engines.First(x => x.Id == "i4");
+                plugin.ActiveList.ManualVehicleId = "vw_golf_gti"; Pump();
+                Func<EnginePreset, string, TextBox> cell = (en, path) => FindVisualChildren<TextBox>(control).First(b => ReferenceEquals(b.DataContext, en) && b.GetBindingExpression(TextBox.TextProperty) != null && b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path == path);
+                Action<TextBox, Key> press = (b, k) => b.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(b), 0, k) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                Action<bool, string> tune = (ok, msg) => { if (!ok) { uiFailures++; Console.WriteLine("  FEHLER (Tunen): " + msg); } };
+                var idleBox = cell(tuned, "GainIdle");
+                press(idleBox, Key.Up); press(idleBox, Key.Up);
+                tune(plugin.Current.GainIdle == 22 && idleBox.Text == "22", "Pfeil hoch: 20 -> 22, war " + plugin.Current.GainIdle + " / " + idleBox.Text);
+                press(idleBox, Key.Down);
+                tune(plugin.Current.GainIdle == 21, "Pfeil runter: 21");
+                idleBox.Text = "37,5"; press(idleBox, Key.Enter);
+                tune(plugin.Current.GainIdle == 37.5 && idleBox.Text == "37.5", "Enter mit Komma: 37.5, war " + plugin.Current.GainIdle + " / " + idleBox.Text);
+                idleBox.Text = "999"; press(idleBox, Key.Enter);
+                tune(plugin.Current.GainIdle == 100 && idleBox.Text == "100", "Begrenzung auf 100, war " + idleBox.Text);
+                idleBox.Text = "abc"; press(idleBox, Key.Enter);
+                tune(plugin.Current.GainIdle == 100, "Ungültiger Text ändert nichts");
+                idleBox.Text = "20"; press(idleBox, Key.Enter);
+                tune(plugin.Current.GainIdle == 20, "Zurück auf 20");
+                foreach (var path in new[] { "GainMaxRpm", "GainLoad", "GainOverrun" }) { press(cell(tuned, path), Key.Up); }
+                tune(plugin.Current.GainMaxRpm == 69 && plugin.Current.GainLoad == 25 && plugin.Current.GainOverrun == 19, "Max RPM/Last/Schub +1");
+                var roughBefore = plugin.Current.Roughness;
+                press(cell(tuned, "RoughnessText"), Key.Up);
+                tune(tuned.Roughness == 1.1 && plugin.Current.Roughness > roughBefore, "Unruhe +0,1");
+                var evPreset = plugin.Engines.First(x => x.Id == "ev");
+                tune(!cell(evPreset, "GainLoad").IsEnabled && !cell(evPreset, "GainOverrun").IsEnabled && !cell(evPreset, "RoughnessText").IsEnabled && cell(evPreset, "GainIdle").IsEnabled, "Elektro: Last, Schub und Unruhe gesperrt");
+                Console.WriteLine("  Tunen geprüft");
+                plugin.ActiveList.ManualVehicleId = ""; Pump();
+
+                // Auswahltext der Motoren entspricht exakt der Spalte "Name"
+                var choiceNames = control.EngineChoices.Skip(1).Select(c => c.Name).ToList();
+                if (!choiceNames.SequenceEqual(plugin.Engines.Select(x => x.Name))) { uiFailures++; Console.WriteLine("  FEHLER: Motor-Auswahl weicht von den Namen ab"); }
+                // Andere Simulation anzeigen: nur die Anzeige wechselt, das aktive Fahrzeug bleibt
+                Action<bool, string> sim = (ok, msg) => { if (!ok) { uiFailures++; } Console.WriteLine("  Sim: " + msg + " -> " + (ok ? "OK" : "FEHLER")); };
+                Func<List<Vehicle>> rows = () => ((System.Collections.IEnumerable)FindVisualChildren<ItemsControl>(control).First(i => ReferenceEquals(i.ItemsSource, control.DisplayedList.Vehicles)).ItemsSource).Cast<Vehicle>().ToList();
+                var evoList = plugin.ActiveList; var evoCount = evoList.Vehicles.Count;
+                inner.SelectedIndex = 0; Pump();
+                var simCombo = FindVisualChildren<ComboBox>(control).First(c => ReferenceEquals(c.ItemsSource, plugin.SimLists));
+                sim(((SimVehicleList)simCombo.SelectedItem).Name == "Assetto Corsa EVO", "Box zeigt die erkannte Sim");
+                evoList.ManualVehicleId = "vw_golf_gti"; Pump();
+                plugin.ActivateSimulation("LMU"); Pump();
+                sim(((SimVehicleList)simCombo.SelectedItem).Name == "Le Mans Ultimate" && rows().Count == 0 && !plugin.Current.HasVehicle, "Umschalten in SimHub wechselt Box und Liste");
+                var manualBox = FindVisualChildren<ComboBox>(control).First(c => ReferenceEquals(c.ItemsSource, control.ManualChoices));
+                sim(manualBox.Items.Count == 1 && ((Choice)manualBox.SelectedItem).Id == "", "Fahrzeugwahl der leeren Liste steht auf automatisch");
+                Save(window, control, Path.Combine(outDir, "sim-empty.png"));
+                plugin.ActivateSimulation("AssettoCorsaEVO"); Pump();
+                sim(rows().Count == evoCount && ((Choice)manualBox.SelectedItem).Id == "vw_golf_gti" && evoList.ManualVehicleId == "vw_golf_gti", "Zurück: Liste und Fahrzeugwahl unverändert");
+                simCombo.SelectedItem = plugin.SimLists.First(x => x.Simulation == "LMU"); Pump();
+                sim(control.DisplayedList.Simulation == "LMU" && plugin.Current.VehicleId == "vw_golf_gti" && control.OtherSimText.Contains("Assetto Corsa EVO"), "Manuelle Anzeige: aktives Fahrzeug bleibt, Hinweis da");
+                plugin.AddVehicle(control.DisplayedList); Pump();
+                sim(rows().Count == 1 && evoList.Vehicles.Count == evoCount && plugin.Current.VehicleId == "vw_golf_gti", "Anlegen landet in der angezeigten Liste");
+                control.DisplayedList.Vehicles[0].Engine = "v8"; plugin.Engines.First(x => x.Id == "v8").Id = "v8x"; Pump();
+                sim(control.DisplayedList.Vehicles[0].Engine == "v8x" && evoList.Vehicles.Any(v => v.Engine == "v8x"), "Motor-ID umbenennen wirkt in allen Sims");
+                plugin.Engines.First(x => x.Id == "v8x").Id = "v8"; Pump();
+                control.DisplayedList.Vehicles[0].CarClass = "race"; control.DisplayedList.ManualVehicleId = "vehicle1"; Pump();
+                plugin.Classes.First(x => x.Id == "race").Id = "racex"; Pump(); plugin.Classes.First(x => x.Id == "racex").Id = "race"; Pump();
+                control.DisplayedList.Vehicles[0].Id = "vehicle1x"; Pump();
+                var blank = FindVisualChildren<ComboBox>(control).Where(c => c.IsVisible && c.SelectedItem == null).ToList();
+                sim(blank.Count == 0 && control.DisplayedList.ManualVehicleId == "vehicle1x", "Nach ID-Umbenennung keine leeren Auswahlfelder (" + blank.Count + ")");
+                Save(window, control, Path.Combine(outDir, "sim-other.png"));
+                plugin.ActivateSimulation("IRacing"); plugin.ActivateSimulation("AssettoCorsaEVO"); Pump();
+                sim(ReferenceEquals(simCombo.SelectedItem, evoList) && control.OtherSimText == "", "SimHub-Wechsel holt die erkannte Sim zurück");
+                evoList.ManualVehicleId = ""; Pump();
+
+                // Englische Oberfläche mit den ausgelieferten Texten
+                Directory.Delete(langDir, true);
+                Loc.Initialize(langDir); activate("en");
+                typeof(User.CarDataPlugin.CarData).GetMethod("Loc_LanguageChanged", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(plugin, new object[] { null, EventArgs.Empty });
+                PumpFor(80);
+                plugin.Settings.FrequencyMinHz = 20; plugin.Settings.FrequencyMaxHz = 80;
+                main.SelectedIndex = 0; Pump();
+                for (var i = 0; i < 3; i++) { inner.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, "en-page1-" + i + ".png")); }
+                main.SelectedIndex = 1; Pump(); Save(window, control, Path.Combine(outDir, "en-page2.png"));
+                activate("de-DE");
+                typeof(User.CarDataPlugin.CarData).GetMethod("Loc_LanguageChanged", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(plugin, new object[] { null, EventArgs.Empty });
+                main.SelectedIndex = 0; inner.SelectedIndex = 0; Pump();
+                Save(window, control, Path.Combine(outDir, "de-page1-0.png"));
+            }
+            Console.WriteLine("UI-Interaktionsfehler: " + uiFailures);
+
+            // Einstellungen: Begrenzung prüfen
+            plugin.Settings.FrequencyMinHz = 500;
+            Console.WriteLine("Settings min=500 -> " + plugin.Settings.FrequencyMinHz + " (max " + plugin.Settings.FrequencyMaxHz + ")");
+            plugin.Settings.FrequencyMaxHz = 5;
+            Console.WriteLine("Settings max=5 -> " + plugin.Settings.FrequencyMaxHz + " (min " + plugin.Settings.FrequencyMinHz + ")");
+            plugin.Settings.FrequencyMinHz = 12.34;
+            Console.WriteLine("Settings min=12.34 -> " + plugin.Settings.FrequencyMinHz);
+
+            // Formeln erzeugen
+            var gain = plugin.GetGainScript();
+            var freq = plugin.GetFrequencyScript();
+            Console.WriteLine("Gain-Skript: " + gain.Length + " Zeichen; Frequenz-Skript: " + freq.Length + " Zeichen");
+            Console.WriteLine("Aktive Daten:\n" + control.ActivePropertiesText);
+
+            window.Close();
+
+            activate("en");
+            var popupFailures = RunPopupTests(outDir);
+
+            Console.WriteLine();
+            Console.WriteLine("Binding-Meldungen: " + BindingMessages.Count);
+            foreach (var m in BindingMessages.Distinct().Take(40)) { Console.WriteLine("  " + m); }
+            Console.WriteLine("Popup-Fehler: " + popupFailures);
+            return (uiFailures + popupFailures) == 0 ? 0 : 1;
+        }
+
+        // ---------- Tests für die automatische Fahrzeugerkennung und das Popup ----------
+
+        private sealed class FakeStatus : StatusDataBase
+        {
+            public FakeStatus() : base() { }
+            public override object GetRawDataObject() { return null; }
+        }
+
+        private static void SetInternal(object target, string property, object value)
+        {
+            var type = target.GetType();
+            PropertyInfo pi = null;
+            while (type != null && pi == null)
+            {
+                pi = type.GetProperty(property, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                type = type.BaseType;
+            }
+            if (pi == null) { throw new InvalidOperationException("Property nicht gefunden: " + property); }
+            pi.GetSetMethod(true).Invoke(target, new[] { value });
+        }
+
+        private static GameData MakeData(bool running, string carId, string carModel, string carClass, double maxRpm, double rpms, bool paused = false, bool ignition = true, bool engine = true)
+        {
+            var d = new GameData();
+            if (running) { SetInternal(d, "GameRunning", true); }
+            SetInternal(d, "GamePaused", paused);
+            d.GameName = "AssettoCorsaEVO";
+            var nd = new FakeStatus();
+            SetInternal(nd, "CarId", carId ?? "");
+            SetInternal(nd, "CarModel", carModel ?? "");
+            SetInternal(nd, "CarClass", carClass ?? "");
+            SetInternal(nd, "MaxRpm", maxRpm);
+            SetInternal(nd, "Rpms", rpms);
+            SetInternal(nd, "EngineIgnitionOn", ignition ? 1 : 0);
+            SetInternal(nd, "EngineStarted", engine ? 1 : 0);
+            d.NewData = nd;
+            return d;
+        }
+
+        private static TextBlock PopupText(NewVehiclePopup popup, string name)
+        {
+            return FindVisualChildren<TextBlock>(popup).FirstOrDefault(t => t.Name == name);
+        }
+
+        private static bool IsRedText(TextBlock t)
+        {
+            var b = t != null ? t.Foreground as SolidColorBrush : null;
+            return b != null && b.Color.R > 0xC0 && b.Color.G < 0x90 && b.Color.B < 0x90;
+        }
+
+        private static bool IsGreenText(TextBlock t)
+        {
+            var b = t != null ? t.Foreground as SolidColorBrush : null;
+            return b != null && b.Color.G > 0xB0 && b.Color.R < 0xA0 && b.Color.B < 0xA0;
+        }
+
+        private static void Update(User.CarDataPlugin.CarData p, GameData d)
+        {
+            p.DataUpdate(null, ref d);
+        }
+
+        private static User.CarDataPlugin.CarData NewWatchPlugin(bool withLists)
+        {
+            var p = new User.CarDataPlugin.CarData();
+            if (withLists)
+            {
+                foreach (var e in EngineModel.CreateDefaultEngines()) { p.Engines.Add(e); }
+                foreach (var c in EngineModel.CreateDefaultClasses()) { p.Classes.Add(c); }
+            }
+            typeof(User.CarDataPlugin.CarData).GetField("_initialized", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(p, true);
+            return p;
+        }
+
+        private static List<NewVehiclePopup> OpenPopups()
+        {
+            return Application.Current.Windows.OfType<NewVehiclePopup>().Where(w => w.IsVisible).ToList();
+        }
+
+        private static ComboBox PopupCombo(NewVehiclePopup popup, string name)
+        {
+            return FindVisualChildren<ComboBox>(popup).FirstOrDefault(c => c.Name == name);
+        }
+
+        private static Button PopupButton(NewVehiclePopup popup, string content)
+        {
+            return FindVisualChildren<Button>(popup).FirstOrDefault(b => Equals(b.Content, content));
+        }
+
+        private static void Click(Button button)
+        {
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }
+
+        private static void RaiseKey(Window window, Key key)
+        {
+            var source = PresentationSource.FromVisual(window);
+            var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            window.RaiseEvent(args);
+        }
+
+        private static void PumpFor(int milliseconds)
+        {
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(milliseconds) };
+            timer.Tick += delegate { timer.Stop(); frame.Continue = false; };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+        }
+
+        private static void SavePopup(NewVehiclePopup popup, string path)
+        {
+            var root = popup.Content as FrameworkElement;
+            if (root == null) { return; }
+            root.UpdateLayout();
+            popup.UpdateLayout();
+            Pump();
+            var w = (int)Math.Ceiling(root.ActualWidth);
+            var h = (int)Math.Ceiling(root.ActualHeight);
+            if (w <= 0 || h <= 0) { Console.WriteLine("Popup nicht gerendert: " + path); return; }
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(root);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(rtb));
+            using (var fs = File.Create(path)) { encoder.Save(fs); }
+            Console.WriteLine("Popup-Screenshot: " + path + " (" + w + "x" + h + ")");
+        }
+
+        private static int RunPopupTests(string outDir)
+        {
+            var failures = 0;
+            Action<bool, string> check = (cond, msg) => { if (!cond) { failures++; Console.WriteLine("  FEHLER (Popup): " + msg); } };
+            Console.WriteLine();
+            Console.WriteLine("=== Popup-Tests ===");
+
+            var plugin = NewWatchPlugin(true);
+            var known = plugin.AddVehicle(plugin.ActiveList);
+            known.Id = "known_car"; known.Name = "Bekanntes Auto"; known.Engine = ""; known.MaxRpm = 7000;
+            var known2 = plugin.AddVehicle(plugin.ActiveList);
+            known2.Id = "known_car2"; known2.Name = "Bekanntes Auto 2"; known2.Engine = "i6"; known2.MaxRpm = 7000;
+            plugin.DataEdited(DataPart.Vehicles);
+
+            // Bekanntes Auto (auch mit leerem Motor) -> kein Popup
+            Update(plugin, MakeData(true, "known_car", "Bekanntes Auto", "", 7000, 800));
+            plugin.CheckForNewCar();
+            Pump();
+            check(OpenPopups().Count == 0, "Bekanntes Auto mit leerem Motor löst kein Popup aus");
+
+            // A: Unbekanntes Auto -> Popup mit 6 Zeilen, Vorbelegung erste Einträge, OK legt Fahrzeug an
+            Update(plugin, MakeData(true, "new_car", "Neuer Wagen", "Road", 7200, 850));
+            plugin.CheckForNewCar();
+            Pump();
+            var popup = OpenPopups().FirstOrDefault();
+            check(popup != null, "Popup öffnet für unbekanntes Auto");
+            if (popup == null) { return failures; }
+            check(popup.CarKey == "new_car", "CarKey = new_car");
+            check(popup.Topmost, "Popup ist Topmost");
+            check(!popup.ShowInTaskbar, "Popup nicht in der Taskleiste");
+            check(popup.WindowStyle == WindowStyle.None, "Popup ohne Fensterrahmen");
+            var texts = FindVisualChildren<TextBlock>(popup).Select(t => t.Text ?? "").ToList();
+            check(texts.Contains("Car Data & Effects"), "Zeile 1: Car Data & Effects");
+            check(texts.Contains("New vehicle: Neuer Wagen"), "Zeile 2: New vehicle: Neuer Wagen (war: " + string.Join(" | ", texts) + ")");
+            check(!texts.Any(t => t.Contains("Fehlende Daten")), "Kein 'Fehlende Daten' mehr im Popup");
+            var rootBorderA = popup.FindName("RootBorder") as FrameworkElement;
+            check(rootBorderA != null && rootBorderA.Cursor == Cursors.SizeAll, "Popup-Rahmen ist zum Verschieben eingerichtet");
+            check(texts.Contains("Let the engine idle, then click OK"), "Zeile 5: Hinweistext mit korrekter Groß-/Kleinschreibung (war: " + string.Join(" | ", texts) + ")");
+            var maxTextA = PopupText(popup, "MaxRpmText");
+            var idleTextA = PopupText(popup, "IdleRpmText");
+            check(maxTextA != null && maxTextA.Text == "Max RPM detected: 7200", "Max-RPM-Zeile mit Live-Wert 7200 (war: " + (maxTextA != null ? maxTextA.Text : "-") + ")");
+            check(idleTextA != null && idleTextA.Text == "Idle RPM detected: 850", "Leerlauf-RPM-Zeile mit Live-Wert 850 (war: " + (idleTextA != null ? idleTextA.Text : "-") + ")");
+            check(IsGreenText(maxTextA) && IsGreenText(idleTextA), "Plausible Werte (7200 / 850) sind grün");
+            var okButtonA = PopupButton(popup, "OK");
+            check(maxTextA != null && okButtonA != null && maxTextA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y < okButtonA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y
+                && idleTextA != null && idleTextA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y < okButtonA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y, "RPM-Zeilen stehen über den Buttons");
+            check(maxTextA != null && idleTextA != null && idleTextA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y > maxTextA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y, "Reihenfolge: Max RPM über Leerlauf RPM");
+            var engineCombo = PopupCombo(popup, "EngineCombo");
+            var classCombo = PopupCombo(popup, "ClassCombo");
+            var okButton = PopupButton(popup, "OK");
+            var cancelButton = PopupButton(popup, "Cancel");
+            check(engineCombo != null && classCombo != null && okButton != null && cancelButton != null, "Alle Bedienelemente vorhanden (2 Combos, OK, Abbrechen)");
+            if (engineCombo == null || classCombo == null || okButton == null || cancelButton == null) { return failures; }
+            check(engineCombo.Items.Count == plugin.Engines.Count, "Motor-Auswahl enthält alle Presets (" + engineCombo.Items.Count + "/" + plugin.Engines.Count + ")");
+            check(classCombo.Items.Count == plugin.Classes.Count, "Klassen-Auswahl enthält alle Klassen (" + classCombo.Items.Count + "/" + plugin.Classes.Count + ")");
+            check(engineCombo.SelectedIndex == 0 && engineCombo.SelectedValue != null, "Motor: erster Eintrag vorbelegt");
+            check(classCombo.SelectedIndex == 0 && classCombo.SelectedValue != null, "Klasse: erster Eintrag vorbelegt");
+            var popupHeight = popup.ActualHeight;
+            Console.WriteLine("  Popup: " + popup.ActualWidth.ToString("0.#") + "x" + popup.ActualHeight.ToString("0.#") + " px; Motoren=" + engineCombo.Items.Count + ", Klassen=" + classCombo.Items.Count);
+            SavePopup(popup, Path.Combine(outDir, "popup.png"));
+
+            engineCombo.SelectedIndex = 1; // i4
+            classCombo.SelectedIndex = 1;  // race
+            Pump();
+            Click(okButton);
+            Pump();
+            check(OpenPopups().Count == 0, "Popup schließt nach OK");
+            var newVeh = plugin.ActiveList.Vehicles.FirstOrDefault(v => v.Id == "new_car");
+            check(newVeh != null, "OK legt Fahrzeug new_car an");
+            check(newVeh != null && newVeh.Name == "Neuer Wagen", "Name = Neuer Wagen");
+            check(newVeh != null && newVeh.Engine == "i4" && newVeh.CarClass == "race", "Gewählter Motor/Klasse gespeichert (war: " + (newVeh != null ? newVeh.Engine + "/" + newVeh.CarClass : "-") + ")");
+            check(newVeh != null && newVeh.IdleRpm == 850 && newVeh.MaxRpm == 7200, "Leerlauf 850 / Max 7200 übernommen (war: " + (newVeh != null ? newVeh.IdleRpm + "/" + newVeh.MaxRpm : "-") + ")");
+            check(plugin.Current.VehicleId == "new_car" && plugin.Current.Source == "Sim car detected", "Neues Fahrzeug ist sofort aktiv");
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Nach OK kein erneutes Popup für dasselbe Auto");
+
+            // B: Auto wechselt bei offenem Popup -> Popup wird für das aktuelle Auto neu geöffnet
+            Update(plugin, MakeData(true, "second_car", "Zweiter Wagen", "", 7000, 900));
+            plugin.CheckForNewCar(); Pump();
+            var popup2 = OpenPopups().FirstOrDefault();
+            check(popup2 != null && popup2.CarKey == "second_car", "Popup für zweites unbekanntes Auto geöffnet");
+            if (popup2 == null) { return failures; }
+            var texts2 = FindVisualChildren<TextBlock>(popup2).Select(t => t.Text ?? "").ToList();
+            check(texts2.Contains("New vehicle: Zweiter Wagen"), "Zeile 2 für zweites Auto");
+            check(PopupCombo(popup2, "EngineCombo").SelectedIndex == 0 && PopupCombo(popup2, "ClassCombo").SelectedIndex == 0, "Vorbelegung wieder erste Einträge");
+            SavePopup(popup2, Path.Combine(outDir, "popup-second.png"));
+
+            // Alt+F4 / Schließen von außen wird ignoriert
+            popup2.Close(); Pump();
+            check(popup2.IsVisible && OpenPopups().Count == 1, "Schließen von außen (Alt+F4) wird ignoriert");
+
+            // Auswahl ändern, dann Autowechsel -> Auswahl wird zurückgesetzt
+            PopupCombo(popup2, "EngineCombo").SelectedIndex = 2;
+            Pump();
+            Update(plugin, MakeData(true, "third_car", "Dritter Wagen", "", 7000, 900));
+            plugin.CheckForNewCar(); Pump();
+            var popup3 = OpenPopups().FirstOrDefault();
+            check(!popup2.IsVisible, "Altes Popup wird bei Autowechsel geschlossen");
+            check(OpenPopups().Count == 1 && popup3 != null && popup3.CarKey == "third_car", "Neues Popup für aktuelles Auto geöffnet");
+            if (popup3 != null)
+            {
+                var texts3 = FindVisualChildren<TextBlock>(popup3).Select(t => t.Text ?? "").ToList();
+                check(texts3.Contains("New vehicle: Dritter Wagen"), "Zeile 2 für drittes Auto");
+                check(PopupCombo(popup3, "EngineCombo").SelectedIndex == 0 && PopupCombo(popup3, "ClassCombo").SelectedIndex == 0, "Auswahl bei neuem Popup auf erste Einträge zurückgesetzt");
+            }
+            check(plugin.ActiveList.Vehicles.All(v => v.Id != "second_car"), "Abgebrochenes Auto wurde nicht angelegt");
+
+            // Wechsel auf bekanntes Auto -> Popup schließt
+            Update(plugin, MakeData(true, "known_car2", "Bekanntes Auto 2", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Wechsel auf bekanntes Auto schließt Popup");
+
+            // C: Abbrechen + ESC + Sperre bis Autowechsel
+            Update(plugin, MakeData(true, "cancel_car", "Abbruch Auto", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+            var popup4 = OpenPopups().FirstOrDefault();
+            check(popup4 != null && popup4.CarKey == "cancel_car", "Popup für Abbruch-Test geöffnet");
+            if (popup4 != null) { Click(PopupButton(popup4, "Cancel")); Pump(); }
+            check(OpenPopups().Count == 0, "Abbrechen schließt Popup");
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Abgelehntes Auto wird nicht erneut angeboten");
+            check(plugin.ActiveList.Vehicles.All(v => v.Id != "cancel_car"), "Abgelehntes Auto wurde nicht angelegt");
+
+            Update(plugin, MakeData(true, "esc_car", "ESC Auto", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+            var popup5 = OpenPopups().FirstOrDefault();
+            check(popup5 != null && popup5.CarKey == "esc_car", "Popup für ESC-Test geöffnet");
+            if (popup5 != null) { RaiseKey(popup5, Key.Escape); Pump(); }
+            check(OpenPopups().Count == 0, "ESC schließt Popup");
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Per ESC abgelehntes Auto wird nicht erneut angeboten");
+
+            Update(plugin, MakeData(true, "cancel_car", "Abbruch Auto", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 1, "Nach Autowechsel wird abgelehntes Auto wieder angeboten");
+            Update(plugin, MakeData(true, "known_car", "Bekanntes Auto", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+
+            // D: Auto wechselt zwischen Öffnen und OK (Timer noch nicht gelaufen)
+            Update(plugin, MakeData(true, "race_a", "Auto A", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+            var popupA = OpenPopups().FirstOrDefault();
+            check(popupA != null && popupA.CarKey == "race_a", "Popup für Auto A geöffnet");
+            Update(plugin, MakeData(true, "race_b", "Auto B", "", 7000, 800));
+            if (popupA != null) { Click(PopupButton(popupA, "OK")); Pump(); }
+            check(plugin.ActiveList.Vehicles.All(v => v.Id != "race_a"), "Auto A wird nicht angelegt, wenn inzwischen Auto B läuft");
+            var popupB = OpenPopups().FirstOrDefault();
+            check(popupB != null && popupB.CarKey == "race_b", "Popup wird sofort für Auto B geöffnet");
+            if (popupB != null)
+            {
+                var textsB = FindVisualChildren<TextBlock>(popupB).Select(t => t.Text ?? "").ToList();
+                check(textsB.Contains("New vehicle: Auto B"), "Popup zeigt Auto B");
+                Click(PopupButton(popupB, "Cancel")); Pump();
+            }
+            Update(plugin, MakeData(true, "known_car", "Bekanntes Auto", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+
+            // E: Fahrzeug wurde inzwischen von Hand angelegt -> OK legt kein Duplikat an
+            Update(plugin, MakeData(true, "manual_car", "Manuell Auto", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+            var popupM = OpenPopups().FirstOrDefault();
+            check(popupM != null && popupM.CarKey == "manual_car", "Popup für manuell angelegtes Auto geöffnet");
+            var countBefore = plugin.ActiveList.Vehicles.Count;
+            plugin.AddVehicle(plugin.ActiveList);
+            var manual = plugin.ActiveList.Vehicles.Last();
+            manual.Id = "manual_car"; manual.Name = "Manuell Auto";
+            plugin.DataEdited(DataPart.Vehicles);
+            if (popupM != null) { Click(PopupButton(popupM, "OK")); Pump(); }
+            check(OpenPopups().Count == 0, "OK bei inzwischen vorhandenem Fahrzeug schließt Popup");
+            check(plugin.ActiveList.Vehicles.Count == countBefore + 1, "Kein Duplikat angelegt");
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Kein erneutes Popup nach manueller Anlage");
+            Update(plugin, MakeData(true, "known_car", "Bekanntes Auto", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+
+            // F: Spielende bei offenem Popup schließt das Popup
+            Update(plugin, MakeData(true, "end_car", "Ende Auto", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 1, "Popup vor Spielende geöffnet");
+            Update(plugin, MakeData(false, "", "", "", 0, 0));
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Spielende schließt Popup");
+
+            // I: CarId leer -> CarModel als Schlüssel
+            Update(plugin, MakeData(true, "", "Nur Modell", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+            var popupModel = OpenPopups().FirstOrDefault();
+            check(popupModel != null && popupModel.CarKey == "Nur Modell", "CarId leer -> CarModel als Popup-Schlüssel");
+            if (popupModel != null) { Click(PopupButton(popupModel, "OK")); Pump(); }
+            var modelVeh = plugin.ActiveList.Vehicles.FirstOrDefault(v => v.Id == "Nur Modell");
+            check(modelVeh != null && modelVeh.Name == "Nur Modell" && modelVeh.IdleRpm == 800, "Fahrzeug aus CarModel angelegt (Idle 800)");
+
+            // G: 1-Sekunden-Timer öffnet das Popup von selbst und End() schließt es
+            var timerPlugin = NewWatchPlugin(true);
+            var startTimer = typeof(User.CarDataPlugin.CarData).GetMethod("StartCarWatch", BindingFlags.Instance | BindingFlags.NonPublic);
+            startTimer.Invoke(timerPlugin, null);
+            Update(timerPlugin, MakeData(true, "timer_car", "Timer Auto", "", 7000, 800));
+            PumpFor(1400);
+            var popupTimer = OpenPopups().FirstOrDefault();
+            check(popupTimer != null && popupTimer.CarKey == "timer_car", "Timer öffnet Popup nach ~1 s");
+            timerPlugin.End(null);
+            Pump();
+            check(OpenPopups().Count == 0, "End() schließt das Popup und stoppt den Timer");
+            Update(timerPlugin, MakeData(true, "timer_car2", "Timer Auto 2", "", 7000, 800));
+            PumpFor(1300);
+            check(OpenPopups().Count == 0, "Nach End() öffnet der Timer kein Popup mehr");
+
+            // H: Leere Motoren-/Klassenlisten -> Popup trotzdem bedienbar
+            var emptyPlugin = NewWatchPlugin(false);
+            Update(emptyPlugin, MakeData(true, "empty_car", "Ohne Listen", "", 7000, 800));
+            emptyPlugin.CheckForNewCar(); Pump();
+            var popupEmpty = OpenPopups().FirstOrDefault();
+            check(popupEmpty != null && popupEmpty.CarKey == "empty_car", "Popup auch ohne Motoren/Klassen");
+            if (popupEmpty != null)
+            {
+                var ec = PopupCombo(popupEmpty, "EngineCombo");
+                var cc = PopupCombo(popupEmpty, "ClassCombo");
+                check(ec != null && ec.Items.Count == 0 && cc != null && cc.Items.Count == 0, "Leere Auswahllisten ohne Fehler");
+                Click(PopupButton(popupEmpty, "OK")); Pump();
+            }
+            var emptyVeh = emptyPlugin.ActiveList.Vehicles.FirstOrDefault(v => v.Id == "empty_car");
+            check(emptyVeh != null && emptyVeh.Engine == "" && emptyVeh.CarClass == "", "Fahrzeug ohne Motor/Klasse angelegt");
+
+            // J: Neues Fahrzeug mit Motor aus (0 RPM) -> Leerlauf-Vorschlag 11 % (770), nicht 0.
+            //    Popup öffnet unabhängig von GamePaused (die Prüfung darauf wurde entfernt).
+            //    Die RPM-Zeilen zeigen Live-Werte: 0/unplausibel rot, plausibel grün.
+            Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 7000, 0, true, true, false));
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Zündung an, Motor aus: kein Popup");
+            Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 7000, 0, true));
+            plugin.CheckForNewCar(); Pump();
+            var popupOff = OpenPopups().FirstOrDefault();
+            check(popupOff != null && popupOff.CarKey == "engine_off_car", "Popup öffnet auch bei GamePaused=true (keine Pause-Prüfung)");
+            if (popupOff != null)
+            {
+                var textsOff = FindVisualChildren<TextBlock>(popupOff).Select(t => t.Text ?? "").ToList();
+                check(textsOff.Contains("New vehicle: Motor Aus"), "Popup-Zeile 2: New vehicle: Motor Aus");
+                var maxOff = PopupText(popupOff, "MaxRpmText");
+                var idleOff = PopupText(popupOff, "IdleRpmText");
+                check(maxOff != null && maxOff.Text == "Max RPM detected: 7000" && IsGreenText(maxOff), "Max RPM 7000 erkannt und grün (war: " + (maxOff != null ? maxOff.Text : "-") + ")");
+                check(idleOff != null && idleOff.Text == "Idle RPM detected: 0" && IsGreenText(idleOff), "Leerlauf 0 grün bei laufendem Motor (Elektro) (war: " + (idleOff != null ? idleOff.Text : "-") + ")");
+                SavePopup(popupOff, Path.Combine(outDir, "popup-ev.png"));
+
+                // Live-Update: Motor läuft -> 850 RPM grün, geänderte Max-RPM -> Text folgt
+                Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 7200, 850, true));
+                plugin.CheckForNewCar(); Pump();
+                check(maxOff != null && maxOff.Text == "Max RPM detected: 7200" && IsGreenText(maxOff), "Live-Update Max RPM 7200 grün (war: " + (maxOff != null ? maxOff.Text : "-") + ")");
+                check(idleOff != null && idleOff.Text == "Idle RPM detected: 850" && IsGreenText(idleOff), "Live-Update Leerlauf 850 grün (war: " + (idleOff != null ? idleOff.Text : "-") + ")");
+                SavePopup(popupOff, Path.Combine(outDir, "popup-live-green.png"));
+
+                // Unplausible Werte: Max 0, Leerlauf unter 300 bzw. über 40 % -> rot
+                Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 0, 290, true));
+                plugin.CheckForNewCar(); Pump();
+                check(maxOff != null && maxOff.Text == "Max RPM detected: 0" && IsRedText(maxOff), "Max RPM 0 rot");
+                check(idleOff != null && idleOff.Text == "Idle RPM detected: 290" && IsRedText(idleOff), "Leerlauf 290 (unter 300) rot");
+                Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 7000, 2801, true));
+                plugin.CheckForNewCar(); Pump();
+                check(idleOff != null && idleOff.Text == "Idle RPM detected: 2801" && IsRedText(idleOff), "Leerlauf 2801 (über 40 %) rot");
+                Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 7000, 2800, true));
+                plugin.CheckForNewCar(); Pump();
+                check(idleOff != null && idleOff.Text == "Idle RPM detected: 2800" && IsGreenText(idleOff), "Leerlauf 2800 (genau 40 %) grün");
+
+                // Abgewürgt: Popup und Auswahl bleiben, OK trägt den Vorschlag 770 ein
+                PopupCombo(popupOff, "EngineCombo").SelectedIndex = 1;
+                Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 7000, 0, true, true, false));
+                plugin.CheckForNewCar(); Pump();
+                check(ReferenceEquals(OpenPopups().FirstOrDefault(), popupOff) && PopupCombo(popupOff, "EngineCombo").SelectedIndex == 1, "Abgewürgt: Popup und Auswahl bleiben");
+                check(idleOff != null && idleOff.Text == "Idle RPM detected: 0" && IsRedText(idleOff), "Leerlauf wieder 0 rot");
+                SavePopup(popupOff, Path.Combine(outDir, "popup-live-red.png"));
+                Click(PopupButton(popupOff, "OK")); Pump();
+            }
+            var offVeh = plugin.ActiveList.Vehicles.FirstOrDefault(v => v.Id == "engine_off_car");
+            check(offVeh != null && offVeh.IdleRpm == 770 && offVeh.MaxRpm == 7000, "Motor aus: Leerlauf 770 (11 % von 7000) statt 0 (war " + (offVeh != null ? offVeh.IdleRpm.ToString() : "-") + ")");
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Nach OK kein erneutes Popup für das Motor-aus-Auto");
+
+            // K: CarModel wird erst nachgeliefert -> Zeile 2 wird aktualisiert
+            Update(plugin, MakeData(true, "late_car", "", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+            var popupLate = OpenPopups().FirstOrDefault();
+            check(popupLate != null && popupLate.CarKey == "late_car", "Popup bei CarId ohne CarModel");
+            if (popupLate != null)
+            {
+                var textsLate = FindVisualChildren<TextBlock>(popupLate).Select(t => t.Text ?? "").ToList();
+                check(textsLate.Contains("New vehicle: late_car"), "Ohne CarModel: CarId als Name");
+                Update(plugin, MakeData(true, "late_car", "Nachgelieferter Name", "", 7000, 800));
+                plugin.CheckForNewCar(); Pump();
+                var textsLate2 = FindVisualChildren<TextBlock>(popupLate).Select(t => t.Text ?? "").ToList();
+                check(textsLate2.Contains("New vehicle: Nachgelieferter Name"), "Nachgelieferter CarModel aktualisiert Zeile 2");
+                Click(PopupButton(popupLate, "Cancel")); Pump();
+            }
+            check(OpenPopups().Count == 0, "Abbrechen schließt das Popup");
+            Update(plugin, MakeData(true, "known_car", "Bekanntes Auto", "", 7000, 800));
+            plugin.CheckForNewCar(); Pump();
+
+            // L: Popup erst bei EngineIgnitionOn = 1
+            Update(plugin, MakeData(true, "ign_car", "Zündung Auto", "", 7000, 800, false, false));
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Zündung aus: kein Popup");
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Zündung aus: auch beim zweiten Prüfen kein Popup");
+            Update(plugin, MakeData(true, "ign_car", "Zündung Auto", "", 7000, 800, false, true));
+            plugin.CheckForNewCar(); Pump();
+            var popupIgn = OpenPopups().FirstOrDefault();
+            check(popupIgn != null && popupIgn.CarKey == "ign_car", "Zündung an: Popup öffnet");
+            if (popupIgn != null) { PopupCombo(popupIgn, "EngineCombo").SelectedIndex = 2; Pump(); }
+            Update(plugin, MakeData(true, "ign_car", "Zündung Auto", "", 7000, 800, false, false));
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Zündung aus bei offenem Popup: Popup schließt");
+            Update(plugin, MakeData(true, "ign_car", "Zündung Auto", "", 7000, 800, false, true));
+            plugin.CheckForNewCar(); Pump();
+            var popupIgn2 = OpenPopups().FirstOrDefault();
+            check(popupIgn2 != null && popupIgn2.CarKey == "ign_car", "Zündung wieder an: Popup öffnet wieder");
+            if (popupIgn2 != null)
+            {
+                check(PopupCombo(popupIgn2, "EngineCombo").SelectedIndex == 0, "Vorbelegung nach Zündung aus/an wieder erster Eintrag");
+                Click(PopupButton(popupIgn2, "Cancel")); Pump();
+            }
+            Update(plugin, MakeData(true, "ign_car", "Zündung Auto", "", 7000, 800, false, false));
+            plugin.CheckForNewCar(); Pump();
+            Update(plugin, MakeData(true, "ign_car", "Zündung Auto", "", 7000, 800, false, true));
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Abgelehntes Auto wird nach Zündung aus/an nicht erneut angeboten");
+            Update(plugin, MakeData(true, "ign_car2", "Zündung Auto 2", "", 7000, 800, false, false));
+            plugin.CheckForNewCar(); Pump();
+            check(OpenPopups().Count == 0, "Autowechsel bei Zündung aus: kein Popup");
+            Update(plugin, MakeData(true, "ign_car2", "Zündung Auto 2", "", 7000, 800, false, true));
+            plugin.CheckForNewCar(); Pump();
+            var popupIgn3 = OpenPopups().FirstOrDefault();
+            check(popupIgn3 != null && popupIgn3.CarKey == "ign_car2", "Neues Auto nach Zündung an: Popup öffnet");
+            if (popupIgn3 != null) { Click(PopupButton(popupIgn3, "Cancel")); Pump(); }
+
+            // Timer: Zündung aus -> kein Popup; Zündung an -> Timer öffnet von selbst
+            var ignTimerPlugin = NewWatchPlugin(true);
+            startTimer.Invoke(ignTimerPlugin, null);
+            Update(ignTimerPlugin, MakeData(true, "timer_ign", "Timer Zündung", "", 7000, 800, false, false));
+            PumpFor(1400);
+            check(OpenPopups().Count == 0, "Timer: Zündung aus öffnet kein Popup");
+            Update(ignTimerPlugin, MakeData(true, "timer_ign", "Timer Zündung", "", 7000, 800, false, true));
+            PumpFor(1400);
+            var popupIgnTimer = OpenPopups().FirstOrDefault();
+            check(popupIgnTimer != null && popupIgnTimer.CarKey == "timer_ign", "Timer: Zündung an öffnet Popup");
+            ignTimerPlugin.End(null); Pump();
+            check(OpenPopups().Count == 0, "End() schließt das Zündungs-Timer-Popup und stoppt den Timer");
+
+            Console.WriteLine("  Popup-Tests abgeschlossen (" + failures + " Fehler).");
+            return failures;
+        }
+
+        private sealed class CollectListener : TraceListener
+        {
+            public override void Write(string message) { }
+            public override void WriteLine(string message) { BindingMessages.Add(message); }
+        }
+
+        private static void AddBrushes(ResourceDictionary r)
+        {
+            r["WhiteBrush"] = Brushes.White;
+            r["BlackBrush"] = Brushes.Black;
+            r["GrayBrush5"] = new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x66));
+            r["GrayBrush7"] = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88));
+            r["GrayBrush8"] = new SolidColorBrush(Color.FromRgb(0x99, 0x99, 0x99));
+            r["GrayBrush10"] = new SolidColorBrush(Color.FromRgb(0xB8, 0xB8, 0xB8));
+            r["IconBrush"] = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD));
+            r["SeparatorBrush"] = new SolidColorBrush(Color.FromRgb(0x3C, 0x3C, 0x3C));
+            r["ControlBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(0x28, 0x28, 0x28));
+            r["ControlBorderBrush"] = new SolidColorBrush(Color.FromRgb(0x44, 0x44, 0x44));
+            r["TextBoxBorderBrush"] = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55));
+            r["AccentColorBrush"] = new SolidColorBrush(Color.FromRgb(0xE8, 0x8A, 0x1A));
+            r["AccentColorBrush2"] = new SolidColorBrush(Color.FromRgb(0xD0, 0x78, 0x10));
+            r["AccentColorBrush3"] = new SolidColorBrush(Color.FromRgb(0xF0, 0xA0, 0x30));
+            r["AccentColorBrush4"] = new SolidColorBrush(Color.FromRgb(0xF8, 0xC0, 0x60));
+            r["AccentBaseColorBrush"] = new SolidColorBrush(Color.FromRgb(0xE8, 0x8A, 0x1A));
+            r["TransparentWhiteBrush"] = new SolidColorBrush(Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF));
+            r["ButtonMouseOverBorderBrush"] = new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x66));
+            r["TitleBarBackgroundBrush"] = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20));
+            r["ControlsDisabledBrush"] = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55));
+            r["Background.Color"] = Color.FromRgb(0x1E, 0x1E, 0x1E);
+
+            // Standard-Textfelder dunkel einfärben, damit der Test lesbar ist (SimHub bringt eigene Stile mit)
+            var tbStyle = new Style(typeof(TextBox));
+            tbStyle.Setters.Add(new Setter(TextBox.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x30))));
+            tbStyle.Setters.Add(new Setter(TextBox.ForegroundProperty, Brushes.White));
+            tbStyle.Setters.Add(new Setter(TextBox.CaretBrushProperty, Brushes.White));
+            tbStyle.Setters.Add(new Setter(TextBox.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55))));
+            r.Add(typeof(TextBox), tbStyle);
+
+            var cbStyle = new Style(typeof(ComboBox));
+            cbStyle.Setters.Add(new Setter(ComboBox.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x30))));
+            cbStyle.Setters.Add(new Setter(ComboBox.ForegroundProperty, Brushes.White));
+            cbStyle.Setters.Add(new Setter(ComboBox.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55))));
+            r.Add(typeof(ComboBox), cbStyle);
+        }
+
+        private static void Seed(User.CarDataPlugin.CarData plugin)
+        {
+            foreach (var e in EngineModel.CreateDefaultEngines()) { plugin.Engines.Add(e); }
+            foreach (var c in EngineModel.CreateDefaultClasses()) { plugin.Classes.Add(c); }
+
+            var rows = new[]
+            {
+                new { Id = "bmw_m4_gt3", Name = "BMW M4 GT3", Engine = "i6", Idle = 0, Max = 7000, Class = "race" },
+                new { Id = "porsche_992_gt3_cup", Name = "Porsche 911 GT3 Cup (992)", Engine = "b6", Idle = 950, Max = 8750, Class = "race" },
+                new { Id = "formula_v10_2004", Name = "Formula V10 (2004)", Engine = "v10", Idle = 0, Max = 18500, Class = "formula" },
+                new { Id = "tesla_model_3", Name = "Tesla Model 3 Performance", Engine = "ev", Idle = 0, Max = 18000, Class = "road" },
+                new { Id = "vw_golf_gti", Name = "VW Golf GTI", Engine = "i4", Idle = 850, Max = 6500, Class = "road" },
+                new { Id = "ford_mustang_gt", Name = "Ford Mustang GT", Engine = "v8", Idle = 0, Max = 7500, Class = "road" },
+                new { Id = "subaru_wrx_sti", Name = "Subaru WRX STI", Engine = "b4", Idle = 900, Max = 6700, Class = "road" },
+                new { Id = "f1_2024", Name = "Formel 1 (V6 Hybrid)", Engine = "v6", Idle = 0, Max = 15000, Class = "formula" }
+            };
+            foreach (var row in rows)
+            {
+                var v = plugin.AddVehicle(plugin.ActiveList);
+                v.Id = row.Id; v.Name = row.Name; v.Engine = row.Engine; v.IdleRpm = row.Idle; v.MaxRpm = row.Max; v.CarClass = row.Class;
+            }
+            plugin.DataEdited(DataPart.All);
+        }
+
+        private static void Pump()
+        {
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromMilliseconds(120) };
+            timer.Tick += delegate { timer.Stop(); frame.Continue = false; };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+        }
+
+        private static void Save(Window window, FrameworkElement control, string path)
+        {
+            control.UpdateLayout();
+            window.UpdateLayout();
+            Pump();
+            var w = (int)Math.Ceiling(control.ActualWidth);
+            var h = (int)Math.Ceiling(control.ActualHeight);
+            if (w <= 0 || h <= 0) { Console.WriteLine("Nicht gerendert: " + path); return; }
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(control);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(rtb));
+            using (var fs = File.Create(path)) { encoder.Save(fs); }
+            Console.WriteLine("Screenshot: " + path + " (" + w + "x" + h + ")");
+        }
+
+        private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root) where T : DependencyObject
+        {
+            if (root == null) { yield break; }
+            var count = VisualTreeHelper.GetChildrenCount(root);
+            for (var i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                var t = child as T;
+                if (t != null) { yield return t; }
+                foreach (var grand in FindVisualChildren<T>(child)) { yield return grand; }
+            }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+# Text files use Windows line endings in the working folder
+* text=auto eol=crlf
+*.png binary
+
+# SimHub data is stored exactly as SimHub wrote it
+data/*.json -text
