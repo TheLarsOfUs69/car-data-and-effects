@@ -1,0 +1,32 @@
+# Car Data & Effects - working rules
+
+SimHub plugin (`User.CarData.dll`, C#/WPF, net48) with two ShakeIt formulas. See `README.md` for behavior and structure.
+
+## Workflow
+
+1. Change the code and add or adapt tests.
+2. Run `tools\test.ps1` (builds and runs all tests, briefly opens windows). Check the screenshots in
+   `tests\UiTest\bin\shots` after UI changes.
+3. Install with `tools\install.ps1` only after all tests have passed and never while a sim is running.
+   It asks for administrator rights and restarts SimHub. Check `Logs\SimHub.txt` in the SimHub folder afterwards.
+4. Run `tools\update-data.ps1` before every commit, so that `data` contains the current vehicles and engines.
+
+Never overwrite the user's live data in `PluginsData\Common` or their edits to the installed language files without a backup.
+
+## Texts and languages
+
+- Every text change goes into both `User.CarData.resx` (English, default) and `User.CarData.de-DE.resx` (German).
+  Keep the user's line breaks. The number of texts is checked in `tests\LogicTest\Program.cs`.
+- Missing or empty texts fall back to the English file. The plugin follows the SimHub language; there is no own selection.
+- Code comments, logs, error messages, formula comments and the README are always English.
+- Say "Simulation" or "Sim" in the UI, not "Spiel" or "game".
+
+## Fixed decisions
+
+- One vehicle list per simulation; the active one always follows `DataCorePlugin.CurrentGame`. Engines and classes are shared.
+- Formulas are ES5 only (Jint) and read single `CarData.*` properties. Exactly two clipboard buttons. The class gain is the
+  final multiplier. Tell the user when a formula change means pasting it into ShakeIt again.
+- Table edits take effect immediately.
+- The new-car popup opens only with `GameRunning`, ignition on and `EngineStarted = 1`; stalling does not close it.
+- High idle values of race cars (about 1900-2000 RPM) are correct.
+- Hybrids in LMU have low priority.
