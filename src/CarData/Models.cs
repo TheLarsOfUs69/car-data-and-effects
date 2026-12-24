@@ -437,7 +437,6 @@ namespace User.CarDataPlugin
 
         public double FrequencyMinHz { get; set; }
         public double FrequencyMaxHz { get; set; }
-        public string StorageDirectory { get; set; } = "";
     }
 
     /// <summary>

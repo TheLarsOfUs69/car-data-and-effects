@@ -150,6 +150,9 @@
   <data name="UI_Tab_EffectFormulas" xml:space="preserve">
     <value>Effect &amp; Formulas</value>
   </data>
+  <data name="UI_Tab_CurrentData" xml:space="preserve">
+    <value>Current Data</value>
+  </data>
   <data name="UI_Section_Status" xml:space="preserve">
     <value>Status &amp; Assignment</value>
   </data>
@@ -163,7 +166,7 @@
     <value>Setup in ShakeIt (Custom Effect)</value>
   </data>
   <data name="UI_Section_CurrentData" xml:space="preserve">
-    <value>Current Data (SimHub Properties)</value>
+    <value>SimHub Properties</value>
   </data>
 
   <!-- Page 1: status and assignment -->
@@ -671,11 +674,5 @@ If a class is deleted, the affected vehicles lose their class assignment and run
   </data>
   <data name="Status_RangeWarning" xml:space="preserve">
     <value>Note: The settings are outside the recommended shaker range of 20–80 Hz. The formulas still limit the output to {min}–{max} Hz.</value>
-  </data>
-  <data name="Status_StoragePath" xml:space="preserve">
-    <value>Storage: {path}  ·  CarData.Vehicles.*.json (one file per simulation), CarData.Engines.json, CarData.Classes.json, CarData.Settings.json</value>
-  </data>
-  <data name="Status_StorageDefault" xml:space="preserve">
-    <value>Storage: PluginsData\Common in the SimHub installation folder (CarData.Vehicles.*.json with one file per simulation, CarData.Engines.json, CarData.Classes.json, CarData.Settings.json)</value>
   </data>
 </root>

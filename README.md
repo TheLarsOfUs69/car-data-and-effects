@@ -6,7 +6,8 @@ properties (`CarData.*`) and provides two ES5 JavaScript formulas for a **ShakeI
 - **Page 1 – Vehicles, Engines & Classes:** maintain vehicles (ID, name, engine, idle, max RPM, vehicle class),
   engine presets and vehicle classes. Everything is saved automatically.
 - **Page 2 – Effect & Formulas:** set the frequency range (default 20–80 Hz) and copy the gain and frequency formulas
-  with exactly two buttons; also contains the complete ShakeIt instructions and live diagnostics.
+  with exactly two buttons; also contains the complete ShakeIt instructions.
+- **Page 3 – Current Data:** live values of all SimHub properties the formulas use.
 
 ---
 
@@ -105,7 +106,12 @@ Engine presets and vehicle classes are shared by all simulations, so renaming an
 - Both formulas read the `CarData.*` properties live on every evaluation; changes to vehicle, engine, class and
   frequency range therefore take effect immediately without copying again. The scripts contain no fallback values:
   if the properties are missing (plugin disabled), the strength is 0.
-- Below: instructions for ShakeIt and the current property values.
+- Below: instructions for ShakeIt.
+
+### Page 3: Current Data
+
+- **SimHub Properties:** the current values of the `CarData.*` properties used by the formulas. They can also be used directly
+  in other effects and dashboards.
 
 ---
 

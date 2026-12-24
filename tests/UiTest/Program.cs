@@ -315,11 +315,18 @@ namespace UiTest
                 plugin.Settings.FrequencyMinHz = 20; plugin.Settings.FrequencyMaxHz = 80;
                 main.SelectedIndex = 0; Pump();
                 for (var i = 0; i < 3; i++) { inner.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, "en-page1-" + i + ".png")); }
+                Func<bool> propsVisible = () => FindVisualChildren<TextBox>(control).Any(b => b.IsVisible && b.IsReadOnly && b.Text.Contains("CarData.ActiveCylinders"));
                 main.SelectedIndex = 1; Pump(); Save(window, control, Path.Combine(outDir, "en-page2.png"));
+                sim(!propsVisible(), "Seite 2 ohne Properties");
+                main.SelectedIndex = 2; Pump(); Save(window, control, Path.Combine(outDir, "en-page3.png"));
+                sim(main.Items.Count == 3 && Equals(((TabItem)main.SelectedItem).Header, "Current Data") && propsVisible(), "Seite 3 zeigt die Properties");
                 activate("de-DE");
                 typeof(User.CarDataPlugin.CarData).GetMethod("Loc_LanguageChanged", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(plugin, new object[] { null, EventArgs.Empty });
                 main.SelectedIndex = 0; inner.SelectedIndex = 0; Pump();
                 Save(window, control, Path.Combine(outDir, "de-page1-0.png"));
+                main.SelectedIndex = 2; Pump(); Save(window, control, Path.Combine(outDir, "de-page3.png"));
+                sim(Equals(((TabItem)main.SelectedItem).Header, "Aktuelle Daten"), "Seite 3 auf Deutsch");
+                main.SelectedIndex = 0; Pump();
             }
             Console.WriteLine("UI-Interaktionsfehler: " + uiFailures);
 

@@ -530,8 +530,18 @@
                             </StackPanel>
                         </styles:SHSection>
 
-                        <!-- Diagnostics -->
-                        <styles:SHSection Title="{loc:Loc UI_Section_CurrentData}" ShowSeparator="True" Margin="0,10,0,0">
+                        <TextBlock Text="{Binding SaveStatusText}" Style="{StaticResource HintText}" FontStyle="Italic" Margin="2,10,0,8" />
+                    </StackPanel>
+                </ScrollViewer>
+            </styles:SHTabItem>
+
+            <!-- ============================================================ -->
+            <!-- PAGE 3: current values of the SimHub properties              -->
+            <!-- ============================================================ -->
+            <styles:SHTabItem Header="{loc:Loc UI_Tab_CurrentData}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,8,8,8">
+                        <styles:SHSection Title="{loc:Loc UI_Section_CurrentData}" ShowSeparator="True">
                             <StackPanel>
                                 <TextBox Text="{Binding ActivePropertiesText, Mode=OneWay}" IsReadOnly="True"
                                          FontFamily="Consolas" Padding="4,3" Margin="0,2,0,4" />
@@ -539,9 +549,6 @@
                                            Text="{loc:Loc UI_Data_PropertiesHint}" />
                             </StackPanel>
                         </styles:SHSection>
-
-                        <TextBlock Text="{Binding StorageInfoText}" Style="{StaticResource HintText}" Margin="2,10,0,0" />
-                        <TextBlock Text="{Binding SaveStatusText}" Style="{StaticResource HintText}" FontStyle="Italic" Margin="2,0,0,8" />
                     </StackPanel>
                 </ScrollViewer>
             </styles:SHTabItem>

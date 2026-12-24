@@ -49,7 +49,6 @@ namespace User.CarDataPlugin
         private string _rangeWarningText = "";
         private string _copyStatusText = "";
         private string _saveStatusText = "";
-        private string _storageInfoText = "";
         private string _activePropertiesText = "";
 
         // Latest status messages as text factories so that they are rebuilt after a language change.
@@ -116,7 +115,6 @@ namespace User.CarDataPlugin
         public string RangeWarningText { get { return _rangeWarningText; } private set { SetText(ref _rangeWarningText, value); } }
         public string CopyStatusText { get { return _copyStatusText; } private set { SetText(ref _copyStatusText, value); } }
         public string SaveStatusText { get { return _saveStatusText; } private set { SetText(ref _saveStatusText, value); } }
-        public string StorageInfoText { get { return _storageInfoText; } private set { SetText(ref _storageInfoText, value); } }
         public string ActivePropertiesText { get { return _activePropertiesText; } private set { SetText(ref _activePropertiesText, value); } }
 
         private bool SetText(ref string field, string value, [CallerMemberName] string propertyName = null)
@@ -1001,10 +999,6 @@ namespace User.CarDataPlugin
                 PropertyLine("ActiveGain", s.ActiveGain),
                 PropertyLine("FrequencyMinHz", s.FrequencyMinHz),
                 PropertyLine("FrequencyMaxHz", s.FrequencyMaxHz));
-
-            StorageInfoText = s.StorageDirectory.Length > 0
-                ? Loc.F("Status_StoragePath", "path", s.StorageDirectory)
-                : Loc.T("Status_StorageDefault");
         }
 
         private static string PropertyLine(string name, object value)

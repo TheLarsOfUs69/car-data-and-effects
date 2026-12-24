@@ -1186,7 +1186,6 @@ namespace User.CarDataPlugin
         public UiState GetUiState()
         {
             var d = _active;
-            var storage = GetStorageDirectory();
             lock (_sync)
             {
                 return new UiState
@@ -1219,8 +1218,7 @@ namespace User.CarDataPlugin
                     ActiveIdleRpm = d.IdleRpm,
                     ActiveMaxRpm = d.MaxRpm,
                     FrequencyMinHz = _settings.FrequencyMinHz,
-                    FrequencyMaxHz = _settings.FrequencyMaxHz,
-                    StorageDirectory = storage
+                    FrequencyMaxHz = _settings.FrequencyMaxHz
                 };
             }
         }
