@@ -427,6 +427,15 @@ namespace LogicTest
             Check(gains["i4"] == "80/70/0/20" && gains["i5"] == "70/70/0/20" && gains["i6"] == "25/80/0/20" && gains["v8"] == "35/80/0/20" && gains["v12"] == "10/60/0/20" && gains["b6"] == "50/60/0/20" && gains["ev"] == "5/30/24/18", "Abgestimmte Standardmotoren: " + string.Join(", ", gains.Select(x => x.Key + " " + x.Value)));
             Check(string.Join("/", EngineModel.CreateDefaultClasses().Select(x => x.Gain)) == "50/60/90/100", "Standardklassen 50/60/90/100");
 
+            // Klassen immer nach Gain aufsteigend
+            var op = NewPlugin(); Func<string> classOrder = () => string.Join(" ", op.Classes.Select(x => x.Id));
+            var added = op.AddClass(); Check(classOrder() == "road track race formula " + added.Id, "Neue Klasse (100) hinter gleichem Gain: " + classOrder());
+            added.Gain = 55; Check(op.SortClasses() && classOrder() == "road " + added.Id + " track race formula", "Nach Gain-Änderung einsortiert: " + classOrder());
+            Check(!op.SortClasses(), "Schon sortiert: nichts bewegt");
+            op.Classes.First(x => x.Id == "formula").Gain = 10; op.SortClasses(); Check(classOrder() == "formula road " + added.Id + " track race", "Letzte Klasse nach vorn: " + classOrder());
+            added = op.AddClass(); op.Classes.First(x => x.Id == "formula").Gain = 150; op.SortClasses(); added = op.AddClass();
+            Check(op.Classes.Last().Id == "formula" && op.Classes[op.Classes.Count - 2] == added, "Neue Klasse vor höherem Gain: " + classOrder());
+
             // Reihenfolge der Fahrzeugtabelle
             var cars = new List<Vehicle>
             {

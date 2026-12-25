@@ -248,8 +248,18 @@
                                             <DataTemplate>
                                                 <StackPanel>
                                                 <Grid>
-                                                <Border Style="{StaticResource RowBorder}" ToolTip="{loc:Loc UI_Vehicles_Active_Tooltip}"
+                                                <Border ToolTip="{loc:Loc UI_Vehicles_Active_Tooltip}"
                                                         ToolTipService.IsEnabled="{Binding IsActive}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border" BasedOn="{StaticResource RowBorder}">
+                                                            <Style.Triggers>
+                                                                <!-- The default car has its own separator below -->
+                                                                <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="Transparent" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="160" />
@@ -302,7 +312,18 @@
                                                 </Border>
                                                 <!-- Active vehicle: red frame drawn over the row so that its size does not change -->
                                                 <Border BorderBrush="#FFE53935" BorderThickness="1" IsHitTestVisible="False" SnapsToDevicePixels="True"
-                                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}" />
+                                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <!-- No remove button: end after the class (width of the last column) -->
+                                                                <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                                                                    <Setter Property="Margin" Value="0,0,44,0" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
                                                 </Grid>
                                                 <Border Height="1" Margin="0,5" Background="{DynamicResource SeparatorBrush}"
                                                         Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}" />

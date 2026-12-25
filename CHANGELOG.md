@@ -8,6 +8,19 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.6.3] - 2026-12-25
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- The vehicle classes are always sorted by gain in ascending order, in the table and in the drop-down lists, also after
+  adding a class or changing a gain.
+
+### Fixed
+
+- The red frame of the default car ends after the class instead of enclosing the empty space of the missing remove button.
+
 ## [0.6.2] - 2026-12-25
 
 **ShakeIt formulas:** no change, nothing to update.

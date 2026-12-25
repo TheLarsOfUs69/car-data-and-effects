@@ -202,6 +202,12 @@ namespace UiTest
                     var ok = f.Count == 1 && ((Vehicle)f[0].DataContext).Id == plugin.Current.VehicleId && Math.Abs(rowsHeight() - h0) < 0.01;
                     Console.WriteLine("  Roter Rahmen: " + f.Count + "x, Zeile '" + (f.Count > 0 ? ((Vehicle)f[0].DataContext).Id : "-") + "' -> " + (ok ? "OK" : "FEHLER"));
                     if (!ok) { uiFailures++; }
+                    // Rechter Abstand des Rahmens zum letzten Element der Zeile (Papierkorb bzw. Klasse) wie links zum ersten
+                    var isDef = ((Vehicle)f[0].DataContext).IsDefault;
+                    var last = FindVisualChildren<Control>(control).Where(b => b.IsVisible && ReferenceEquals(b.DataContext, f[0].DataContext) && (isDef ? b is ComboBox : b is Button)).Max(b => b.TranslatePoint(new Point(b.ActualWidth, 0), f[0]).X);
+                    var gap = f[0].ActualWidth - last;
+                    Console.WriteLine("  Rahmen rechts, Abstand " + gap.ToString("0.#") + (gap >= 1 && gap <= 5 ? " OK" : " FEHLER"));
+                    if (gap < 1 || gap > 5) { uiFailures++; }
                 }
                 foreach (var first in new[] { control.ManualChoices[0], control.EngineChoices[0], control.ClassChoices[0] })
                 {
@@ -271,7 +277,30 @@ namespace UiTest
                 tune(marked() == golfClass, "Rahmen an der Klasse: " + marked());
                 Save(window, control, Path.Combine(outDir, "active-class.png"));
                 golf.CarClass = "formula"; Pump(); tune(marked() == "formula", "Rahmen wandert zur neuen Klasse: " + marked());
-                golf.CarClass = golfClass; inner.SelectedIndex = 1; Pump();
+                golf.CarClass = golfClass; Pump();
+                // Klassen nach Gain sortiert, Fokus und Auswahl bleiben erhalten
+                Func<string> classRows = () => string.Join(" ", FindVisualChildren<TextBox>(control).Where(b => b.IsVisible && b.DataContext is CarClass && Grid.GetColumn(b) == 2).Select(b => ((CarClass)b.DataContext).Id));
+                Func<CarClass, TextBox> gainBox = cl => FindVisualChildren<TextBox>(control).First(b => b.IsVisible && ReferenceEquals(b.DataContext, cl) && Grid.GetColumn(b) == 2);
+                var roadClass = plugin.Classes.First(x => x.Id == "road"); var trackClass = plugin.Classes.First(x => x.Id == "track");
+                tune(classRows() == "road track race formula", "Klassen am Anfang: " + classRows());
+                foreach (var cl in new[] { roadClass, trackClass })
+                {
+                    var from = cl.Gain; var up = cl == roadClass;
+                    window.Activate(); gainBox(cl).Focus(); Pump();
+                    var hadFocus = gainBox(cl).IsKeyboardFocused;
+                    for (var i = 0; i < 11; i++) { press(gainBox(cl), up ? Key.Up : Key.Down); Pump(); }
+                    tune(cl.Gain == from + (up ? 11 : -11) && classRows() == "track road race formula", "Pfeiltasten sortieren um: " + classRows() + " " + cl.Gain);
+                    tune(hadFocus && gainBox(cl).IsKeyboardFocused, "Fokus bleibt im Gain-Feld von " + cl.Id + " (vorher " + hadFocus + ")");
+                    tune(control.ClassChoices.Skip(1).Select(x => x.Id).SequenceEqual(plugin.Classes.Select(x => x.Id)) && golf.CarClass == golfClass, "Klassenauswahl in gleicher Reihenfolge");
+                    Save(window, control, Path.Combine(outDir, "class-sorted.png"));
+                    cl.Gain = from; Pump();
+                    tune(classRows() == "road track race formula", "Zurücksetzen sortiert zurück: " + classRows());
+                }
+                var newClass = plugin.AddClass(); Pump(); newClass.Gain = 70; Pump();
+                tune(classRows() == "road track " + newClass.Id + " race formula", "Neue Klasse einsortiert: " + classRows());
+                plugin.DeleteClass(newClass); Pump();
+                Console.WriteLine("  Klassen-Sortierung geprüft");
+                inner.SelectedIndex = 1; Pump();
                 plugin.ActiveList.ManualVehicleId = ""; Pump();
 
                 // Auswahltext der Motoren entspricht exakt der Spalte "Name"

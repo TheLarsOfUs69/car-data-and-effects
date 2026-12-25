@@ -488,7 +488,7 @@ namespace User.CarDataPlugin
             }
             else if (classStore.Classes != null)
             {
-                foreach (var c in classStore.Classes) { if (c != null) { _classes.Add(c); } }
+                foreach (var c in classStore.Classes.Where(x => x != null).OrderBy(x => x.Gain)) { _classes.Add(c); }
             }
 
             LoadSimListsLocked();
@@ -918,10 +918,27 @@ namespace User.CarDataPlugin
                     Name = Loc.T("Default_ClassName"),
                     Gain = 100
                 };
-                _classes.Add(c);
+                // Classes are always ordered by gain; a new one follows those with the same gain.
+                _classes.Insert(_classes.Count(x => x.Gain <= c.Gain), c);
             }
             DataEdited(DataPart.Classes);
             return c;
+        }
+
+        /// <summary>Restores the ascending order by gain after a change; equal gains keep their order. Returns whether a class moved.</summary>
+        public bool SortClasses()
+        {
+            var moved = false;
+            lock (_sync)
+            {
+                var sorted = _classes.OrderBy(x => x.Gain).ToList();
+                for (var i = 0; i < sorted.Count; i++)
+                {
+                    var from = _classes.IndexOf(sorted[i]);
+                    if (from != i) { _classes.Move(from, i); moved = true; }
+                }
+            }
+            return moved;
         }
 
         /// <summary>Removes a vehicle class; affected vehicles end up without a class (gain 50%).</summary>

@@ -95,6 +95,8 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
 **Vehicle classes:**
 
 - Predefined: road (50%), track (60%, road-legal track cars such as a Lotus Exige), race (90%), formula (100%).
+- The table and the class drop-down lists are always sorted by gain in ascending order, also after adding a class or
+  changing a gain. Classes with the same gain keep their order.
 - The **gain** (0-200%) is the final multiplier for all effects in the ShakeIt group of the plugin (see
   [Effects in ShakeIt](#effects-in-shakeit)). Without a class: 50%.
 

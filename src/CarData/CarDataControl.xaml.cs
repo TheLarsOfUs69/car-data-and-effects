@@ -11,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using SimHub.Plugins.Styles;
 
@@ -416,6 +417,8 @@ namespace User.CarDataPlugin
                 SyncClassChoices();
             }
             HandleEdit(DataPart.Classes);
+            // Deferred, so that the input and a change of the focus are completed before the row moves.
+            if (e.PropertyName == nameof(CarClass.Gain)) { Dispatcher.BeginInvoke(new Action(SortClassRows)); }
         }
 
         /// <summary>Central place for every data change: mark, resolve again, trigger auto-save.</summary>
@@ -522,6 +525,12 @@ namespace User.CarDataPlugin
                 }
                 c.Id = cls.Id ?? "";
                 c.Name = EngineModel.ClassChoiceName(cls);
+            }
+            // Same order as the table; moving keeps the selection.
+            for (var i = 0; i < _plugin.Classes.Count; i++)
+            {
+                var from = ClassChoices.IndexOf(ClassChoices.First(x => ReferenceEquals(x.Source, _plugin.Classes[i])));
+                if (from != i + 1) { ClassChoices.Move(from, i + 1); }
             }
         }
 
@@ -644,6 +653,38 @@ namespace User.CarDataPlugin
             if (binding != null) { binding.UpdateSource(); }
             box.SelectAll();
             e.Handled = true;
+        }
+
+        // ---------- Order of the class table ----------
+
+        /// <summary>Sorts the classes by gain. A moved row is created again, so the focus is put back into the same field.</summary>
+        private void SortClassRows()
+        {
+            var focused = Keyboard.FocusedElement as Control;
+            var cls = focused != null ? focused.DataContext as CarClass : null;
+            var box = focused as TextBox;
+            var start = box != null ? box.SelectionStart : 0;
+            var length = box != null ? box.SelectionLength : 0;
+            if (!_plugin.SortClasses() || cls == null) { return; }
+
+            UpdateLayout();
+            var target = FindField(this, cls, focused.GetType(), Grid.GetColumn(focused));
+            if (target == null || target.IsKeyboardFocusWithin) { return; }
+            target.Focus();
+            if (box != null) { ((TextBox)target).Select(start, length); }
+        }
+
+        private static Control FindField(DependencyObject parent, object dataContext, Type type, int column)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                var control = child as Control;
+                if (control != null && control.GetType() == type && ReferenceEquals(control.DataContext, dataContext) && Grid.GetColumn(control) == column) { return control; }
+                var found = FindField(child, dataContext, type, column);
+                if (found != null) { return found; }
+            }
+            return null;
         }
 
         // ---------- Order of the vehicle table ----------
