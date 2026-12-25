@@ -184,6 +184,13 @@
                         <styles:SHTabItem Header="{loc:Loc UI_Tab_Vehicles}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="0,6,8,8">
+                                    <!-- Left: selections and button, right: hint in the free space -->
+                                    <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
                                     <!-- Simulation whose list is displayed, and the selections that belong to this list -->
                                     <Grid Margin="0,4,0,8" HorizontalAlignment="Left">
                                         <Grid.ColumnDefinitions>
@@ -207,14 +214,16 @@
                                                   SelectedValue="{Binding DisplayedList.ManualVehicleId, Mode=OneWay}"
                                                   SelectionChanged="ManualVehicle_SelectionChanged" />
                                     </Grid>
-                                    <TextBlock Text="{Binding OtherSimText}" Style="{StaticResource WarnText}" Margin="3,0,0,8" />
+                                    <TextBlock Text="{Binding OtherSimText}" Style="{StaticResource WarnText}" Margin="3,0,20,8" MaxWidth="350" HorizontalAlignment="Left" />
 
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <StackPanel Orientation="Horizontal">
                                         <styles:SHButtonPrimary Click="AddVehicle_Click" Content="{loc:Loc UI_Vehicles_AddButton}" Margin="0,0,6,0"
                                                                 IsEnabled="{Binding DisplayedList.HasSimulation}" />
                                     </StackPanel>
-                                    <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,6"
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Style="{StaticResource HintText}" Margin="12,5,0,0"
                                                Text="{loc:Loc UI_Vehicles_AssignmentHint}" />
+                                    </Grid>
 
                                     <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,0,1" Padding="0,2,0,2">
                                         <Grid>

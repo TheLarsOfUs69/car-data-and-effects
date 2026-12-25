@@ -8,6 +8,14 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.6.4] - 2026-12-25
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- The hint above the vehicle table is shown next to the selections instead of below the button.
+
 ## [0.6.3] - 2026-12-25
 
 **ShakeIt formulas:** no change, nothing to update.

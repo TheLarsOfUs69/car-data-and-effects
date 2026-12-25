@@ -376,6 +376,21 @@ namespace UiTest
                 plugin.Settings.FrequencyMinHz = 20; plugin.Settings.FrequencyMaxHz = 80;
                 main.SelectedIndex = 0; Pump();
                 for (var i = 0; i < 3; i++) { inner.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, "en-page1-" + i + ".png")); }
+                inner.SelectedIndex = 0; Pump();
+                // Hinweis steht rechts neben den Auswahlfeldern und nie über der Tabelle, auch bei schmalem Fenster
+                var fullWidth = window.Width;
+                foreach (var width in new[] { fullWidth, 900 })
+                {
+                    window.Width = width; Pump();
+                    var hint = FindVisualChildren<TextBlock>(control).First(b => b.IsVisible && b.Text == Loc.T("UI_Vehicles_AssignmentHint"));
+                    var selection = FindVisualChildren<ComboBox>(control).First(c => ReferenceEquals(c.ItemsSource, control.ManualChoices));
+                    var nameHead = FindVisualChildren<Button>(control).First(b => b.IsVisible && Equals(b.Tag, "Name"));
+                    var left = hint.TranslatePoint(new Point(0, 0), selection).X - selection.ActualWidth;
+                    var below = nameHead.TranslatePoint(new Point(0, 0), hint).Y - hint.ActualHeight;
+                    sim(left >= 10 && left < 60 && below >= 0 && hint.TranslatePoint(new Point(hint.ActualWidth, 0), control).X <= control.ActualWidth, "Hinweis neben der Auswahl bei Breite " + width + ": links " + left.ToString("0") + ", unten " + below.ToString("0"));
+                    if (width != fullWidth) { Save(window, control, Path.Combine(outDir, "en-page1-narrow.png")); }
+                }
+                window.Width = fullWidth; Pump();
                 for (var i = 0; i < main.Items.Count; i++)
                 {
                     main.SelectedIndex = i; Pump();

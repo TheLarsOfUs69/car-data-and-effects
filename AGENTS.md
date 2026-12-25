@@ -24,6 +24,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 - No new version for changes that affect only notes, tools, tests or `data`.
 - Add a section to `CHANGELOG.md` (English) that also states whether the formulas have to be updated in ShakeIt.
 - When the user approves the upload: commit, push, then run `tools\release.ps1`. Never change a published version or tag.
+- Short commands of the user: `los` = implement, test and install; `los+` = additionally upload, always with a release.
 
 ## Texts and languages
 
