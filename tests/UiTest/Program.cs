@@ -315,6 +315,12 @@ namespace UiTest
                 plugin.Settings.FrequencyMinHz = 20; plugin.Settings.FrequencyMaxHz = 80;
                 main.SelectedIndex = 0; Pump();
                 for (var i = 0; i < 3; i++) { inner.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, "en-page1-" + i + ".png")); }
+                var versionText = FindVisualChildren<TextBlock>(control).FirstOrDefault(b => b.IsVisible && b.Text == "v" + User.CarDataPlugin.CarData.Version);
+                sim(versionText != null, "Version auf der ersten Seite sichtbar: " + User.CarDataPlugin.CarData.Version);
+                foreach (var script in new[] { FormulaGenerator.BuildGainScript(), FormulaGenerator.BuildFrequencyScript() })
+                {
+                    sim(script.Contains("\"Car Data & Effects\" " + User.CarDataPlugin.CarData.Version + " on ") && !script.Contains("%%"), "Version im Kopf der Formel");
+                }
                 Func<bool> propsVisible = () => FindVisualChildren<TextBox>(control).Any(b => b.IsVisible && b.IsReadOnly && b.Text.Contains("CarData.ActiveCylinders"));
                 main.SelectedIndex = 1; Pump(); Save(window, control, Path.Combine(outDir, "en-page2.png"));
                 sim(!propsVisible(), "Seite 2 ohne Properties");

@@ -14,6 +14,17 @@ SimHub plugin (`User.CarData.dll`, C#/WPF, net48) with two ShakeIt formulas. See
 
 Never overwrite the user's live data in `PluginsData\Common` or their edits to the installed language files without a backup.
 
+## Versions
+
+Maintain the versions independently; the user only decides when `1.0.0` is reached.
+
+- The version is set only in `src\CarData\CarData.csproj`: `0.x.0` for new features or changed behavior (including formulas
+  that have to be pasted again), `0.x.y` for fixes, texts and small corrections.
+- Raise it once per change, before testing and installing. Corrections before the upload keep the number.
+- No new version for changes that affect only notes, tools, tests or `data`.
+- Add a section to `CHANGELOG.md` (English) that also states whether formulas have to be pasted again.
+- When the user approves the upload: commit, push, then run `tools\release.ps1`. Never change a published version or tag.
+
 ## Texts and languages
 
 - Every text change goes into both `User.CarData.resx` (English, default) and `User.CarData.de-DE.resx` (German).

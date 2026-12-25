@@ -154,6 +154,9 @@
                         </StackPanel>
                     </styles:SHSection>
 
+                    <TextBlock Text="{Binding VersionText, Mode=OneTime}" Style="{StaticResource HintText}"
+                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,20,0" />
+
                     <!-- Sub-tabs: vehicles / engines / classes -->
                     <styles:SHTabControl Grid.Row="1" Margin="0,8,0,0" TabsHorizontalAlignement="Left">
                         <!-- Vehicles -->

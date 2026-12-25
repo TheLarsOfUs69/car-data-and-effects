@@ -9,7 +9,7 @@ namespace User.CarDataPlugin
     /// <summary>
     /// Provides the two ShakeIt formulas (gain and frequency) from the embedded templates.
     /// The templates are plain ES5 (Jint) and read all engine data at runtime from the
-    /// CarData.* properties; only the timestamp in the header comment is replaced.
+    /// CarData.* properties; only the version and the timestamp in the header comment are replaced.
     /// </summary>
     public static class FormulaGenerator
     {
@@ -29,6 +29,7 @@ namespace User.CarDataPlugin
         private static string Build(string resourceName)
         {
             return ReadResource(resourceName)
+                .Replace("%%VERSION%%", CarData.Version)
                 .Replace("%%GENERATED_AT%%", DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
         }
 

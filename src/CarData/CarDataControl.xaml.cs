@@ -59,6 +59,8 @@ namespace User.CarDataPlugin
 
         public CarData Plugin { get { return _plugin; } }
 
+        public string VersionText { get { return "v" + CarData.Version; } }
+
         /// <summary>
         /// Vehicle list shown on the page. Selecting another simulation only changes the display;
         /// properties, effect and popup keep using the plugin's active list.

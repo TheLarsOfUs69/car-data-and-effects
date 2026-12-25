@@ -222,7 +222,7 @@ without copying again.
   fluctuate, mainly at idle. Finally, the class gain is applied as the last multiplier.
 - **Frequency:** real firing frequency (RPM / 60 × cylinders / 2), mapped logarithmically to the configured range;
   electric uses its own curve. More cylinders or more RPM → higher frequency.
-- The templates are in `src\CarData\Templates\`; only the timestamp in the header is replaced when copying.
+- The templates are in `src\CarData\Templates\`; only the version and the timestamp in the header are replaced when copying.
 
 ---
 
@@ -322,9 +322,15 @@ Run in PowerShell from the project folder, e.g. `powershell -ExecutionPolicy Byp
 | `tools\build.ps1` | builds the plugin |
 | `tools\test.ps1` | builds the plugin and runs all tests; SimHub is not changed |
 | `tools\install.ps1` | installs the built plugin and restarts SimHub, even if a sim is running (effects and dashboards pause briefly) |
+| `tools\release.ps1` | publishes the pushed state as a GitHub release with tag and ZIP |
 | `tools\update-data.ps1` | copies the current vehicles, engines, classes and settings from SimHub to `data` |
 
 Installed language files that differ from the project are only replaced with `tools\install.ps1 -UpdateLanguages`.
+
+### Versions
+
+The version is set only in `src\CarData\CarData.csproj`. It is shown on the first plugin page, in the SimHub log and in the
+header of copied formulas. The changes of every version are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ### Folders
 

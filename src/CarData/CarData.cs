@@ -33,6 +33,9 @@ namespace User.CarDataPlugin
         private const string StoreSettings = "Settings";
         private const int MaxBackupVersions = 10;
 
+        /// <summary>Version of the plugin, set in CarData.csproj.</summary>
+        public static readonly string Version = typeof(CarData).Assembly.GetName().Version.ToString(3);
+
         private readonly object _sync = new object();
 
         private readonly ObservableCollection<SimVehicleList> _simLists = new ObservableCollection<SimVehicleList>();
@@ -152,9 +155,9 @@ namespace User.CarDataPlugin
                 }
 
                 LogInfo(string.Format(CultureInfo.InvariantCulture,
-                    "initialized: {0} simulations, {1} vehicles, {2} engines, {3} classes, range {4}-{5} Hz, language {6} (SimHub {7}), storage: {8}",
+                    "version {9} initialized: {0} simulations, {1} vehicles, {2} engines, {3} classes, range {4}-{5} Hz, language {6} (SimHub {7}), storage: {8}",
                     _simLists.Count, AllVehicles().Count(), _engines.Count, _classes.Count, _settings.FrequencyMinHz, _settings.FrequencyMaxHz,
-                    Loc.CurrentLanguageCode, Loc.SimHubLanguageCode, GetStorageDirectory()));
+                    Loc.CurrentLanguageCode, Loc.SimHubLanguageCode, GetStorageDirectory(), Version));
             }
             catch (Exception ex)
             {
