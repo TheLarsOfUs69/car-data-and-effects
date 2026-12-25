@@ -1,10 +1,10 @@
 # Car Data & Effects – SimHub Plugin
 
-SimHub plugin (`User.CarData.dll`) that manages vehicle and engine data, exposes it fully computed as individual
+SimHub plugin (`User.CarData.dll`) that manages car and engine data, exposes it fully computed as individual
 properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shakers**.
 
-- **Page 1 – Vehicles, Engines & Classes:** maintain vehicles (ID, name, engine, idle, max RPM, vehicle class),
-  engine presets and vehicle classes. Everything is saved automatically.
+- **Page 1 – Cars, Engines & Classes:** maintain cars (ID, name, engine, idle, max RPM, car class),
+  engine presets and car classes. Everything is saved automatically.
 - **Page 2 - Effects:** set the frequency range (default 20-80 Hz) and create engine vibration, engine start, fuel pump,
   road vibration, curbs and gear shift in ShakeIt with one click each.
 - **Page 3 – Current Data:** live values of all SimHub properties of the plugin.
@@ -32,39 +32,39 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
 
 ## Usage
 
-### Page 1: Vehicles, Engines & Classes
+### Page 1: Cars, Engines & Classes
 
 **Status & Assignment** (top):
 
-- Shows the active vehicle, the engine, the class with its gain, the source (e.g. "Sim car detected",
+- Shows the active car, the engine, the class with its gain, the source (e.g. "Sim car detected",
   "Default car") and the live state of the simulation selected in SimHub.
 
-**Vehicles:**
+**Cars:**
 
-- **Simulation:** every simulation has its own vehicle list. The box always shows the simulation selected in SimHub
+- **Simulation:** every simulation has its own car list. The box always shows the simulation selected in SimHub
   (`DataCorePlugin.CurrentGame`), even if it is not running, and follows when SimHub is switched. Selecting another
   simulation only changes the displayed list, so that it can be viewed and edited; a note then names the active one.
-  Vehicle, properties, effect and popup always use the list of the simulation selected in SimHub. The box returns to
+  Car, properties, effect and popup always use the list of the simulation selected in SimHub. The box returns to
   it when SimHub is switched or the page is opened again.
 - If there is no list yet for the simulation selected in SimHub, one with only the default car is created
   immediately.
-- **Vehicle selection** (per simulation): "automatic" detects the sim car; if the default car or a vehicle is selected, it
+- **Car selection** (per simulation): "automatic" detects the sim car; if the default car or a car is selected, it
   always applies.
 - **Default car** (per simulation): always the first row of the table, regardless of the sorting. It applies whenever no
-  vehicle is selected manually and the sim car was not detected. It starts with inline 6-cylinder, idle 900, max RPM 7000
+  car is selected manually and the sim car was not detected. It starts with inline 6-cylinder, idle 900, max RPM 7000
   and class track and should be adjusted once per simulation. Its ID and name are fixed, and it cannot be removed.
-- Columns: vehicle ID, vehicle name, engine (drop-down list with the preset names), idle, max RPM, vehicle class
-  (drop-down list), remove (trash icon). A red frame marks the row of the active vehicle; on the other two tabs it
-  marks the engine preset and the class of that vehicle.
-- **Sorting:** a click on a column header sorts the table in ascending order, another click in descending order. Vehicles
-  with the same value are always ordered by name A-Z, and vehicles without an engine or class are last. After the start of
-  SimHub, the table is sorted by name. Rows do not move while editing; a vehicle added with the button is at the end until
+- Columns: car ID, car name, engine (drop-down list with the preset names), idle, max RPM, car class
+  (drop-down list), remove (trash icon). A red frame marks the row of the active car; on the other two tabs it
+  marks the engine preset and the class of that car.
+- **Sorting:** a click on a column header sorts the table in ascending order, another click in descending order. Cars
+  with the same value are always ordered by name A-Z, and cars without an engine or class are last. After the start of
+  SimHub, the table is sorted by name. Rows do not move while editing; a car added with the button is at the end until
   the next click. Only the display is sorted, not the stored list.
-- A **new, unknown sim car** is detected automatically; a popup then asks for the engine preset and vehicle class
-  (see [Automatic Detection of New Vehicles](#automatic-detection-of-new-vehicles)).
+- A **new, unknown sim car** is detected automatically; a popup then asks for the engine preset and car class
+  (see [Automatic Detection of New Cars](#automatic-detection-of-new-cars)).
 - Idle `0` = automatic (11% of the maximum RPM, 0 for electric). Max RPM `0` = game value from SimHub,
   otherwise 7000 RPM (electric 16000).
-- Engine preset and vehicle class are assigned by ID or name.
+- Engine preset and car class are assigned by ID or name.
 
 **Engine presets:**
 
@@ -77,12 +77,12 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
   | Gain Idle | 50 (electric 5) | strength at idle without throttle; only affects idle and fades out within the first 15% of the RPM band |
   | Gain Max RPM | 70 (electric 30) | base strength at maximum RPM under full throttle, sets the level of the whole RPM band above idle; load and limiter are added |
   | Gain Load | 0 | additional strength at full throttle |
-  | Gain Overrun | 20 | additional strength on overrun (throttle closed, vehicle rolling) |
+  | Gain Overrun | 20 | additional strength on overrun (throttle closed, car rolling) |
 
   The defaults apply to new presets; the predefined engines have their own tuned values for idle and max RPM.
 
-- **Live tuning:** changes to the preset of the active vehicle take effect immediately. Enter applies the input,
-  arrow up/down changes the value in steps of 1 (roughness 0.1). This also works for the gain of the vehicle classes.
+- **Live tuning:** changes to the preset of the active car take effect immediately. Enter applies the input,
+  arrow up/down changes the value in steps of 1 (roughness 0.1). This also works for the gain of the car classes.
 - With layout `E`, roughness, gain load and gain overrun have no effect; the fields are disabled. When switching between
   electric and combustion, gain idle and gain max RPM follow the respective default unless they have been changed.
 - **Roughness** is a factor from 0 to 2 (default 1). It multiplies the value the plugin always calculates from the layout
@@ -92,7 +92,7 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
   changed to another layout, it gets 4 cylinders.
 - Older files are converted on load: `EV` → `E`, `VX` → `V`, empty roughness → 1, `Order` is dropped.
 
-**Vehicle classes:**
+**Car classes:**
 
 - Predefined: road (50%), track (60%, road-legal track cars such as a Lotus Exige), race (90%), formula (100%).
 - The table and the class drop-down lists are always sorted by gain in ascending order, also after adding a class or
@@ -102,9 +102,9 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
 
 **Automatic saving:** every change is saved after a short delay (450 ms); critical actions (adding – also via the popup –,
 removing, resetting the frequency range, closing the page) are saved immediately. Data is also saved when SimHub closes.
-Renaming an ID automatically updates the references in vehicles, default cars and manual selection; deleting an
-engine or class clears the affected references, deleting a vehicle clears the manual selection.
-Engine presets and vehicle classes are shared by all simulations, so renaming and deleting them affects all lists.
+Renaming an ID automatically updates the references in cars, default cars and manual selection; deleting an
+engine or class clears the affected references, deleting a car clears the manual selection.
+Engine presets and car classes are shared by all simulations, so renaming and deleting them affects all lists.
 
 ### Page 2: Effects
 
@@ -121,25 +121,25 @@ Engine presets and vehicle classes are shared by all simulations, so renaming an
 
 ---
 
-## Vehicle Assignment
+## Car Assignment
 
 Order of resolution within the list of the simulation selected in SimHub:
 
-1. **Manual vehicle selection** (`ManualVehicleId` of the list), if set and available.
-2. **Current sim car** (`GameRunning`): the game's vehicle ID or model name (`CarId` / `CarModel`) is compared with the
-   vehicle `Id` and `Name` – first exactly (trimmed, ignoring case), then normalized (letters/digits only, e.g.
+1. **Manual car selection** (`ManualVehicleId` of the list), if set and available.
+2. **Current sim car** (`GameRunning`): the game's car ID or model name (`CarId` / `CarModel`) is compared with the
+   car `Id` and `Name` – first exactly (trimmed, ignoring case), then normalized (letters/digits only, e.g.
    "Porsche 911 GT3 Cup (992)" = "porsche_911_gt3_cup_992"). ID matches take precedence over name matches.
    If the game briefly provides no car data, the last assignment is kept.
 3. **Default car** of the simulation (`DefaultCar` of the list) in all other cases.
 
-Engine preset: the vehicle's `Engine` is checked against preset `Id` and `Name`; unknown → default engine
-(inline 5-cylinder). Vehicle class: the vehicle's `CarClass` is checked against class `Id` and `Name`; the class comes
-only from the vehicle (not from the game); unknown → "Default (50%)".
+Engine preset: the car's `Engine` is checked against preset `Id` and `Name`; unknown → default engine
+(inline 5-cylinder). Car class: the car's `CarClass` is checked against class `Id` and `Name`; the class comes
+only from the car (not from the game); unknown → "Default (50%)".
 
-## Automatic Detection of New Vehicles
+## Automatic Detection of New Cars
 
 Once per second, the plugin checks whether the sim car has changed (the key is `CarId`, or `CarModel` if it is
-missing). If the car is not in the vehicle list yet, a popup opens automatically as soon as all of these apply:
+missing). If the car is not in the car list yet, a popup opens automatically as soon as all of these apply:
 
 - the game is running (`CarData.GameRunning = true`),
 - the ignition is on (`DataCorePlugin.GameData.EngineIgnitionOn = 1`),
@@ -147,7 +147,7 @@ missing). If the car is not in the vehicle list yet, a popup opens automatically
 
 The engine is only required for opening: if it stalls, an open popup stays open with the current selection. Hybrids that
 drive off electrically get the popup once the combustion engine starts. If a sim never reports `EngineStarted = 1` for an
-electric car, no popup appears; add the vehicle manually in that case.
+electric car, no popup appears; add the car manually in that case.
 
 A car that is listed without an engine counts as known. While the
 ignition is off, no popup is opened and an open popup closes; a dismissal via Cancel/ESC is kept (as with a short data
@@ -156,9 +156,9 @@ It has no border and can be moved with the left mouse button by dragging the tit
 (the cursor shows a move arrow there):
 
 1. Title **Car Data & Effects**
-2. **New vehicle: &lt;CarModel&gt;**
+2. **New car: &lt;CarModel&gt;**
 3. Selection of the engine preset (the first item is preselected)
-4. Selection of the vehicle class (the first item is preselected)
+4. Selection of the car class (the first item is preselected)
 5. Hint **Let the engine idle, then click OK**
 6. **Max RPM detected: &lt;value&gt;** – live value from `DataCorePlugin.GameData.MaxRpm` (green if plausible,
    &gt; 500 RPM; red for 0 or an implausible value)
@@ -170,12 +170,12 @@ It has no border and can be moved with the left mouse button by dragging the tit
 The two RPM lines are updated every second while the popup is open (e.g. red with the engine off, green as soon as
 the engine is idling).
 
-- **OK** adds the vehicle and saves it immediately: ID = `CarId` (otherwise `CarModel`, made unique if necessary),
+- **OK** adds the car and saves it immediately: ID = `CarId` (otherwise `CarModel`, made unique if necessary),
   name = `CarModel` (otherwise `CarId`), selected engine and class, max RPM = current game value (otherwise
   0 = automatic). Idle is taken from the current RPM value (`DataCorePlugin.GameData.Rpms`) if it is plausible
   (at least 300 RPM and at most 40% of the maximum RPM). Without a plausible value (e.g. engine off), the suggested
   automatic value is entered (11% of the maximum RPM, e.g. 770 RPM at 7000 RPM); 0 for an electric motor or if the
-  engine is running at 0 RPM (0 = automatic). The vehicle
+  engine is running at 0 RPM (0 = automatic). The car
   is active immediately. If there are no engines/classes, the respective selection stays empty (default engine or 50%).
 - **Cancel** or **ESC** closes the popup without adding anything. This car is not offered again until the car changes
   (or a new game session starts). If a drop-down list is open, ESC closes the list first. **Alt+F4** and any other
@@ -187,9 +187,9 @@ the engine is idling).
 
 ## RPM Logic
 
-- **Max RPM:** vehicle value if > 500; otherwise game value (`DataCorePlugin.GameData.MaxRpm`) if > 500; otherwise
+- **Max RPM:** car value if > 500; otherwise game value (`DataCorePlugin.GameData.MaxRpm`) if > 500; otherwise
   7000 RPM (electric 16000).
-- **Idle:** vehicle value if > 0; otherwise 11% of the max value (electric 0).
+- **Idle:** car value if > 0; otherwise 11% of the max value (electric 0).
 - If max RPM is not at least 100 RPM above idle, it is raised to idle + 1000 RPM.
 - Only the plugin calculates this; `ActiveIdleRpm` and `ActiveMaxRpm` contain the final values.
 
@@ -212,7 +212,7 @@ These are only start values, everything can be changed in ShakeIt.
 
 - **Class gain group:** all effects are placed in the group "Car Data & Effects – Class Gain". SimHub multiplies the volume
   of an effect by the gains of all groups around it, so the plugin only has to set the gain of this group to the class gain
-  of the active vehicle. It does so in all profiles and resets manual changes within a second.
+  of the active car. It does so in all profiles and resets manual changes within a second.
 - The group is created with the first effect, always at the top level of the profile. The plugin finds the group and its
   effects by their fixed IDs, so they can be renamed. A group that is moved stays where it is.
 - **Mute button:** if a button mutes your effects through a group of your own, assign it to the new group as well.
@@ -224,7 +224,7 @@ These are only start values, everything can be changed in ShakeIt.
   formula already uses `CarData.ActiveClassGain`, otherwise the class gain applies twice.
 - **Engine Start:** the tone rises within about 0.3 seconds as the starter spins up and dips with every compression stroke.
   The rhythm follows the number of cylinders at 250 RPM: about 8 dips per second with 4 cylinders, 25 with 12.
-- **Fuel Pump** runs for 2.5 seconds after the ignition is switched on. It stays off for vehicles of the class with the ID
+- **Fuel Pump** runs for 2.5 seconds after the ignition is switched on. It stays off for cars of the class with the ID
   `road`; if this ID is changed in the class table, the pump also runs for road cars.
 - **Engine Start, Fuel Pump and Curbs** read raw data (`GameRawData.Physics.*`) and were tuned for Assetto Corsa EVO. They stay
   silent in sims that do not provide these values.
@@ -268,7 +268,7 @@ All properties are located under `CarData.*`:
 | `ActiveClassGain` | class gain as a factor: 1.0 = 100%, 0.6 = 60% (0 to 2, 0.5 without a class). For dashboards and for custom effects outside the class gain group, e.g. `* $prop('CarData.ActiveClassGain')` |
 | `FrequencyMinHz`, `FrequencyMaxHz` | configured frequency range of the engine vibration |
 | `EngineStartMinHz`, `EngineStartMaxHz` | configured frequency range of the engine start |
-| `ActiveVehicleId`, `ActiveVehicleName` | active vehicle |
+| `ActiveCarId`, `ActiveCarName` | active car |
 | `ActiveEngineName`, `ActiveClassId`, `ActiveClassName` | engine preset and class (standard names in the display language) |
 | `ActiveSource` | source in the display language, e.g. "Sim car detected", "Manually selected", "Default car" |
 | `GameRunning`, `GameCarId`, `GameCarModel`, `GameCarClass`, `GameMaxRpm` | live state of the game |
@@ -319,8 +319,8 @@ unchanged. Restart SimHub after changing a file.
 - If the language is not available or a single text is missing or empty, the text from the English file applies, and if it
   is missing there as well, the built-in English text. If a whole file is invalid, the built-in texts of that language
   apply and a warning is logged.
-- The standard names of the predefined engine presets and vehicle classes follow the language as long as they have not
-  been changed. Names you have chosen yourself and vehicle names are never translated.
+- The standard names of the predefined engine presets and car classes follow the language as long as they have not
+  been changed. Names you have chosen yourself and car names are never translated.
 - Log messages, formula comments, source code comments and this README are always in English.
 
 ---
@@ -350,7 +350,7 @@ Run in PowerShell from the project folder, e.g. `powershell -ExecutionPolicy Byp
 | `tools\test.ps1` | builds the plugin and runs all tests; SimHub is not changed |
 | `tools\install.ps1` | installs the built plugin and restarts SimHub, even if a sim is running (effects and dashboards pause briefly) |
 | `tools\release.ps1` | publishes the pushed state as a GitHub release with tag and ZIP |
-| `tools\update-data.ps1` | copies the current vehicles, engines, classes and settings from SimHub to `data` |
+| `tools\update-data.ps1` | copies the current cars, engines, classes and settings from SimHub to `data` |
 
 Installed language files that differ from the project are only replaced with `tools\install.ps1 -UpdateLanguages`.
 
@@ -374,7 +374,7 @@ header of copied formulas. The changes of every version are listed in [CHANGELOG
 
 | File | Purpose |
 | --- | --- |
-| `CarData.cs` | plugin entry point, properties, persistence, vehicle/engine/class resolution, live detection |
+| `CarData.cs` | plugin entry point, properties, persistence, car/engine/class resolution, live detection |
 | `Models.cs` | models with change notification, value limits, defaults, engine roughness |
 | `Localization.cs` | loads the `.resx` language files, SimHub language, XAML binding `{loc:Loc …}` |
 | `Localization\User.CarData.resx`, `Localization\User.CarData.de-DE.resx` | English and German language files (embedded templates) |

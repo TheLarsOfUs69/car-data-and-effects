@@ -1047,8 +1047,8 @@ namespace User.CarDataPlugin
 
             // All properties exposed to SimHub: vehicle, engine and gains, frequency range, live state of the sim
             ActivePropertiesText = string.Join(Environment.NewLine,
-                PropertyLine("ActiveVehicleId", s.ActiveVehicleId),
-                PropertyLine("ActiveVehicleName", s.ActiveVehicleName),
+                PropertyLine("ActiveCarId", s.ActiveVehicleId),
+                PropertyLine("ActiveCarName", s.ActiveVehicleName),
                 PropertyLine("ActiveEngineName", s.ActiveEngineName),
                 PropertyLine("ActiveClassId", s.ActiveClassId),
                 PropertyLine("ActiveClassName", s.ActiveClassName),

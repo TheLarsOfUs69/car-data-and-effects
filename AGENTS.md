@@ -32,6 +32,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
   Keep the user's line breaks. The number of texts is checked in `tests\LogicTest\Program.cs`.
 - Missing or empty texts fall back to the English file. The plugin follows the SimHub language; there is no own selection.
 - Code comments, logs, error messages, formula comments and the README are always English.
+- English texts say "car", never "vehicle"; the German ones say "Fahrzeug". File names, JSON fields and names in the code keep "Vehicle".
 - Say "Simulation" or "Sim" in the UI, not "Spiel" or "game".
 
 ## Fixed decisions

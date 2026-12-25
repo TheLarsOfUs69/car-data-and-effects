@@ -358,11 +358,11 @@ namespace UiTest
                 control.DisplayedList.Vehicles[0].Engine = "v8"; plugin.Engines.First(x => x.Id == "v8").Id = "v8x"; Pump();
                 sim(control.DisplayedList.Vehicles[0].Engine == "v8x" && evoList.Vehicles.Any(v => v.Engine == "v8x"), "Motor-ID umbenennen wirkt in allen Sims");
                 plugin.Engines.First(x => x.Id == "v8x").Id = "v8"; Pump();
-                control.DisplayedList.Vehicles[0].CarClass = "race"; control.DisplayedList.ManualVehicleId = "vehicle1"; Pump();
+                control.DisplayedList.Vehicles[0].CarClass = "race"; control.DisplayedList.ManualVehicleId = "car1"; Pump();
                 plugin.Classes.First(x => x.Id == "race").Id = "racex"; Pump(); plugin.Classes.First(x => x.Id == "racex").Id = "race"; Pump();
-                control.DisplayedList.Vehicles[0].Id = "vehicle1x"; Pump();
+                control.DisplayedList.Vehicles[0].Id = "car1x"; Pump();
                 var blank = FindVisualChildren<ComboBox>(control).Where(c => c.IsVisible && c.SelectedItem == null).ToList();
-                sim(blank.Count == 0 && control.DisplayedList.ManualVehicleId == "vehicle1x", "Nach ID-Umbenennung keine leeren Auswahlfelder (" + blank.Count + ")");
+                sim(blank.Count == 0 && control.DisplayedList.ManualVehicleId == "car1x", "Nach ID-Umbenennung keine leeren Auswahlfelder (" + blank.Count + ")");
                 Save(window, control, Path.Combine(outDir, "sim-other.png"));
                 plugin.ActivateSimulation("IRacing"); plugin.ActivateSimulation("AssettoCorsaEVO"); Pump();
                 sim(ReferenceEquals(simCombo.SelectedItem, evoList) && control.OtherSimText == "", "SimHub-Wechsel holt die erkannte Sim zurück");
@@ -610,7 +610,7 @@ namespace UiTest
             check(popup.WindowStyle == WindowStyle.None, "Popup ohne Fensterrahmen");
             var texts = FindVisualChildren<TextBlock>(popup).Select(t => t.Text ?? "").ToList();
             check(texts.Contains("Car Data & Effects"), "Zeile 1: Car Data & Effects");
-            check(texts.Contains("New vehicle: Neuer Wagen"), "Zeile 2: New vehicle: Neuer Wagen (war: " + string.Join(" | ", texts) + ")");
+            check(texts.Contains("New car: Neuer Wagen"), "Zeile 2: New car: Neuer Wagen (war: " + string.Join(" | ", texts) + ")");
             check(!texts.Any(t => t.Contains("Fehlende Daten")), "Kein 'Fehlende Daten' mehr im Popup");
             var rootBorderA = popup.FindName("RootBorder") as FrameworkElement;
             check(rootBorderA != null && rootBorderA.Cursor == Cursors.SizeAll, "Popup-Rahmen ist zum Verschieben eingerichtet");
@@ -660,7 +660,7 @@ namespace UiTest
             check(popup2 != null && popup2.CarKey == "second_car", "Popup für zweites unbekanntes Auto geöffnet");
             if (popup2 == null) { return failures; }
             var texts2 = FindVisualChildren<TextBlock>(popup2).Select(t => t.Text ?? "").ToList();
-            check(texts2.Contains("New vehicle: Zweiter Wagen"), "Zeile 2 für zweites Auto");
+            check(texts2.Contains("New car: Zweiter Wagen"), "Zeile 2 für zweites Auto");
             check(PopupCombo(popup2, "EngineCombo").SelectedIndex == 0 && PopupCombo(popup2, "ClassCombo").SelectedIndex == 0, "Vorbelegung wieder erste Einträge");
             SavePopup(popup2, Path.Combine(outDir, "popup-second.png"));
 
@@ -679,7 +679,7 @@ namespace UiTest
             if (popup3 != null)
             {
                 var texts3 = FindVisualChildren<TextBlock>(popup3).Select(t => t.Text ?? "").ToList();
-                check(texts3.Contains("New vehicle: Dritter Wagen"), "Zeile 2 für drittes Auto");
+                check(texts3.Contains("New car: Dritter Wagen"), "Zeile 2 für drittes Auto");
                 check(PopupCombo(popup3, "EngineCombo").SelectedIndex == 0 && PopupCombo(popup3, "ClassCombo").SelectedIndex == 0, "Auswahl bei neuem Popup auf erste Einträge zurückgesetzt");
             }
             check(plugin.ActiveList.Vehicles.All(v => v.Id != "second_car"), "Abgebrochenes Auto wurde nicht angelegt");
@@ -728,7 +728,7 @@ namespace UiTest
             if (popupB != null)
             {
                 var textsB = FindVisualChildren<TextBlock>(popupB).Select(t => t.Text ?? "").ToList();
-                check(textsB.Contains("New vehicle: Auto B"), "Popup zeigt Auto B");
+                check(textsB.Contains("New car: Auto B"), "Popup zeigt Auto B");
                 Click(PopupButton(popupB, "Cancel")); Pump();
             }
             Update(plugin, MakeData(true, "known_car", "Bekanntes Auto", "", 7000, 800));
@@ -813,7 +813,7 @@ namespace UiTest
             if (popupOff != null)
             {
                 var textsOff = FindVisualChildren<TextBlock>(popupOff).Select(t => t.Text ?? "").ToList();
-                check(textsOff.Contains("New vehicle: Motor Aus"), "Popup-Zeile 2: New vehicle: Motor Aus");
+                check(textsOff.Contains("New car: Motor Aus"), "Popup-Zeile 2: New car: Motor Aus");
                 var maxOff = PopupText(popupOff, "MaxRpmText");
                 var idleOff = PopupText(popupOff, "IdleRpmText");
                 check(maxOff != null && maxOff.Text == "Max RPM detected: 7000" && IsGreenText(maxOff), "Max RPM 7000 erkannt und grün (war: " + (maxOff != null ? maxOff.Text : "-") + ")");
@@ -861,11 +861,11 @@ namespace UiTest
             if (popupLate != null)
             {
                 var textsLate = FindVisualChildren<TextBlock>(popupLate).Select(t => t.Text ?? "").ToList();
-                check(textsLate.Contains("New vehicle: late_car"), "Ohne CarModel: CarId als Name");
+                check(textsLate.Contains("New car: late_car"), "Ohne CarModel: CarId als Name");
                 Update(plugin, MakeData(true, "late_car", "Nachgelieferter Name", "", 7000, 800));
                 plugin.CheckForNewCar(); Pump();
                 var textsLate2 = FindVisualChildren<TextBlock>(popupLate).Select(t => t.Text ?? "").ToList();
-                check(textsLate2.Contains("New vehicle: Nachgelieferter Name"), "Nachgelieferter CarModel aktualisiert Zeile 2");
+                check(textsLate2.Contains("New car: Nachgelieferter Name"), "Nachgelieferter CarModel aktualisiert Zeile 2");
                 Click(PopupButton(popupLate, "Cancel")); Pump();
             }
             check(OpenPopups().Count == 0, "Abbrechen schließt das Popup");

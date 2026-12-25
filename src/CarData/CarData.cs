@@ -19,7 +19,7 @@ namespace User.CarDataPlugin
     /// exposes the fully computed engine data as individual CarData.* properties and sets up
     /// the effects in ShakeIt, whose strength follows the class gain of the active vehicle.
     /// </summary>
-    [PluginDescription("Vehicle and engine data for realistic engine vibrations in a ShakeIt custom effect")]
+    [PluginDescription("Car and engine data for realistic engine vibrations in a ShakeIt custom effect")]
     [PluginAuthor("Lars")]
     [PluginName("Car Data & Effects")]
     public class CarData : IPlugin, IDataPlugin, IWPFSettingsV2
@@ -157,7 +157,7 @@ namespace User.CarDataPlugin
                 }
 
                 LogInfo(string.Format(CultureInfo.InvariantCulture,
-                    "version {9} initialized: {0} simulations, {1} vehicles, {2} engines, {3} classes, range {4}-{5} Hz, language {6} (SimHub {7}), storage: {8}",
+                    "version {9} initialized: {0} simulations, {1} cars, {2} engines, {3} classes, range {4}-{5} Hz, language {6} (SimHub {7}), storage: {8}",
                     _simLists.Count, _simLists.Sum(x => x.Vehicles.Count), _engines.Count, _classes.Count, _settings.FrequencyMinHz, _settings.FrequencyMaxHz,
                     Loc.CurrentLanguageCode, Loc.SimHubLanguageCode, GetStorageDirectory(), Version));
             }
@@ -324,8 +324,8 @@ namespace User.CarDataPlugin
             this.AttachDelegate("ActiveClassGain", () => _active.ClassGain);
 
             // Names and origin (for displays and dashboards)
-            this.AttachDelegate("ActiveVehicleId", () => _active.VehicleId);
-            this.AttachDelegate("ActiveVehicleName", () => _active.VehicleName);
+            this.AttachDelegate("ActiveCarId", () => _active.VehicleId);
+            this.AttachDelegate("ActiveCarName", () => _active.VehicleName);
             this.AttachDelegate("ActiveEngineName", () => _active.EngineName);
             this.AttachDelegate("ActiveClassId", () => _active.ClassId);
             this.AttachDelegate("ActiveClassName", () => _active.ClassName);
@@ -642,12 +642,12 @@ namespace User.CarDataPlugin
                 _resolutionDirty = true;
             }
             EnsureResolved();
-            LogInfo("Active simulation: " + list.Name + " (" + list.Simulation + "), " + list.Vehicles.Count + " vehicles" + (created ? ", new list created" : ""));
+            LogInfo("Active simulation: " + list.Name + " (" + list.Simulation + "), " + list.Vehicles.Count + " cars" + (created ? ", new list created" : ""));
 
             if (created)
             {
                 try { SaveParts(DataPart.Vehicles); }
-                catch (Exception ex) { LogWarn("New vehicle list could not be saved immediately: " + ex.Message); }
+                catch (Exception ex) { LogWarn("New car list could not be saved immediately: " + ex.Message); }
             }
 
             var handler = ActiveListChanged;
@@ -832,7 +832,7 @@ namespace User.CarDataPlugin
             {
                 v = new Vehicle
                 {
-                    Id = EngineModel.NextNumberedId("vehicle", list.Vehicles.Select(x => x.Id)),
+                    Id = EngineModel.NextNumberedId("car", list.Vehicles.Select(x => x.Id)),
                     Name = Loc.T("Default_VehicleName"),
                     Engine = "",
                     IdleRpm = 0,
@@ -1016,7 +1016,7 @@ namespace User.CarDataPlugin
                     {
                         Status = NewCarAcceptStatus.AlreadyKnown,
                         Vehicle = existing,
-                        Message = "The sim car already exists as vehicle \"" + DisplayName(existing.Name, existing.Id, "?") + "\" (ID: " + existing.Id + ")."
+                        Message = "The sim car already exists as \"" + DisplayName(existing.Name, existing.Id, "?") + "\" (ID: " + existing.Id + ")."
                     };
                 }
 
@@ -1036,7 +1036,7 @@ namespace User.CarDataPlugin
                 };
                 _activeList.Vehicles.Add(created);
                 // IDs instead of names, as the names depend on the language.
-                message = "Vehicle \"" + created.Name + "\" (ID: " + created.Id + ") added from the sim car (engine: "
+                message = "Car \"" + created.Name + "\" (ID: " + created.Id + ") added from the sim car (engine: "
                     + (engine != null ? engine.Id : "default")
                     + ", class: " + (cls != null ? cls.Id : "none")
                     + ", idle: " + created.IdleRpm + " RPM).";
@@ -1049,7 +1049,7 @@ namespace User.CarDataPlugin
             }
             catch (Exception ex)
             {
-                LogWarn("New vehicle could not be saved immediately: " + ex.Message);
+                LogWarn("New car could not be saved immediately: " + ex.Message);
             }
             return new NewCarAcceptResult { Status = NewCarAcceptStatus.Created, Vehicle = created, Message = message };
         }
@@ -1113,7 +1113,7 @@ namespace User.CarDataPlugin
             }
             catch (Exception ex)
             {
-                LogErrorThrottled("Vehicle detection: " + ex.Message);
+                LogErrorThrottled("Car detection: " + ex.Message);
             }
         }
 
@@ -1137,7 +1137,7 @@ namespace User.CarDataPlugin
             }
             catch (Exception ex)
             {
-                LogWarn("Vehicle monitoring could not be started: " + ex.Message);
+                LogWarn("Car monitoring could not be started: " + ex.Message);
             }
         }
 
@@ -1197,7 +1197,7 @@ namespace User.CarDataPlugin
             }
             catch (Exception ex)
             {
-                LogError("Vehicle could not be added: " + ex.Message);
+                LogError("Car could not be added: " + ex.Message);
                 _promptTracker.OnDismissed(popup.CarKey);
                 if (ReferenceEquals(_popup, popup)) { ClosePopupSilently(); }
                 return;

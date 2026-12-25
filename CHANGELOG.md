@@ -8,6 +8,18 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.6.5] - 2026-12-25
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- All English texts say "car" instead of "vehicle". The files with the saved data are unchanged.
+- The properties `CarData.ActiveVehicleId` and `CarData.ActiveVehicleName` are now called `CarData.ActiveCarId` and
+  `CarData.ActiveCarName`. Dashboards and custom effects that use them have to be adjusted.
+- New cars get IDs such as `car1` instead of `vehicle1`.
+- On the tabs "Engine Presets" and "Car Classes", the button is below the hint, directly above the table.
+
 ## [0.6.4] - 2026-12-25
 
 **ShakeIt formulas:** no change, nothing to update.
