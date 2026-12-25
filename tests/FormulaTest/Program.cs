@@ -60,7 +60,7 @@ namespace EvHarness
                 { "CarData.ActiveIdleRpm", c.Idle },
                 { "CarData.ActiveMaxRpm", c.Max },
                 { "CarData.ActiveRoughness", c.Rough },
-                { "CarData.ActiveGain", c.Gain },
+                { "CarData.ActiveClassGain", c.Gain / 100 },
                 { "CarData.ActiveGainIdle", c.Cyl == 0 ? 5.0 : 20.0 },
                 { "CarData.ActiveGainMaxRpm", c.Cyl == 0 ? 30.0 : 68.0 },
                 { "CarData.ActiveGainLoad", c.Cyl == 0 ? 0.0 : 24.0 },
@@ -123,8 +123,8 @@ namespace EvHarness
 
             Console.WriteLine("=== Wirkung einzelner Werte ===");
             var audi = Cars[2];
-            var full = Props(audi, 4000, 50, 100); full["CarData.ActiveGain"] = 100.0;
-            var half = Props(audi, 4000, 50, 100); half["CarData.ActiveGain"] = 50.0;
+            var full = Props(audi, 4000, 50, 100); full["CarData.ActiveClassGain"] = 1.0;
+            var half = Props(audi, 4000, 50, 100); half["CarData.ActiveClassGain"] = 0.5;
             Check(Math.Abs(Run(gain, half, times[0]) * 2 - Run(gain, full, times[0])) < 1e-9, "Klassen-Gain muss linear wirken");
             Func<double, double> swing = rough =>
             {
@@ -136,10 +136,17 @@ namespace EvHarness
             // Jeder neue Tabellenwert wirkt genau in seinem Betriebspunkt
             Func<string, double, double, double, double, double> at = (name, value, rpm, thr, speed) =>
             {
-                var p = Props(audi, rpm, thr, speed); p["CarData.ActiveRoughness"] = 0.0; p["CarData.ActiveGain"] = 100.0;
+                var p = Props(audi, rpm, thr, speed); p["CarData.ActiveRoughness"] = 0.0; p["CarData.ActiveClassGain"] = 1.0;
                 p["CarData." + name] = value; return Run(gain, p, times[0]);
             };
             Check(Math.Abs(at("ActiveGainIdle", 35, 700, 0, 0) - 35) < 1e-9, "Gain Leerlauf ist die Stärke im Leerlauf");
+            var span15 = 700 + 0.15 * (audi.Max - audi.Idle);
+            Check(new[] { span15, 2500, 4000, 6700 }.All(x => new[] { 0.0, 20, 100 }.All(t => at("ActiveGainIdle", 100, x, t, 60) == at("ActiveGainIdle", 0, x, t, 60))), "Gain Leerlauf wirkt oberhalb des Leerlaufs nicht");
+            var fade = Enumerable.Range(0, 11).Select(i => at("ActiveGainIdle", 60, 700 + i * 97.5, 0, 0)).ToArray();
+            Check(fade.Zip(fade.Skip(1), (a, b) => a - b).All(d => d > -0.5 && d < 10), "Gain Leerlauf klingt weich aus: " + string.Join(" ", fade.Select(x => S($"{x:0.0}"))));
+            Check(at("ActiveGainMaxRpm", 40, 2500, 0, 0) < at("ActiveGainMaxRpm", 68, 2500, 0, 0) && Math.Abs(at("ActiveGainMaxRpm", 40, 700, 0, 0) - 20) < 1e-9, "Gain Max RPM hebt das Drehzahlband, nicht den Leerlauf");
+            Func<double, double, double> evAt = (idle, rpm) => { var p = Props(Cars[6], rpm, 0, 60); p["CarData.ActiveGainIdle"] = idle; return Run(gain, p, times[0]); };
+            Check(evAt(60, 2400) == evAt(5, 2400) && evAt(60, 200) > evAt(5, 200) + 20, "Elektro: Gain Leerlauf wirkt nur bei niedriger Drehzahl");
             Check(Math.Abs(at("ActiveGainMaxRpm", 50, 6700, 100, 200) - at("ActiveGainMaxRpm", 30, 6700, 100, 200)) > 15, "Gain Max RPM wirkt bei hoher Drehzahl");
             Check(Math.Abs(at("ActiveGainLoad", 40, 700, 100, 0) - at("ActiveGainLoad", 20, 700, 100, 0) - 20) < 1e-9, "Gain Last wirkt unter Gas");
             Check(at("ActiveGainLoad", 40, 4000, 0, 0) == at("ActiveGainLoad", 0, 4000, 0, 0), "Gain Last wirkt nicht ohne Gas");

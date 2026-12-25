@@ -280,13 +280,13 @@ Vehicles refer to a preset by its ID or name – when an ID is renamed, the vehi
     <value>Gain Idle</value>
   </data>
   <data name="UI_Engines_Col_GainIdle_Tooltip" xml:space="preserve">
-    <value>Strength at idle without throttle (0–100). Default 20, electric 5.</value>
+    <value>Strength at idle without throttle (0–100). Only affects idle and fades out just above it. Default 20, electric 5.</value>
   </data>
   <data name="UI_Engines_Col_GainMaxRpm" xml:space="preserve">
     <value>Gain Max RPM</value>
   </data>
   <data name="UI_Engines_Col_GainMaxRpm_Tooltip" xml:space="preserve">
-    <value>Base strength at maximum RPM under full throttle (0–100). Load and limiter are added on top. Default 68, electric 30.</value>
+    <value>Base strength at maximum RPM under full throttle (0–100). Raises or lowers the whole RPM band above idle. Load and limiter are added on top. Default 68, electric 30.</value>
   </data>
   <data name="UI_Engines_Col_GainLoad" xml:space="preserve">
     <value>Gain Load</value>

@@ -431,7 +431,9 @@ namespace User.CarDataPlugin
         public double ActiveGainMaxRpm { get; set; }
         public double ActiveGainLoad { get; set; }
         public double ActiveGainOverrun { get; set; }
-        public double ActiveGain { get; set; }
+        /// <summary>Class gain as a factor (1.0 = 100%), as exposed to SimHub.</summary>
+        public double ActiveClassGain { get; set; }
+        public double ActiveClassGainPercent { get; set; }
         public int ActiveIdleRpm { get; set; }
         public int ActiveMaxRpm { get; set; }
 
@@ -472,6 +474,8 @@ namespace User.CarDataPlugin
         public string EngineName { get; set; } = "";
         public string ClassId { get; set; } = "";
         public string ClassName { get; set; } = "";
+        /// <summary>Class gain as a factor: 1.0 = 100%.</summary>
+        public double ClassGain { get { return Math.Round(ClassGainPercent / 100, 4); } }
         public string Source { get; set; } = "";
     }
 

@@ -937,7 +937,7 @@ namespace User.CarDataPlugin
                     "idPart", vidPart,
                     "engine", s.ActiveEngineName,
                     "className", s.ActiveClassName,
-                    "gain", s.ActiveGain.ToString("0.#", inv));
+                    "gain", s.ActiveClassGainPercent.ToString("0.#", inv));
             }
             else
             {
@@ -984,8 +984,15 @@ namespace User.CarDataPlugin
                 RangeWarningText = "";
             }
 
-            // Property values as read by the formulas and other effects
+            // All properties exposed to SimHub: vehicle, engine and gains, frequency range, live state of the sim
             ActivePropertiesText = string.Join(Environment.NewLine,
+                PropertyLine("ActiveVehicleId", s.ActiveVehicleId),
+                PropertyLine("ActiveVehicleName", s.ActiveVehicleName),
+                PropertyLine("ActiveEngineName", s.ActiveEngineName),
+                PropertyLine("ActiveClassId", s.ActiveClassId),
+                PropertyLine("ActiveClassName", s.ActiveClassName),
+                PropertyLine("ActiveSource", s.ActiveSource),
+                "",
                 PropertyLine("ActiveCylinders", s.ActiveCylinders),
                 PropertyLine("ActiveLayout", s.ActiveLayout),
                 PropertyLine("ActiveIsElectric", s.ActiveIsElectric),
@@ -996,9 +1003,16 @@ namespace User.CarDataPlugin
                 PropertyLine("ActiveGainMaxRpm", s.ActiveGainMaxRpm),
                 PropertyLine("ActiveGainLoad", s.ActiveGainLoad),
                 PropertyLine("ActiveGainOverrun", s.ActiveGainOverrun),
-                PropertyLine("ActiveGain", s.ActiveGain),
+                PropertyLine("ActiveClassGain", s.ActiveClassGain),
+                "",
                 PropertyLine("FrequencyMinHz", s.FrequencyMinHz),
-                PropertyLine("FrequencyMaxHz", s.FrequencyMaxHz));
+                PropertyLine("FrequencyMaxHz", s.FrequencyMaxHz),
+                "",
+                PropertyLine("GameRunning", s.GameRunning),
+                PropertyLine("GameCarId", s.LiveCarId),
+                PropertyLine("GameCarModel", s.LiveCarModel),
+                PropertyLine("GameCarClass", s.LiveGameClass),
+                PropertyLine("GameMaxRpm", s.LiveMaxRpm));
         }
 
         private static string PropertyLine(string name, object value)

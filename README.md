@@ -7,7 +7,7 @@ properties (`CarData.*`) and provides two ES5 JavaScript formulas for a **ShakeI
   engine presets and vehicle classes. Everything is saved automatically.
 - **Page 2 – Effect & Formulas:** set the frequency range (default 20–80 Hz) and copy the gain and frequency formulas
   with exactly two buttons; also contains the complete ShakeIt instructions.
-- **Page 3 – Current Data:** live values of all SimHub properties the formulas use.
+- **Page 3 – Current Data:** live values of all SimHub properties of the plugin.
 
 ---
 
@@ -67,8 +67,8 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
 
   | Column | Default | Effect |
   | --- | --- | --- |
-  | Gain Idle | 20 (electric 5) | strength at idle without throttle |
-  | Gain Max RPM | 68 (electric 30) | base strength at maximum RPM under full throttle; load and limiter are added |
+  | Gain Idle | 20 (electric 5) | strength at idle without throttle; only affects idle and fades out within the first 15% of the RPM band |
+  | Gain Max RPM | 68 (electric 30) | base strength at maximum RPM under full throttle, sets the level of the whole RPM band above idle; load and limiter are added |
   | Gain Load | 24 | additional strength at full throttle |
   | Gain Overrun | 18 | additional strength on overrun (throttle closed, vehicle rolling) |
 
@@ -110,7 +110,7 @@ Engine presets and vehicle classes are shared by all simulations, so renaming an
 
 ### Page 3: Current Data
 
-- **SimHub Properties:** the current values of the `CarData.*` properties used by the formulas. They can also be used directly
+- **SimHub Properties:** the current values of all `CarData.*` properties. They can be used directly
   in other effects and dashboards.
 
 ---
@@ -215,8 +215,9 @@ without copying again.
   gain only returns the strength, frequency only the tone frequency.
 - RPM source: `DataCorePlugin.GameRawData.Physics.rpms` (raw), otherwise `DataCorePlugin.GameData.Rpms` (normalized),
   otherwise 0.
-- **Gain:** without throttle, the strength starts at "Gain Idle" at idle and rises with RPM and throttle up to the base
-  strength "Gain Max RPM"; under throttle, "Gain Load" is added. On overrun, "Gain Overrun" is added with a rumble; at
+- **Gain:** the base strength rises with RPM and throttle up to "Gain Max RPM", which alone sets the level of the RPM
+  band. "Gain Idle" sets the strength at idle and fades out within the first 15% of the band (`IDLE_END_R`), so it does
+  not affect higher RPM. Under throttle, "Gain Load" is added. On overrun, "Gain Overrun" is added with a rumble; at
   the limiter, the value stutters at `LIMIT_HZ` (22 Hz); engine off = 0. The engine roughness makes the strength
   fluctuate, mainly at idle. Finally, the class gain is applied as the last multiplier.
 - **Frequency:** real firing frequency (RPM / 60 × cylinders / 2), mapped logarithmically to the configured range;
@@ -238,7 +239,7 @@ All properties are located under `CarData.*`:
 | `ActiveRoughness` | final engine roughness: automatic value times factor (0 to at most 1.8) |
 | `ActiveGainIdle`, `ActiveGainMaxRpm` | strength at idle and at max RPM (0–100) from the engine preset |
 | `ActiveGainLoad`, `ActiveGainOverrun` | additional strength under load and on overrun (0–100), electric 0 |
-| `ActiveGain` | class gain in % |
+| `ActiveClassGain` | class gain as a factor: 1.0 = 100%, 0.6 = 60% (0 to 2, 1.0 without a class). Can be used in any formula, e.g. `* $prop('CarData.ActiveClassGain')` in other custom effects |
 | `FrequencyMinHz`, `FrequencyMaxHz` | configured frequency range |
 | `ActiveVehicleId`, `ActiveVehicleName` | active vehicle |
 | `ActiveEngineName`, `ActiveClassId`, `ActiveClassName` | engine preset and class (standard names in the display language) |
@@ -320,7 +321,7 @@ Run in PowerShell from the project folder, e.g. `powershell -ExecutionPolicy Byp
 | --- | --- |
 | `tools\build.ps1` | builds the plugin |
 | `tools\test.ps1` | builds the plugin and runs all tests; SimHub is not changed |
-| `tools\install.ps1` | installs the built plugin and restarts SimHub (only if no sim is running) |
+| `tools\install.ps1` | installs the built plugin and restarts SimHub, even if a sim is running (effects and dashboards pause briefly) |
 | `tools\update-data.ps1` | copies the current vehicles, engines, classes and settings from SimHub to `data` |
 
 Installed language files that differ from the project are only replaced with `tools\install.ps1 -UpdateLanguages`.

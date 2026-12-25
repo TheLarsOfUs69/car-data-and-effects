@@ -17,6 +17,11 @@
 
 // The strengths for idle, max RPM, load and overrun are set in the engine preset (table in the plugin).
 
+// ---- Tuning: base strength over the RPM band ----
+var LOW_SHARE = 20 / 68;   // base strength just above idle as a share of the max RPM strength
+var LOW_SHARE_EV = 5 / 30; // same for electric cars
+var IDLE_END_R = 0.15;     // the idle strength fades out up to this RPM share
+
 // ---- Tuning: under load (throttle) ----
 var LOAD_FADE = 0.6;       // decrease of the load addition with RPM (0 = constant, 1 = zero at the limiter)
 var LOAD_BASE = 0.22;      // share of the base strength missing without throttle (0 = throttle does not change the base strength)
@@ -52,11 +57,11 @@ if (!(maxRpm > 0)) { return 0; }   // plugin provides no data
 var idleRpm = prop('CarData.ActiveIdleRpm');
 var isEv = prop('CarData.ActiveCylinders') === 0;
 var rough = prop('CarData.ActiveRoughness');
-var gainIdle = prop('CarData.ActiveGainIdle');         // strength at idle without throttle
-var gainMax = prop('CarData.ActiveGainMaxRpm');        // base strength at max RPM under full throttle
+var gainIdle = prop('CarData.ActiveGainIdle');         // strength at idle without throttle, only affects idle
+var gainMax = prop('CarData.ActiveGainMaxRpm');        // base strength at max RPM under full throttle, sets the level of the whole RPM band
 var gainLoad = prop('CarData.ActiveGainLoad');         // additional strength at full throttle
 var gainOverrun = prop('CarData.ActiveGainOverrun');   // additional strength on full overrun
-var classGain = prop('CarData.ActiveGain') / 100;
+var classGain = prop('CarData.ActiveClassGain');       // factor, 1.0 = 100%
 
 // raw RPM from the game, if available (not every game provides it)
 var rpm = prop('DataCorePlugin.GameRawData.Physics.rpms');
@@ -75,17 +80,22 @@ var t = clamp(root['ev_thr'], 0, 1);
 // RPM relative between idle (0) and maximum (1)
 var rRaw = (rpm - idleRpm) / Math.max(1, maxRpm - idleRpm);
 var r = clamp(rRaw, 0, 1);
+var idleShare = 1 - smooth(0, IDLE_END_R, r);   // 1 at idle, 0 from IDLE_END_R on
 var g;
 
 if (isEv) {
   // electric car: quiet hum that follows the RPM, no idle, no limiter stutter
-  g = (gainIdle + (gainMax - gainIdle) * Math.pow(r, 0.8)) * (0.55 + 0.45 * t) * smooth(10, 120, rpm);
+  var lowEv = gainMax * LOW_SHARE_EV;
+  g = lowEv + (gainMax - lowEv) * Math.pow(r, 0.8) + (gainIdle - lowEv) * idleShare;
+  g = g * (0.55 + 0.45 * t) * smooth(10, 120, rpm);
 } else {
   var roughN = clamp(rough / 0.9, 0, 1);
 
-  // 1. RPM curve: without throttle it starts exactly at gainIdle at idle, under throttle it is higher
-  var low = gainIdle / (1 - LOAD_BASE);
-  g = (low + (gainMax - low) * Math.pow(r, 1.4)) * (1 - LOAD_BASE + LOAD_BASE * t);
+  // 1. RPM curve: depends only on gainMax; gainIdle replaces its start at idle and fades out above.
+  //    Without throttle the strength at idle is exactly gainIdle, under throttle it is higher.
+  var low = gainMax * LOW_SHARE / (1 - LOAD_BASE);
+  g = low + (gainMax - low) * Math.pow(r, 1.4) + (gainIdle / (1 - LOAD_BASE) - low) * idleShare;
+  g = g * (1 - LOAD_BASE + LOAD_BASE * t);
 
   // 2. Addition under load, decreases with RPM
   g = g + gainLoad * t * (1 - LOAD_FADE * r);

@@ -280,13 +280,13 @@ Die Fahrzeuge verweisen über die ID oder den Namen auf ein Preset – nach dem 
     <value>Gain Leerlauf</value>
   </data>
   <data name="UI_Engines_Col_GainIdle_Tooltip" xml:space="preserve">
-    <value>Stärke im Leerlauf ohne Gas (0–100). Standard 20, Elektro 5.</value>
+    <value>Stärke im Leerlauf ohne Gas (0–100). Wirkt nur im Leerlauf und klingt knapp darüber aus. Standard 20, Elektro 5.</value>
   </data>
   <data name="UI_Engines_Col_GainMaxRpm" xml:space="preserve">
     <value>Gain Max RPM</value>
   </data>
   <data name="UI_Engines_Col_GainMaxRpm_Tooltip" xml:space="preserve">
-    <value>Grundstärke bei Maximaldrehzahl unter Vollgas (0–100). Last und Begrenzer kommen noch dazu. Standard 68, Elektro 30.</value>
+    <value>Grundstärke bei Maximaldrehzahl unter Vollgas (0–100). Hebt oder senkt das ganze Drehzahlband oberhalb des Leerlaufs. Last und Begrenzer kommen noch dazu. Standard 68, Elektro 30.</value>
   </data>
   <data name="UI_Engines_Col_GainLoad" xml:space="preserve">
     <value>Gain Last</value>

@@ -56,7 +56,7 @@ var gainIdle = prop('CarData.ActiveGainIdle');         // Stärke im Leerlauf oh
 var gainMax = prop('CarData.ActiveGainMaxRpm');        // Grundstärke bei Max RPM unter Vollgas
 var gainLoad = prop('CarData.ActiveGainLoad');         // zusätzliche Stärke bei Vollgas
 var gainOverrun = prop('CarData.ActiveGainOverrun');   // zusätzliche Stärke bei vollem Schubbetrieb
-var classGain = prop('CarData.ActiveGain') / 100;
+var classGain = prop('CarData.ActiveClassGain');
 
 // Rohdrehzahl des Spiels, sofern vorhanden (nicht jedes Spiel liefert sie)
 var rpm = prop('DataCorePlugin.GameRawData.Physics.rpms');

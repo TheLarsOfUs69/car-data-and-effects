@@ -328,7 +328,7 @@ namespace LogicTest
             Check(created.Vehicle != null && created.Vehicle.IdleRpm == 900, "Leerlauf aus Rpms (900) übernommen, war " + (created.Vehicle != null ? created.Vehicle.IdleRpm : -1));
             Check(p.ActiveList.Vehicles.Count == beforeCount + 1, "Fahrzeuganzahl +1");
             Check(p.Current.VehicleId == "dallara_exp" && p.Current.Source == "Sim-Fahrzeug erkannt", "Neues Fahrzeug ist sofort aktiv");
-            Check(p.Current.Cylinders == 4 && p.Current.ClassGainPercent == 80, "Motor/Klasse wirken sofort");
+            Check(p.Current.Cylinders == 4 && p.Current.ClassGainPercent == 80 && p.Current.ClassGain == 0.8, "Motor/Klasse wirken sofort, Klassen-Gain als Faktor 0,8");
             var again = p.AcceptNewCar("dallara_exp", "v8", "formula");
             Check(again.Status == NewCarAcceptStatus.AlreadyKnown && again.Vehicle == created.Vehicle && p.ActiveList.Vehicles.Count == beforeCount + 1, "Zweites OK legt kein Duplikat an");
 

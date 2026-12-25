@@ -7,8 +7,9 @@ SimHub plugin (`User.CarData.dll`, C#/WPF, net48) with two ShakeIt formulas. See
 1. Change the code and add or adapt tests.
 2. Run `tools\test.ps1` (builds and runs all tests, briefly opens windows). Check the screenshots in
    `tests\UiTest\bin\shots` after UI changes.
-3. Install with `tools\install.ps1` only after all tests have passed and never while a sim is running.
-   It asks for administrator rights and restarts SimHub. Check `Logs\SimHub.txt` in the SimHub folder afterwards.
+3. Install with `tools\install.ps1` only after all tests have passed. The user wants this even while a sim is running, but
+   only for changes they have asked for. It asks for administrator rights and restarts SimHub. Check `Logs\SimHub.txt` in
+   the SimHub folder afterwards.
 4. Run `tools\update-data.ps1` before every commit, so that `data` contains the current vehicles and engines.
 
 Never overwrite the user's live data in `PluginsData\Common` or their edits to the installed language files without a backup.

@@ -320,6 +320,13 @@ namespace UiTest
                 sim(!propsVisible(), "Seite 2 ohne Properties");
                 main.SelectedIndex = 2; Pump(); Save(window, control, Path.Combine(outDir, "en-page3.png"));
                 sim(main.Items.Count == 3 && Equals(((TabItem)main.SelectedItem).Header, "Current Data") && propsVisible(), "Seite 3 zeigt die Properties");
+                // Jede in CarData.cs angemeldete Property muss auf Seite 3 stehen und umgekehrt
+                var root = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+                while (root != null && !File.Exists(Path.Combine(root.FullName, @"src\CarData\CarData.cs"))) { root = root.Parent; }
+                var attached = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root.FullName, @"src\CarData\CarData.cs")), "AttachDelegate\\(\"(\\w+)\"").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).OrderBy(n => n).ToList();
+                var shown = control.ActivePropertiesText.Split('\n').Where(l => l.StartsWith("CarData.")).Select(l => l.Substring(8).Split(' ')[0].Trim()).OrderBy(n => n).ToList();
+                sim(attached.Count == 24 && attached.SequenceEqual(shown), "Seite 3 zeigt alle " + attached.Count + " Properties, abweichend: " + string.Join(", ", attached.Except(shown).Concat(shown.Except(attached))));
+                sim(plugin.Current.ClassGain == plugin.Current.ClassGainPercent / 100 && control.ActivePropertiesText.Contains("CarData.ActiveClassGain"), "Klassen-Gain als Faktor: " + plugin.Current.ClassGain);
                 activate("de-DE");
                 typeof(User.CarDataPlugin.CarData).GetMethod("Loc_LanguageChanged", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(plugin, new object[] { null, EventArgs.Empty });
                 main.SelectedIndex = 0; inner.SelectedIndex = 0; Pump();

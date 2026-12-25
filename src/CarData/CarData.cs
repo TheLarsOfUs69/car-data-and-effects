@@ -314,7 +314,7 @@ namespace User.CarDataPlugin
             this.AttachDelegate("ActiveGainMaxRpm", () => _active.GainMaxRpm);
             this.AttachDelegate("ActiveGainLoad", () => _active.GainLoad);
             this.AttachDelegate("ActiveGainOverrun", () => _active.GainOverrun);
-            this.AttachDelegate("ActiveGain", () => _active.ClassGainPercent);
+            this.AttachDelegate("ActiveClassGain", () => _active.ClassGain);
 
             // Names and origin (for displays and dashboards)
             this.AttachDelegate("ActiveVehicleId", () => _active.VehicleId);
@@ -1214,7 +1214,8 @@ namespace User.CarDataPlugin
                     ActiveGainMaxRpm = d.GainMaxRpm,
                     ActiveGainLoad = d.GainLoad,
                     ActiveGainOverrun = d.GainOverrun,
-                    ActiveGain = d.ClassGainPercent,
+                    ActiveClassGain = d.ClassGain,
+                    ActiveClassGainPercent = d.ClassGainPercent,
                     ActiveIdleRpm = d.IdleRpm,
                     ActiveMaxRpm = d.MaxRpm,
                     FrequencyMinHz = _settings.FrequencyMinHz,
