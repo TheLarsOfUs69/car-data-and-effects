@@ -158,7 +158,7 @@ namespace User.CarDataPlugin
 
                 LogInfo(string.Format(CultureInfo.InvariantCulture,
                     "version {9} initialized: {0} simulations, {1} vehicles, {2} engines, {3} classes, range {4}-{5} Hz, language {6} (SimHub {7}), storage: {8}",
-                    _simLists.Count, AllVehicles().Count(), _engines.Count, _classes.Count, _settings.FrequencyMinHz, _settings.FrequencyMaxHz,
+                    _simLists.Count, _simLists.Sum(x => x.Vehicles.Count), _engines.Count, _classes.Count, _settings.FrequencyMinHz, _settings.FrequencyMaxHz,
                     Loc.CurrentLanguageCode, Loc.SimHubLanguageCode, GetStorageDirectory(), Version));
             }
             catch (Exception ex)
@@ -295,6 +295,8 @@ namespace User.CarDataPlugin
                 var name = EngineModel.LocalizedStandardName("Default_Class_", c.Id, c.Name);
                 if (name != c.Name) { c.Name = name; changed |= DataPart.Classes; }
             }
+            // Fixed name, so nothing has to be saved.
+            foreach (var v in AllVehicles().Where(x => x.IsDefault)) { v.Name = Loc.T("Default_CarName"); }
             return changed;
         }
 
@@ -425,6 +427,9 @@ namespace User.CarDataPlugin
                 var nameFromFile = storeName.Substring(StoreVehicles.Length + 1);
                 if (string.IsNullOrWhiteSpace(list.Simulation)) { list.Simulation = nameFromFile; }
                 if (string.IsNullOrWhiteSpace(list.Name)) { list.Name = nameFromFile; }
+                // ID and name of the default car are fixed, whatever the file contains.
+                list.DefaultCar.Id = EngineModel.DefaultCarId;
+                list.DefaultCar.Name = Loc.T("Default_CarName");
                 list.StoreName = storeName;
                 list.IsDirty = false;
 
@@ -649,11 +654,11 @@ namespace User.CarDataPlugin
             if (handler != null) { handler(this, EventArgs.Empty); }
         }
 
-        /// <summary>Vehicles of all simulations. Engines and classes are shared, so renaming or deleting them affects all lists.</summary>
+        /// <summary>Vehicles of all simulations including the default cars. Engines and classes are shared, so renaming or deleting them affects all lists.</summary>
         public IEnumerable<Vehicle> AllVehicles()
         {
             var lists = _simLists.Contains(_activeList) ? _simLists : _simLists.Concat(new[] { _activeList });
-            return lists.SelectMany(x => x.Vehicles);
+            return lists.SelectMany(x => new[] { x.DefaultCar }.Concat(x.Vehicles));
         }
 
         // ---------- Vehicle/engine/class assignment ----------
@@ -675,17 +680,16 @@ namespace User.CarDataPlugin
             string source;
             SelectVehicleLocked(out vehicle, out source);
 
-            EnginePreset preset = vehicle != null ? FindEngineLocked(vehicle.Engine) : null;
-            CarClass cls = vehicle != null ? FindClassLocked(vehicle.CarClass) : null;
+            EnginePreset preset = FindEngineLocked(vehicle.Engine);
+            CarClass cls = FindClassLocked(vehicle.CarClass);
             // Without a valid preset, the default engine applies.
             var engine = preset ?? new EnginePreset { Cylinders = EngineModel.FallbackCylinders, Layout = EngineModel.FallbackLayout };
             var electric = EngineModel.IsElectric(engine);
 
             var d = new ActiveEngineData
             {
-                HasVehicle = vehicle != null,
-                VehicleId = vehicle != null ? (vehicle.Id ?? "") : "",
-                VehicleName = vehicle != null ? (vehicle.Name ?? "") : "",
+                VehicleId = vehicle.Id ?? "",
+                VehicleName = vehicle.Name ?? "",
                 HasEnginePreset = preset != null,
                 EngineId = preset != null ? (preset.Id ?? "") : "",
                 EngineName = preset != null ? DisplayName(preset.Name, preset.Id, Loc.T("Engine_Unnamed")) : EngineModel.FallbackEngineName,
@@ -705,8 +709,8 @@ namespace User.CarDataPlugin
             };
 
             // Effective RPM values: vehicle value, else game value, else default; idle without a value is a share of max.
-            var vehicleMax = vehicle != null ? vehicle.MaxRpm : 0;
-            var vehicleIdle = vehicle != null ? vehicle.IdleRpm : 0;
+            var vehicleMax = vehicle.MaxRpm;
+            var vehicleIdle = vehicle.IdleRpm;
             var gameMax = _gameRunning ? _liveMaxRpm : 0;
             var max = vehicleMax > 500 ? vehicleMax : (gameMax > 500 ? gameMax : (d.IsElectric ? EngineModel.FallbackMaxRpmEv : EngineModel.FallbackMaxRpmIce));
             var idle = d.IsElectric ? 0 : (vehicleIdle > 0 ? vehicleIdle : max * EngineModel.IdleShare);
@@ -715,6 +719,8 @@ namespace User.CarDataPlugin
             d.IdleRpm = (int)Math.Round(idle);
 
             foreach (var v in AllVehicles()) { v.IsActive = ReferenceEquals(v, vehicle); }
+            foreach (var e in _engines) { e.IsActive = ReferenceEquals(e, preset); }
+            foreach (var c in _classes) { c.IsActive = ReferenceEquals(c, cls); }
 
             _active = d;
         }
@@ -729,6 +735,7 @@ namespace User.CarDataPlugin
             if (manual.Length > 0)
             {
                 vehicle = FindVehicleLocked(manual);
+                if (EngineModel.SameKey(manual, EngineModel.DefaultCarId)) { vehicle = _activeList.DefaultCar; }
                 if (vehicle != null) { source = Loc.T("Source_Manual"); return; }
             }
 
@@ -743,23 +750,9 @@ namespace User.CarDataPlugin
                 if (vehicle != null) { source = Loc.T("Source_GameDetected"); return; }
             }
 
-            // 3. Fallback vehicle
-            var fallback = (_activeList.FallbackVehicleId ?? "").Trim();
-            if (fallback.Length > 0)
-            {
-                vehicle = FindVehicleLocked(fallback);
-                if (vehicle != null) { source = Loc.T("Source_FallbackVehicle"); return; }
-            }
-
-            // 4. First vehicle
-            if (_activeList.Vehicles.Count > 0)
-            {
-                vehicle = _activeList.Vehicles[0];
-                source = Loc.T("Source_FirstVehicle");
-                return;
-            }
-
-            source = Loc.T("Source_NoVehicle");
+            // 3. Default car of the simulation
+            vehicle = _activeList.DefaultCar;
+            source = Loc.T("Source_DefaultCar");
         }
 
         private Vehicle FindVehicleLocked(string key)
@@ -852,7 +845,7 @@ namespace User.CarDataPlugin
             return v;
         }
 
-        /// <summary>Removes a vehicle from the list and clears the manual selection or fallback vehicle if they pointed to it.</summary>
+        /// <summary>Removes a vehicle from the list and clears the manual selection if it pointed to it.</summary>
         public bool DeleteVehicle(SimVehicleList list, Vehicle vehicle)
         {
             if (vehicle == null) { return false; }
@@ -863,7 +856,6 @@ namespace User.CarDataPlugin
                 if (removed)
                 {
                     if (EngineModel.SameKey(list.ManualVehicleId, vehicle.Id)) { list.ManualVehicleId = ""; }
-                    if (EngineModel.SameKey(list.FallbackVehicleId, vehicle.Id)) { list.FallbackVehicleId = ""; }
                 }
             }
             if (removed) { DataEdited(DataPart.Vehicles); }
@@ -932,7 +924,7 @@ namespace User.CarDataPlugin
             return c;
         }
 
-        /// <summary>Removes a vehicle class; affected vehicles end up without a class (gain 100%).</summary>
+        /// <summary>Removes a vehicle class; affected vehicles end up without a class (gain 50%).</summary>
         public bool DeleteClass(CarClass carClass)
         {
             if (carClass == null) { return false; }
@@ -1018,7 +1010,7 @@ namespace User.CarDataPlugin
                 var maxRpm = _liveMaxRpm > 0 ? (int)Math.Round(EngineModel.Clamp(_liveMaxRpm, 0, EngineModel.MaxRpmLimit)) : 0;
                 created = new Vehicle
                 {
-                    Id = EngineModel.MakeUniqueId(proposedId, _activeList.Vehicles.Select(x => x.Id)),
+                    Id = EngineModel.MakeUniqueId(proposedId, _activeList.Vehicles.Select(x => x.Id).Concat(new[] { EngineModel.DefaultCarId })),
                     Name = proposedName,
                     Engine = engine != null ? (engine.Id ?? "") : "",
                     IdleRpm = EngineModel.ComputeIdleRpm(engine, _liveRpms, _liveMaxRpm, _engineStarted),
@@ -1239,7 +1231,6 @@ namespace User.CarDataPlugin
                     LiveGameClass = _liveCarClass,
                     LiveMaxRpm = _liveMaxRpm,
                     HasLiveCar = _liveCarId.Length > 0 || _liveCarModel.Length > 0,
-                    HasVehicle = d.HasVehicle,
                     HasEnginePreset = d.HasEnginePreset,
                     HasClass = d.HasClass,
                     ActiveVehicleId = d.VehicleId,

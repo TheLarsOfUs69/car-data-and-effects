@@ -174,13 +174,7 @@
     <value>Vehicle selection:</value>
   </data>
   <data name="UI_Status_ManualVehicle_Tooltip" xml:space="preserve">
-    <value>Select the vehicle manually or let it be detected automatically from the sim. Applies only to the displayed simulation.</value>
-  </data>
-  <data name="UI_Status_FallbackVehicle" xml:space="preserve">
-    <value>Fallback vehicle:</value>
-  </data>
-  <data name="UI_Status_FallbackVehicle_Tooltip" xml:space="preserve">
-    <value>If no vehicle is detected in the sim while the vehicle selection is set to “automatic”, the vehicle selected here is used. Without a selection, the vehicle that was added first applies, regardless of the sorting of the table. Applies only to the displayed simulation.</value>
+    <value>“automatic” detects the car of the sim. Any other selection always applies. Applies only to the displayed simulation.</value>
   </data>
   <data name="Status_OtherSim" xml:space="preserve">
     <value>The list of {shown} is displayed. {active} is active: vehicle and effect still follow the simulation selected in SimHub.</value>
@@ -202,8 +196,11 @@
   <data name="UI_Vehicles_Sort_Tooltip" xml:space="preserve">
     <value>Click a column header to sort the table, click again to reverse the order. This only changes the display.</value>
   </data>
+  <data name="UI_DefaultCar_Hint" xml:space="preserve">
+    <value>applies if no other vehicle is detected or selected</value>
+  </data>
   <data name="UI_Vehicles_AssignmentHint" xml:space="preserve">
-    <value>If a vehicle has been selected manually, that vehicle always applies. Otherwise the car of the running sim is detected by ID or name (case and special characters do not matter), or else the fallback vehicle is used.
+    <value>If a vehicle has been selected manually, that vehicle always applies. Otherwise the car of the running sim is detected by ID or name (case and special characters do not matter), or else the default car in the first row is used. Adjust it once for every simulation.
 A new, unknown car is detected automatically: a popup asks for the required data right in the sim.</value>
   </data>
   <data name="UI_Vehicles_Col_Id" xml:space="preserve">
@@ -253,6 +250,9 @@ The red frame marks the vehicle whose data is currently being used.</value>
   <!-- Page 1: engine presets -->
   <data name="UI_Engines_AddButton" xml:space="preserve">
     <value>+ Engine Preset</value>
+  </data>
+  <data name="UI_Engines_Active_Tooltip" xml:space="preserve">
+    <value>The active vehicle currently uses this engine preset.</value>
   </data>
   <data name="UI_Engines_Hint" xml:space="preserve">
     <value>A preset describes the layout and the number of cylinders. These determine the firing frequency and the engine roughness.
@@ -313,6 +313,9 @@ Vehicles refer to a preset by its ID or name – when an ID is renamed, the vehi
   <!-- Page 1: vehicle classes -->
   <data name="UI_Classes_AddButton" xml:space="preserve">
     <value>+ Class</value>
+  </data>
+  <data name="UI_Classes_Active_Tooltip" xml:space="preserve">
+    <value>The active vehicle currently belongs to this class.</value>
   </data>
   <data name="UI_Classes_Hint" xml:space="preserve">
     <value>The vehicle class is selected only on the vehicle (it is not taken from the sim).
@@ -438,7 +441,7 @@ If a class is deleted, the affected vehicles lose their class assignment and run
     <value>5. Check the outputs of the new effects in ShakeIt. If you mute your effects with a button, assign this button to the new group as well.</value>
   </data>
   <data name="UI_Setup_Note" xml:space="preserve">
-    <value>Note: The active vehicle is determined in this order: manual selection, detected sim car, fallback vehicle, first vehicle in the list. When it changes, the effects adapt automatically.</value>
+    <value>Note: The active vehicle is determined in this order: manual selection, detected sim car, default car. When it changes, the effects adapt automatically.</value>
   </data>
 
   <!-- Page 2: diagnostics -->
@@ -491,14 +494,8 @@ If a class is deleted, the affected vehicles lose their class assignment and run
   <data name="Source_GameDetected" xml:space="preserve">
     <value>Sim car detected</value>
   </data>
-  <data name="Source_FallbackVehicle" xml:space="preserve">
-    <value>Fallback vehicle</value>
-  </data>
-  <data name="Source_FirstVehicle" xml:space="preserve">
-    <value>First vehicle (fallback)</value>
-  </data>
-  <data name="Source_NoVehicle" xml:space="preserve">
-    <value>No vehicle available</value>
+  <data name="Source_DefaultCar" xml:space="preserve">
+    <value>Default car</value>
   </data>
   <data name="Choice_VehicleNoIdName" xml:space="preserve">
     <value>(vehicle without ID and name)</value>
@@ -515,8 +512,8 @@ If a class is deleted, the affected vehicles lose their class assignment and run
   <data name="Choice_ManualAuto" xml:space="preserve">
     <value>automatic</value>
   </data>
-  <data name="Choice_FallbackFirst" xml:space="preserve">
-    <value>vehicle added first</value>
+  <data name="Default_CarName" xml:space="preserve">
+    <value>Default Car</value>
   </data>
   <data name="Default_VehicleName" xml:space="preserve">
     <value>New vehicle</value>
@@ -671,7 +668,7 @@ If a class is deleted, the affected vehicles lose their class assignment and run
 
   <!-- Live display and diagnostics -->
   <data name="Live_NoGame" xml:space="preserve">
-    <value>{sim}: sim not running. Assignment: manual selection → sim car (if active) → fallback vehicle → first vehicle.</value>
+    <value>{sim}: sim not running. Assignment: manual selection → sim car (if active) → default car.</value>
   </data>
   <data name="Live_GameRunningNoCar" xml:space="preserve">
     <value>Sim running{game}, SimHub is currently not providing any vehicle data.</value>
@@ -697,17 +694,11 @@ If a class is deleted, the affected vehicles lose their class assignment and run
   <data name="Status_ActiveVehicle" xml:space="preserve">
     <value>Active: {vehicle}{idPart} → {engine} → {className} (Gain {gain}%)</value>
   </data>
-  <data name="Status_ActiveNoVehicle" xml:space="preserve">
-    <value>Active: no vehicle assigned → {engine} → Default (Gain 50%)</value>
-  </data>
   <data name="Status_ActiveDetail" xml:space="preserve">
     <value>Source: {source} · Cylinders {cyl} · Layout {layout} · Roughness {rough} · Idle {idle} RPM · Max {maxRpm} RPM · Range {rangeMin}–{rangeMax} Hz</value>
   </data>
   <data name="Status_WarnNoEngine" xml:space="preserve">
     <value>No valid engine is assigned to the vehicle – until one is selected, the default engine (inline 5-cylinder) applies.</value>
-  </data>
-  <data name="Status_WarnNoVehicle" xml:space="preserve">
-    <value>There is no vehicle yet for the active simulation. Add one on the “Vehicles” tab or start a race in your sim. The car is detected and added automatically.</value>
   </data>
   <data name="Status_RangePreview" xml:space="preserve">
     <value>Effective: Engine Vibration {min}–{max} Hz · Engine Start {startMin}–{startMax} Hz</value>

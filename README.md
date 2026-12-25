@@ -37,7 +37,7 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
 **Status & Assignment** (top):
 
 - Shows the active vehicle, the engine, the class with its gain, the source (e.g. "Sim car detected",
-  "First vehicle (fallback)", "No vehicle available") and the live state of the simulation selected in SimHub.
+  "Default car") and the live state of the simulation selected in SimHub.
 
 **Vehicles:**
 
@@ -46,13 +46,16 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
   simulation only changes the displayed list, so that it can be viewed and edited; a note then names the active one.
   Vehicle, properties, effect and popup always use the list of the simulation selected in SimHub. The box returns to
   it when SimHub is switched or the page is opened again.
-- If there is no list yet for the simulation selected in SimHub, an empty one is created immediately. Until it contains
-  a vehicle, the default engine applies.
-- **Vehicle selection** (per simulation): "automatic" detects the sim car; if a vehicle is selected, it always applies.
-- **Fallback vehicle** (per simulation): used if no vehicle is selected manually and the sim car was not detected.
-  Without a selection, the vehicle that was added first applies.
+- If there is no list yet for the simulation selected in SimHub, one with only the default car is created
+  immediately.
+- **Vehicle selection** (per simulation): "automatic" detects the sim car; if the default car or a vehicle is selected, it
+  always applies.
+- **Default car** (per simulation): always the first row of the table, regardless of the sorting. It applies whenever no
+  vehicle is selected manually and the sim car was not detected. It starts with inline 6-cylinder, idle 900, max RPM 7000
+  and class track and should be adjusted once per simulation. Its ID and name are fixed, and it cannot be removed.
 - Columns: vehicle ID, vehicle name, engine (drop-down list with the preset names), idle, max RPM, vehicle class
-  (drop-down list), remove (trash icon). A red frame marks the row of the active vehicle.
+  (drop-down list), remove (trash icon). A red frame marks the row of the active vehicle; on the other two tabs it
+  marks the engine preset and the class of that vehicle.
 - **Sorting:** a click on a column header sorts the table in ascending order, another click in descending order. Vehicles
   with the same value are always ordered by name A-Z, and vehicles without an engine or class are last. After the start of
   SimHub, the table is sorted by name. Rows do not move while editing; a vehicle added with the button is at the end until
@@ -97,8 +100,8 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
 
 **Automatic saving:** every change is saved after a short delay (450 ms); critical actions (adding – also via the popup –,
 removing, resetting the frequency range, closing the page) are saved immediately. Data is also saved when SimHub closes.
-Renaming an ID automatically updates the references in vehicles, manual selection and fallback vehicle; deleting an
-engine or class clears the affected references, deleting a vehicle clears the manual selection/fallback vehicle.
+Renaming an ID automatically updates the references in vehicles, default cars and manual selection; deleting an
+engine or class clears the affected references, deleting a vehicle clears the manual selection.
 Engine presets and vehicle classes are shared by all simulations, so renaming and deleting them affects all lists.
 
 ### Page 2: Effects
@@ -125,9 +128,7 @@ Order of resolution within the list of the simulation selected in SimHub:
    vehicle `Id` and `Name` – first exactly (trimmed, ignoring case), then normalized (letters/digits only, e.g.
    "Porsche 911 GT3 Cup (992)" = "porsche_911_gt3_cup_992"). ID matches take precedence over name matches.
    If the game briefly provides no car data, the last assignment is kept.
-3. **Fallback vehicle** (`FallbackVehicleId` of the list), if set and available.
-4. **First vehicle** in the stored list, i.e. the one added first (regardless of the sorting of the table).
-5. If the list is empty: **default engine** (5 cylinders, layout `I`, gain 50%, max 7000 RPM, idle 770 RPM).
+3. **Default car** of the simulation (`DefaultCar` of the list) in all other cases.
 
 Engine preset: the vehicle's `Engine` is checked against preset `Id` and `Name`; unknown → default engine
 (inline 5-cylinder). Vehicle class: the vehicle's `CarClass` is checked against class `Id` and `Name`; the class comes
@@ -267,7 +268,7 @@ All properties are located under `CarData.*`:
 | `EngineStartMinHz`, `EngineStartMaxHz` | configured frequency range of the engine start |
 | `ActiveVehicleId`, `ActiveVehicleName` | active vehicle |
 | `ActiveEngineName`, `ActiveClassId`, `ActiveClassName` | engine preset and class (standard names in the display language) |
-| `ActiveSource` | source in the display language, e.g. "Sim car detected", "Manually selected", "Fallback vehicle" |
+| `ActiveSource` | source in the display language, e.g. "Sim car detected", "Manually selected", "Default car" |
 | `GameRunning`, `GameCarId`, `GameCarModel`, `GameCarClass`, `GameMaxRpm` | live state of the game |
 
 All values can be used directly in other effects and dashboards, e.g. `$prop('CarData.ActiveCylinders')`.
@@ -281,7 +282,7 @@ Stored via `ReadCommonSettings` / `SaveCommonSettings` in `C:\Program Files (x86
 
 | File | Content |
 | --- | --- |
-| `CarData.Vehicles.<Simulation>.json`, e.g. `CarData.Vehicles.Assetto Corsa EVO.json` | `{"Simulation":"AssettoCorsaEVO","Name":"Assetto Corsa EVO","ManualVehicleId":"","FallbackVehicleId":"","Vehicles":[{"Id":"…","Name":"…","Engine":"…","IdleRpm":700,"MaxRpm":7200,"CarClass":"…"}]}` |
+| `CarData.Vehicles.<Simulation>.json`, e.g. `CarData.Vehicles.Assetto Corsa EVO.json` | `{"Simulation":"AssettoCorsaEVO","Name":"Assetto Corsa EVO","ManualVehicleId":"","DefaultCar":{"Id":"default-car","Name":"Default Car","Engine":"i6","IdleRpm":900,"MaxRpm":7000,"CarClass":"track"},"Vehicles":[{"Id":"…","Name":"…","Engine":"…","IdleRpm":700,"MaxRpm":7200,"CarClass":"…"}]}` |
 | `CarData.Engines.json` | `{"Engines":[{"Id":"i6","Name":"…","Cylinders":6,"Layout":"I","Roughness":1.0,"GainIdle":25.0,"GainMaxRpm":80.0,"GainLoad":0.0,"GainOverrun":20.0}]}` |
 | `CarData.Classes.json` | `{"Classes":[{"Id":"road","Name":"Road","Gain":50}]}` |
 | `CarData.Settings.json` | `{"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0,"EngineStartMinHz":30.0,"EngineStartMaxHz":70.0}` |

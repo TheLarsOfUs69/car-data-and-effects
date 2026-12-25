@@ -353,7 +353,7 @@ namespace ShakeItTest
             plugin.ActivateSimulation("AssettoCorsaEVO");
             var road = plugin.AddClass(); road.Id = "road"; road.Gain = 60;
             var race = plugin.AddClass(); race.Id = "race"; race.Gain = 90;
-            var vehicle = plugin.AddVehicle(plugin.ActiveList);
+            var vehicle = plugin.ActiveList.DefaultCar;
             vehicle.CarClass = "road"; plugin.DataEdited(DataPart.Vehicles);
             Check(Near(FindGroup(s).Gain, 60) && Near(((GroupContainer)other.EffectsContainers[0]).Gain, 60), "Klasse Straße: Gruppen aller Profile auf 60 %");
             vehicle.CarClass = "race"; plugin.DataEdited(DataPart.Vehicles);

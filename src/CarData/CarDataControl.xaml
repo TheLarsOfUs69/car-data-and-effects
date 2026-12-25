@@ -189,8 +189,6 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="270" />
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="250" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
@@ -208,12 +206,6 @@
                                                   ItemsSource="{Binding ManualChoices}" DisplayMemberPath="Name" SelectedValuePath="Id"
                                                   SelectedValue="{Binding DisplayedList.ManualVehicleId, Mode=OneWay}"
                                                   SelectionChanged="ManualVehicle_SelectionChanged" />
-                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="{loc:Loc UI_Status_FallbackVehicle}" VerticalAlignment="Center" Margin="0,6,8,0"
-                                                   ToolTip="{loc:Loc UI_Status_FallbackVehicle_Tooltip}" />
-                                        <ComboBox x:Name="FallbackVehicleCombo" Grid.Row="1" Grid.Column="3" Style="{StaticResource CellCombo}" Margin="0,6,0,0"
-                                                  ItemsSource="{Binding FallbackChoices}" DisplayMemberPath="Name" SelectedValuePath="Id"
-                                                  SelectedValue="{Binding DisplayedList.FallbackVehicleId, Mode=OneWay}"
-                                                  SelectionChanged="FallbackVehicle_SelectionChanged" />
                                     </Grid>
                                     <TextBlock Text="{Binding OtherSimText}" Style="{StaticResource WarnText}" Margin="3,0,0,8" />
 
@@ -254,6 +246,7 @@
                                     <ItemsControl ItemsSource="{Binding VehicleRows}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
+                                                <StackPanel>
                                                 <Grid>
                                                 <Border Style="{StaticResource RowBorder}" ToolTip="{loc:Loc UI_Vehicles_Active_Tooltip}"
                                                         ToolTipService.IsEnabled="{Binding IsActive}">
@@ -269,9 +262,18 @@
                                                         </Grid.ColumnDefinitions>
 
                                                         <TextBox Grid.Column="0" Style="{StaticResource CellBox}"
+                                                                 Visibility="{Binding IsRegular, Converter={StaticResource BoolToVis}}"
                                                                  Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}" />
                                                         <TextBox Grid.Column="1" Style="{StaticResource CellBox}"
+                                                                 Visibility="{Binding IsRegular, Converter={StaticResource BoolToVis}}"
                                                                  Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                                        <!-- Default car: fixed name instead of the input fields -->
+                                                        <DockPanel Grid.Column="0" Grid.ColumnSpan="2" Margin="7,0,6,0" VerticalAlignment="Center"
+                                                                   Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{loc:Loc UI_DefaultCar_Hint}" Style="{StaticResource HintText}" TextWrapping="NoWrap"
+                                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="14,0,0,0" />
+                                                        </DockPanel>
 
                                                         <ComboBox Grid.Column="2" Style="{StaticResource CellCombo}"
                                                                   ItemsSource="{Binding EngineChoices, RelativeSource={RelativeSource AncestorType={x:Type local:CarDataControl}}}"
@@ -292,7 +294,8 @@
 
                                                         <styles:SHButtonSecondary Grid.Column="6" ToolTip="{loc:Loc UI_Button_Remove}" Padding="4,1" Margin="2,1"
                                                                                   AutomationProperties.Name="{loc:Loc UI_Button_Remove}"
-                                                                                  HorizontalAlignment="Stretch" Click="DeleteVehicle_Click">
+                                                                                  HorizontalAlignment="Stretch" Click="DeleteVehicle_Click"
+                                                                                  Visibility="{Binding IsRegular, Converter={StaticResource BoolToVis}}">
                                                             <TextBlock Style="{StaticResource TrashIcon}" />
                                                         </styles:SHButtonSecondary>
                                                     </Grid>
@@ -301,6 +304,9 @@
                                                 <Border BorderBrush="#FFE53935" BorderThickness="1" IsHitTestVisible="False" SnapsToDevicePixels="True"
                                                         Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}" />
                                                 </Grid>
+                                                <Border Height="1" Margin="0,5" Background="{DynamicResource SeparatorBrush}"
+                                                        Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}" />
+                                                </StackPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -358,7 +364,9 @@
                                     <ItemsControl ItemsSource="{Binding Plugin.Engines}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Style="{StaticResource RowBorder}">
+                                                <Grid>
+                                                <Border Style="{StaticResource RowBorder}" ToolTip="{loc:Loc UI_Engines_Active_Tooltip}"
+                                                        ToolTipService.IsEnabled="{Binding IsActive}">
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="140" />
@@ -407,6 +415,9 @@
                                                         </styles:SHButtonSecondary>
                                                     </Grid>
                                                 </Border>
+                                                <Border BorderBrush="#FFE53935" BorderThickness="1" IsHitTestVisible="False" SnapsToDevicePixels="True"
+                                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}" />
+                                                </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -448,7 +459,9 @@
                                     <ItemsControl ItemsSource="{Binding Plugin.Classes}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Style="{StaticResource RowBorder}">
+                                                <Grid>
+                                                <Border Style="{StaticResource RowBorder}" ToolTip="{loc:Loc UI_Classes_Active_Tooltip}"
+                                                        ToolTipService.IsEnabled="{Binding IsActive}">
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="170" />
@@ -470,6 +483,9 @@
                                                         </styles:SHButtonSecondary>
                                                     </Grid>
                                                 </Border>
+                                                <Border BorderBrush="#FFE53935" BorderThickness="1" IsHitTestVisible="False" SnapsToDevicePixels="True"
+                                                        Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}" />
+                                                </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>

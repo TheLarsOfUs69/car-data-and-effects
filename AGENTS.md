@@ -36,6 +36,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 ## Fixed decisions
 
 - One vehicle list per simulation; the active one always follows `DataCorePlugin.CurrentGame`. Engines and classes are shared.
+- Vehicle resolution: manual selection, else detected sim car, else the default car of the simulation (fixed first row, fixed ID). No other fallback.
 - Formulas are ES5 only (Jint) and read single `CarData.*` properties. Tell the user when a formula change means clicking
   "Engine Vibration" on the page "Effects" again.
 - Effects are set up directly in ShakeIt, not via the clipboard. The class gain applies only through the gain of the ShakeIt

@@ -19,8 +19,10 @@ if ($running -ne '0') { Write-Host 'Note: a sim is running. SimHub effects and d
 $simHub = Get-Process SimHubWPF -ErrorAction SilentlyContinue
 if ($simHub) {
     # Close normally (without /F), so that SimHub saves its settings. Needs administrator rights.
-    Start-Process taskkill.exe -ArgumentList "/PID $($simHub.Id)" -Verb RunAs -WindowStyle Hidden -Wait
-    for ($i = 0; $i -lt 20 -and (Get-Process SimHubWPF -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+    # SimHub sometimes ignores the first request, so ask up to three times, waiting up to 20 seconds each time.
+    $close = "for (`$n = 0; `$n -lt 3 -and (Get-Process -Id $($simHub.Id) -ErrorAction SilentlyContinue); `$n++) { taskkill.exe /PID $($simHub.Id); Wait-Process -Id $($simHub.Id) -Timeout 20 -ErrorAction SilentlyContinue }"
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($close))
+    Start-Process powershell.exe -ArgumentList "-NoProfile -EncodedCommand $encoded" -Verb RunAs -WindowStyle Hidden -Wait
     if (Get-Process SimHubWPF -ErrorAction SilentlyContinue) { throw 'SimHub could not be closed. Nothing was installed.' }
 }
 

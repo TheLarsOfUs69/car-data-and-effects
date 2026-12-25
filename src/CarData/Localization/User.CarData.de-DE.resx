@@ -174,13 +174,7 @@
     <value>Fahrzeugwahl:</value>
   </data>
   <data name="UI_Status_ManualVehicle_Tooltip" xml:space="preserve">
-    <value>Wähle das Fahrzeug manuell, oder lass es automatisch aus der Sim erkennen. Gilt nur für die angezeigte Simulation.</value>
-  </data>
-  <data name="UI_Status_FallbackVehicle" xml:space="preserve">
-    <value>Ersatzfahrzeug:</value>
-  </data>
-  <data name="UI_Status_FallbackVehicle_Tooltip" xml:space="preserve">
-    <value>Wird kein Fahrzeug in der Sim erkannt, während die Fahrzeugwahl auf „automatisch“ steht, wird das hier gewählte Fahrzeug verwendet. Ohne Auswahl gilt das zuerst angelegte Fahrzeug, unabhängig von der Sortierung der Tabelle. Gilt nur für die angezeigte Simulation.</value>
+    <value>„automatisch“ erkennt das Fahrzeug der Sim. Jede andere Auswahl gilt immer. Gilt nur für die angezeigte Simulation.</value>
   </data>
   <data name="Status_OtherSim" xml:space="preserve">
     <value>Angezeigt wird die Liste von {shown}. Aktiv ist {active}: Fahrzeug und Effekt richten sich weiter nach der in SimHub eingestellten Simulation.</value>
@@ -202,8 +196,11 @@
   <data name="UI_Vehicles_Sort_Tooltip" xml:space="preserve">
     <value>Klick auf einen Spaltenkopf sortiert die Tabelle, ein weiterer Klick kehrt die Reihenfolge um. Das ändert nur die Anzeige.</value>
   </data>
+  <data name="UI_DefaultCar_Hint" xml:space="preserve">
+    <value>gilt, wenn kein anderes Fahrzeug erkannt oder gewählt ist</value>
+  </data>
   <data name="UI_Vehicles_AssignmentHint" xml:space="preserve">
-    <value>Wurde ein Fahrzeug manuell gewählt, gilt immer dieses Fahrzeug. Sonst wird das Fahrzeug der laufenden Sim über ID oder Name erkannt (Groß-/Kleinschreibung und Sonderzeichen sind egal), alternativ das Ersatzfahrzeug.
+    <value>Wurde ein Fahrzeug manuell gewählt, gilt immer dieses Fahrzeug. Sonst wird das Fahrzeug der laufenden Sim über ID oder Name erkannt (Groß-/Kleinschreibung und Sonderzeichen sind egal), alternativ gilt das Standardfahrzeug in der ersten Zeile. Passe es für jede Simulation einmal an.
 Ein neues, unbekanntes Fahrzeug wird automatisch erkannt: ein Popup fragt direkt in der Sim die benötigten Daten ab.</value>
   </data>
   <data name="UI_Vehicles_Col_Id" xml:space="preserve">
@@ -253,6 +250,9 @@ Der rote Rahmen markiert das Fahrzeug, dessen Daten gerade verwendet werden.</va
   <!-- Page 1: engine presets -->
   <data name="UI_Engines_AddButton" xml:space="preserve">
     <value>+ Motor-Preset</value>
+  </data>
+  <data name="UI_Engines_Active_Tooltip" xml:space="preserve">
+    <value>Das aktive Fahrzeug verwendet gerade dieses Motor-Preset.</value>
   </data>
   <data name="UI_Engines_Hint" xml:space="preserve">
     <value>Ein Preset beschreibt Bauform und Zylinderzahl. Daraus ergeben sich Zündfrequenz und Motorunruhe.
@@ -313,6 +313,9 @@ Die Fahrzeuge verweisen über die ID oder den Namen auf ein Preset – nach dem 
   <!-- Page 1: vehicle classes -->
   <data name="UI_Classes_AddButton" xml:space="preserve">
     <value>+ Klasse</value>
+  </data>
+  <data name="UI_Classes_Active_Tooltip" xml:space="preserve">
+    <value>Das aktive Fahrzeug gehört gerade zu dieser Klasse.</value>
   </data>
   <data name="UI_Classes_Hint" xml:space="preserve">
     <value>Die Fahrzeugklasse wird ausschließlich am Fahrzeug gewählt (nicht aus der Sim übernommen).
@@ -438,7 +441,7 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
     <value>5. Die Ausgänge der neuen Effekte in ShakeIt prüfen. Schaltest du deine Effekte per Taste stumm, weise diese Taste auch der neuen Gruppe zu.</value>
   </data>
   <data name="UI_Setup_Note" xml:space="preserve">
-    <value>Hinweis: Das aktive Fahrzeug wird in dieser Reihenfolge bestimmt: manuelle Wahl, erkanntes Sim-Fahrzeug, Ersatzfahrzeug, erstes Fahrzeug der Liste. Wechselt es, passen sich die Effekte automatisch an.</value>
+    <value>Hinweis: Das aktive Fahrzeug wird in dieser Reihenfolge bestimmt: manuelle Wahl, erkanntes Sim-Fahrzeug, Standardfahrzeug. Wechselt es, passen sich die Effekte automatisch an.</value>
   </data>
 
   <!-- Page 2: diagnostics -->
@@ -491,14 +494,8 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
   <data name="Source_GameDetected" xml:space="preserve">
     <value>Sim-Fahrzeug erkannt</value>
   </data>
-  <data name="Source_FallbackVehicle" xml:space="preserve">
-    <value>Ersatzfahrzeug</value>
-  </data>
-  <data name="Source_FirstVehicle" xml:space="preserve">
-    <value>Erstes Fahrzeug (Ersatz)</value>
-  </data>
-  <data name="Source_NoVehicle" xml:space="preserve">
-    <value>Kein Fahrzeug vorhanden</value>
+  <data name="Source_DefaultCar" xml:space="preserve">
+    <value>Standardfahrzeug</value>
   </data>
   <data name="Choice_VehicleNoIdName" xml:space="preserve">
     <value>(Fahrzeug ohne ID und Namen)</value>
@@ -515,8 +512,8 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
   <data name="Choice_ManualAuto" xml:space="preserve">
     <value>automatisch</value>
   </data>
-  <data name="Choice_FallbackFirst" xml:space="preserve">
-    <value>zuerst angelegtes Fahrzeug</value>
+  <data name="Default_CarName" xml:space="preserve">
+    <value>Standardfahrzeug</value>
   </data>
   <data name="Default_VehicleName" xml:space="preserve">
     <value>Neues Fahrzeug</value>
@@ -671,7 +668,7 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
 
   <!-- Live display and diagnostics -->
   <data name="Live_NoGame" xml:space="preserve">
-    <value>{sim}: Sim läuft nicht. Zuordnung: manuelle Wahl → Sim-Fahrzeug (wenn aktiv) → Ersatzfahrzeug → erstes Fahrzeug.</value>
+    <value>{sim}: Sim läuft nicht. Zuordnung: manuelle Wahl → Sim-Fahrzeug (wenn aktiv) → Standardfahrzeug.</value>
   </data>
   <data name="Live_GameRunningNoCar" xml:space="preserve">
     <value>Sim läuft{game}, SimHub liefert gerade keine Fahrzeugdaten.</value>
@@ -697,17 +694,11 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
   <data name="Status_ActiveVehicle" xml:space="preserve">
     <value>Aktiv: {vehicle}{idPart} → {engine} → {className} (Gain {gain} %)</value>
   </data>
-  <data name="Status_ActiveNoVehicle" xml:space="preserve">
-    <value>Aktiv: kein Fahrzeug zugeordnet → {engine} → Standard (Gain 50 %)</value>
-  </data>
   <data name="Status_ActiveDetail" xml:space="preserve">
     <value>Quelle: {source} · Zylinder {cyl} · Bauform {layout} · Unruhe {rough} · Leerlauf {idle} RPM · Max {maxRpm} RPM · Bereich {rangeMin}–{rangeMax} Hz</value>
   </data>
   <data name="Status_WarnNoEngine" xml:space="preserve">
     <value>Dem Fahrzeug ist kein gültiger Motor zugeordnet – bis zur Auswahl gilt der Standardmotor (Reihe 5-Zylinder).</value>
-  </data>
-  <data name="Status_WarnNoVehicle" xml:space="preserve">
-    <value>Für die aktive Simulation ist kein Fahrzeug vorhanden. Lege auf der Registerkarte „Fahrzeuge“ eines an oder starte in deiner Sim ein Rennen. Das Fahrzeug wird automatisch erkannt und eingetragen.</value>
   </data>
   <data name="Status_RangePreview" xml:space="preserve">
     <value>Wirksam: Engine Vibration {min}–{max} Hz · Engine Start {startMin}–{startMax} Hz</value>

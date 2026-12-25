@@ -173,20 +173,12 @@ namespace UiTest
                     v.Engine = "v6"; Pump();
                 }
                 var manualCombo = combos.FirstOrDefault(c => ReferenceEquals(c.ItemsSource, control.ManualChoices));
-                var fallbackCombo = combos.FirstOrDefault(c => ReferenceEquals(c.ItemsSource, control.FallbackChoices));
-                Console.WriteLine("  Manuell-Combo: " + (manualCombo != null) + ", Ersatz-Combo: " + (fallbackCombo != null)
-                    + ", Startwerte: '" + plugin.ActiveList.ManualVehicleId + "' / '" + plugin.ActiveList.FallbackVehicleId + "'");
-                if (manualCombo != null && fallbackCombo != null)
-                {
-                    manualCombo.SelectedValue = "porsche_992_gt3_cup"; Pump();
-                    fallbackCombo.SelectedValue = "vw_golf_gti"; Pump();
-                    Console.WriteLine("  Gewaehlt: manuell='" + plugin.ActiveList.ManualVehicleId + "' Ersatz='" + plugin.ActiveList.FallbackVehicleId + "'");
-                    if (plugin.ActiveList.ManualVehicleId != "porsche_992_gt3_cup" || plugin.ActiveList.FallbackVehicleId != "vw_golf_gti") { uiFailures++; }
-                    plugin.ActiveList.ManualVehicleId = ""; Pump();
-                    Console.WriteLine("  Nach Zuruecksetzen im Modell: Manuell-Combo='" + manualCombo.SelectedValue + "' (erwartet '')");
-                    if (!Equals(manualCombo.SelectedValue, "")) { uiFailures++; }
-                    plugin.ActiveList.FallbackVehicleId = ""; Pump();
-                }
+                manualCombo.SelectedValue = "porsche_992_gt3_cup"; Pump();
+                if (plugin.ActiveList.ManualVehicleId != "porsche_992_gt3_cup") { uiFailures++; Console.WriteLine("  FEHLER: Fahrzeugwahl kommt nicht an"); }
+                manualCombo.SelectedValue = "default-car"; Pump();
+                if (plugin.Current.VehicleId != "default-car" || plugin.ActiveList.ManualVehicleId != "default-car") { uiFailures++; Console.WriteLine("  FEHLER: Default Car nicht wählbar"); }
+                plugin.ActiveList.ManualVehicleId = ""; Pump();
+                if (!Equals(manualCombo.SelectedValue, "")) { uiFailures++; Console.WriteLine("  FEHLER: Fahrzeugwahl nicht zurückgesetzt"); }
                 var classCombo = combos.FirstOrDefault(c => c.DataContext is Vehicle && c.SelectedValuePath == "Id" && !ReferenceEquals(c, vehicleCombo));
                 if (classCombo != null)
                 {
@@ -211,7 +203,7 @@ namespace UiTest
                     Console.WriteLine("  Roter Rahmen: " + f.Count + "x, Zeile '" + (f.Count > 0 ? ((Vehicle)f[0].DataContext).Id : "-") + "' -> " + (ok ? "OK" : "FEHLER"));
                     if (!ok) { uiFailures++; }
                 }
-                foreach (var first in new[] { control.ManualChoices[0], control.FallbackChoices[0], control.EngineChoices[0], control.ClassChoices[0] })
+                foreach (var first in new[] { control.ManualChoices[0], control.EngineChoices[0], control.ClassChoices[0] })
                 {
                     Console.WriteLine("  Auswahltext: '" + first.Name + "'");
                     if (first.Name.StartsWith("–") || first.Name.EndsWith("–")) { uiFailures++; }
@@ -267,6 +259,19 @@ namespace UiTest
                 var evPreset = plugin.Engines.First(x => x.Id == "ev");
                 tune(!cell(evPreset, "GainLoad").IsEnabled && !cell(evPreset, "GainOverrun").IsEnabled && !cell(evPreset, "RoughnessText").IsEnabled && cell(evPreset, "GainIdle").IsEnabled, "Elektro: Last, Schub und Unruhe gesperrt");
                 Console.WriteLine("  Tunen geprüft");
+                // Rote Rahmen für Motor und Klasse des aktiven Fahrzeugs
+                Func<string> marked = () => string.Join(",", FindVisualChildren<Border>(control).Where(b => b.IsVisible && b.BorderBrush is SolidColorBrush && ((SolidColorBrush)b.BorderBrush).Color == Color.FromRgb(0xE5, 0x39, 0x35))
+                    .Select(b => b.DataContext is EnginePreset ? ((EnginePreset)b.DataContext).Id : b.DataContext is CarClass ? ((CarClass)b.DataContext).Id : "?"));
+                var golf = plugin.ActiveList.Vehicles.First(x => x.Id == "vw_golf_gti"); var golfEngine = golf.Engine; var golfClass = golf.CarClass;
+                tune(marked() == golfEngine, "Rahmen am Motor: " + marked());
+                Save(window, control, Path.Combine(outDir, "active-engine.png"));
+                golf.Engine = "v10"; Pump(); tune(marked() == "v10", "Rahmen wandert zum neuen Motor: " + marked());
+                golf.Engine = ""; Pump(); tune(marked() == "", "Ohne Motor kein Rahmen: " + marked());
+                golf.Engine = golfEngine; inner.SelectedIndex = 2; Pump();
+                tune(marked() == golfClass, "Rahmen an der Klasse: " + marked());
+                Save(window, control, Path.Combine(outDir, "active-class.png"));
+                golf.CarClass = "formula"; Pump(); tune(marked() == "formula", "Rahmen wandert zur neuen Klasse: " + marked());
+                golf.CarClass = golfClass; inner.SelectedIndex = 1; Pump();
                 plugin.ActiveList.ManualVehicleId = ""; Pump();
 
                 // Auswahltext der Motoren entspricht exakt der Spalte "Name"
@@ -274,7 +279,7 @@ namespace UiTest
                 if (!choiceNames.SequenceEqual(plugin.Engines.Select(x => x.Name))) { uiFailures++; Console.WriteLine("  FEHLER: Motor-Auswahl weicht von den Namen ab"); }
                 // Andere Simulation anzeigen: nur die Anzeige wechselt, das aktive Fahrzeug bleibt
                 Action<bool, string> sim = (ok, msg) => { if (!ok) { uiFailures++; } Console.WriteLine("  Sim: " + msg + " -> " + (ok ? "OK" : "FEHLER")); };
-                Func<List<Vehicle>> rows = () => ((System.Collections.IEnumerable)FindVisualChildren<ItemsControl>(control).First(i => ReferenceEquals(i.ItemsSource, control.VehicleRows)).ItemsSource).Cast<Vehicle>().ToList();
+                Func<List<Vehicle>> rows = () => ((System.Collections.IEnumerable)FindVisualChildren<ItemsControl>(control).First(i => ReferenceEquals(i.ItemsSource, control.VehicleRows)).ItemsSource).Cast<Vehicle>().Where(v => v.IsRegular).ToList();
                 var evoList = plugin.ActiveList; var evoCount = evoList.Vehicles.Count;
                 inner.SelectedIndex = 0; Pump();
                 // Sortieren über die Spaltenköpfe
@@ -282,20 +287,21 @@ namespace UiTest
                 Func<string, Button> head = tag => FindVisualChildren<Button>(control).First(b => b.IsVisible && Equals(b.Tag, tag));
                 Action<string> clickHead = tag => { head(tag).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump(); };
                 Func<string> arrows = () => string.Join(" ", new[] { "Id", "Name", "Engine", "IdleRpm", "MaxRpm", "CarClass" }.Select(x => FindVisualChildren<TextBlock>(head(x)).First(b => b.Name == "Mark").Text));
+                Action<string> defaultFirst = when => sim(control.VehicleRows[0].IsDefault && control.VehicleRows.Count(v => v.IsDefault) == 1, "Default Car steht oben: " + when);
                 Func<List<string>> names = () => rows().Select(v => v.Name).ToList();
                 var az = stored.Select(v => v.Name).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
                 sim(names().SequenceEqual(az) && arrows().Trim() == "▲" && head("Name") != null, "Start: nach Name A-Z: " + string.Join(", ", names()));
                 var plainHead = FindVisualChildren<TextBlock>(control).First(b => b.IsVisible && b.Text == Loc.T("UI_Vehicles_AssignmentHint"));
                 sim(Equals(FindVisualChildren<TextBlock>(head("Name")).First(b => b.Name == "Caption").Foreground.ToString(), plainHead.Foreground.ToString()), "Spaltenköpfe in der Textfarbe des Themes");
-                clickHead("Name"); sim(names().SequenceEqual(az.AsEnumerable().Reverse()) && arrows().Trim() == "▼", "Zweiter Klick: Z-A");
+                clickHead("Name"); sim(names().SequenceEqual(az.AsEnumerable().Reverse()) && arrows().Trim() == "▼", "Zweiter Klick: Z-A"); defaultFirst("Z-A");
                 clickHead("CarClass"); Save(window, control, Path.Combine(outDir, "sort-class.png"));
-                sim(rows().Select(v => v.CarClass).Where(c => c != "").SequenceEqual(rows().Select(v => v.CarClass).Where(c => c != "").OrderBy(c => control.ClassChoices.First(x => x.Id == c).Name)), "Klick auf Klasse: aufsteigend");
+                sim(rows().Select(v => v.CarClass).Where(c => c != "").SequenceEqual(rows().Select(v => v.CarClass).Where(c => c != "").OrderBy(c => control.ClassChoices.First(x => x.Id == c).Name)), "Klick auf Klasse: aufsteigend"); defaultFirst("nach Klasse");
                 var edited = rows()[0]; edited.Name = "zzz"; Pump();
                 sim(ReferenceEquals(rows()[0], edited), "Beim Bearbeiten bleibt die Zeile stehen");
                 clickHead("Name"); sim(ReferenceEquals(rows().Last(), edited), "Nächster Klick sortiert neu");
-                sim(control.ManualChoices.Skip(1).Select(c => c.Name).SequenceEqual(control.ManualChoices.Skip(1).Select(c => c.Name).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)) && control.ManualChoices[0].Id == "", "Fahrzeugwahl A-Z, automatisch oben");
+                sim(control.ManualChoices[1].Id == "default-car" && control.ManualChoices.Skip(2).Select(c => c.Name).SequenceEqual(control.ManualChoices.Skip(2).Select(c => c.Name).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)) && control.ManualChoices[0].Id == "", "Fahrzeugwahl A-Z, oben automatisch und Default Car");
                 var popupCar = new Vehicle { Id = "aaa", Name = "AAA" }; evoList.Vehicles.Add(popupCar); Pump();
-                sim(ReferenceEquals(rows()[0], popupCar), "Neues Fahrzeug erscheint an der richtigen Stelle");
+                sim(ReferenceEquals(rows()[0], popupCar), "Neues Fahrzeug erscheint an der richtigen Stelle"); defaultFirst("nach neuem Fahrzeug");
                 evoList.Vehicles.Remove(popupCar); Pump();
                 var plus = FindVisualChildren<Button>(control).First(b => b.IsVisible && Equals(b.Content, Loc.T("UI_Vehicles_AddButton")));
                 edited.Name = "aab"; clickHead("Name"); clickHead("Name");
@@ -303,13 +309,16 @@ namespace UiTest
                 sim(rows().Count == evoCount + 1 && !stored.Contains(rows().Last()), "Mit + angelegtes Fahrzeug steht unten");
                 evoList.Vehicles.Remove(rows().Last()); Pump();
                 sim(evoList.Vehicles.SequenceEqual(stored) && plugin.Current.VehicleId == activeBefore && rows().Count == evoCount, "Gespeicherte Reihenfolge und aktives Fahrzeug unverändert");
-                sim(!FindVisualChildren<ComboBox>(control).Any(c => c.IsVisible && c.SelectedItem == null), "Keine leeren Auswahlfelder nach dem Sortieren");                var simCombo = FindVisualChildren<ComboBox>(control).First(c => ReferenceEquals(c.ItemsSource, plugin.SimLists));
+                sim(!FindVisualChildren<ComboBox>(control).Any(c => c.IsVisible && c.SelectedItem == null), "Keine leeren Auswahlfelder nach dem Sortieren");
+                var trash = FindVisualChildren<Button>(control).Count(b => b.IsVisible && b.DataContext is Vehicle);
+                sim(trash == evoCount, "Papierkorb nur bei gespeicherten Fahrzeugen: " + trash);
+                var simCombo = FindVisualChildren<ComboBox>(control).First(c => ReferenceEquals(c.ItemsSource, plugin.SimLists));
                 sim(((SimVehicleList)simCombo.SelectedItem).Name == "Assetto Corsa EVO", "Box zeigt die erkannte Sim");
                 evoList.ManualVehicleId = "vw_golf_gti"; Pump();
                 plugin.ActivateSimulation("LMU"); Pump();
-                sim(((SimVehicleList)simCombo.SelectedItem).Name == "Le Mans Ultimate" && rows().Count == 0 && !plugin.Current.HasVehicle, "Umschalten in SimHub wechselt Box und Liste");
+                sim(((SimVehicleList)simCombo.SelectedItem).Name == "Le Mans Ultimate" && rows().Count == 0 && plugin.Current.VehicleId == "default-car", "Umschalten in SimHub wechselt Box und Liste");
                 var manualBox = FindVisualChildren<ComboBox>(control).First(c => ReferenceEquals(c.ItemsSource, control.ManualChoices));
-                sim(manualBox.Items.Count == 1 && ((Choice)manualBox.SelectedItem).Id == "", "Fahrzeugwahl der leeren Liste steht auf automatisch");
+                defaultFirst("leere Liste"); sim(manualBox.Items.Count == 2 && ((Choice)manualBox.SelectedItem).Id == "", "Fahrzeugwahl der leeren Liste steht auf automatisch");
                 Save(window, control, Path.Combine(outDir, "sim-empty.png"));
                 plugin.ActivateSimulation("AssettoCorsaEVO"); Pump();
                 sim(rows().Count == evoCount && ((Choice)manualBox.SelectedItem).Id == "vw_golf_gti" && evoList.ManualVehicleId == "vw_golf_gti", "Zurück: Liste und Fahrzeugwahl unverändert");

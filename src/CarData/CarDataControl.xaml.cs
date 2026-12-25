@@ -82,7 +82,6 @@ namespace User.CarDataPlugin
         public ObservableCollection<Choice> ClassChoices { get; private set; }
         public ObservableCollection<Choice> LayoutChoices { get; private set; }
         public ObservableCollection<Choice> ManualChoices { get; private set; }
-        public ObservableCollection<Choice> FallbackChoices { get; private set; }
         public List<EffectRow> EffectRows { get; private set; }
 
         public CarDataControl(CarData plugin)
@@ -97,7 +96,6 @@ namespace User.CarDataPlugin
             EngineChoices = new ObservableCollection<Choice>();
             ClassChoices = new ObservableCollection<Choice>();
             ManualChoices = new ObservableCollection<Choice>();
-            FallbackChoices = new ObservableCollection<Choice>();
             LayoutChoices = new ObservableCollection<Choice>(EngineModel.Layouts.Select(x => new Choice { Id = x, Name = x }));
 
             EffectRows = new List<EffectRow>
@@ -251,7 +249,6 @@ namespace User.CarDataPlugin
             SortVehicleRows();
             Raise(nameof(DisplayedList));
             RebindSelection(ManualVehicleCombo, "DisplayedList.ManualVehicleId");
-            RebindSelection(FallbackVehicleCombo, "DisplayedList.FallbackVehicleId");
             RefreshLiveUi();
         }
 
@@ -262,7 +259,8 @@ namespace User.CarDataPlugin
 
         private void SyncItemSubscriptions()
         {
-            foreach (var v in _displayedList.Vehicles)
+            var displayed = new[] { _displayedList.DefaultCar }.Concat(_displayedList.Vehicles).ToList();
+            foreach (var v in displayed)
             {
                 if (_hookedVehicles.Add(v))
                 {
@@ -270,7 +268,7 @@ namespace User.CarDataPlugin
                     _lastVehicleIds[v] = v.Id ?? "";
                 }
             }
-            foreach (var v in _hookedVehicles.Where(x => !_displayedList.Vehicles.Contains(x)).ToList())
+            foreach (var v in _hookedVehicles.Where(x => !displayed.Contains(x)).ToList())
             {
                 v.PropertyChanged -= Vehicle_ItemChanged;
                 _hookedVehicles.Remove(v);
@@ -353,11 +351,10 @@ namespace User.CarDataPlugin
                 string old;
                 if (_lastVehicleIds.TryGetValue(v, out old) && !string.IsNullOrWhiteSpace(old) && !EngineModel.SameKey(old, v.Id))
                 {
-                    // Manual selection and fallback vehicle follow a renamed vehicle ID.
+                    // The manual selection follows a renamed vehicle ID.
                     // Update the choices first: otherwise the drop-down does not find the new ID and becomes empty.
                     SyncVehicleChoices();
                     if (EngineModel.SameKey(_displayedList.ManualVehicleId, old)) { _displayedList.ManualVehicleId = v.Id ?? ""; }
-                    if (EngineModel.SameKey(_displayedList.FallbackVehicleId, old)) { _displayedList.FallbackVehicleId = v.Id ?? ""; }
                 }
                 _lastVehicleIds[v] = v.Id ?? "";
             }
@@ -371,7 +368,7 @@ namespace User.CarDataPlugin
         private void Engine_ItemChanged(object sender, PropertyChangedEventArgs e)
         {
             var engine = sender as EnginePreset;
-            if (engine == null) { return; }
+            if (engine == null || e.PropertyName == nameof(EnginePreset.IsActive)) { return; }
 
             if (e.PropertyName == nameof(EnginePreset.Id))
             {
@@ -398,7 +395,7 @@ namespace User.CarDataPlugin
         private void Class_ItemChanged(object sender, PropertyChangedEventArgs e)
         {
             var cls = sender as CarClass;
-            if (cls == null) { return; }
+            if (cls == null || e.PropertyName == nameof(CarClass.IsActive)) { return; }
 
             if (e.PropertyName == nameof(CarClass.Id))
             {
@@ -528,29 +525,20 @@ namespace User.CarDataPlugin
             }
         }
 
+        /// <summary>Vehicle selection: automatic, default car, then all vehicles A-Z.</summary>
         private void SyncVehicleChoices()
         {
             if (_plugin == null) { return; }
-            SyncVehicleChoiceList(ManualChoices, "Choice_ManualAuto");
-            SyncVehicleChoiceList(FallbackChoices, "Choice_FallbackFirst");
-        }
+            var list = ManualChoices;
+            if (list.Count == 0) { list.Add(new Choice { Id = "" }); }
+            list[0].Name = Loc.T("Choice_ManualAuto");
 
-        private void SyncVehicleChoiceList(ObservableCollection<Choice> list, string sentinelKey)
-        {
-            var sentinelName = Loc.T(sentinelKey);
-            if (list.Count == 0 || list[0].Source != null)
-            {
-                list.Insert(0, new Choice { Id = "", Name = sentinelName, Source = null });
-            }
-            else
-            {
-                list[0].Name = sentinelName;
-            }
+            var vehicles = new[] { _displayedList.DefaultCar }.Concat(_displayedList.Vehicles).ToList();
             for (var i = list.Count - 1; i >= 1; i--)
             {
-                if (!_displayedList.Vehicles.Any(x => ReferenceEquals(x, list[i].Source))) { list.RemoveAt(i); }
+                if (!vehicles.Any(x => ReferenceEquals(x, list[i].Source))) { list.RemoveAt(i); }
             }
-            foreach (var v in _displayedList.Vehicles)
+            foreach (var v in vehicles)
             {
                 var c = list.FirstOrDefault(x => ReferenceEquals(x.Source, v));
                 if (c == null)
@@ -559,10 +547,10 @@ namespace User.CarDataPlugin
                     list.Add(c);
                 }
                 c.Id = v.Id ?? "";
-                c.Name = VehicleChoiceName(v);
+                c.Name = v.IsDefault ? v.Name : VehicleChoiceName(v);
             }
-            // A-Z below the first entry; moving keeps the selection
-            var sorted = list.Skip(1).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            // Moving keeps the selection.
+            var sorted = list.Skip(1).OrderBy(x => ((Vehicle)x.Source).IsRegular).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
             for (var i = 0; i < sorted.Count; i++)
             {
                 var from = list.IndexOf(sorted[i]);
@@ -634,18 +622,6 @@ namespace User.CarDataPlugin
             }
         }
 
-        private void FallbackVehicle_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            var combo = sender as ComboBox;
-            var choice = combo != null ? combo.SelectedItem as Choice : null;
-            if (choice == null) { return; }
-            if (!string.Equals(_displayedList.FallbackVehicleId ?? "", choice.Id ?? "", StringComparison.Ordinal))
-            {
-                _displayedList.FallbackVehicleId = choice.Id ?? "";
-                RebindSelection(combo, "DisplayedList.FallbackVehicleId");
-            }
-        }
-
         // ---------- Live tuning ----------
 
         /// <summary>
@@ -678,11 +654,12 @@ namespace User.CarDataPlugin
             SortVehicleRows();
         }
 
-        /// <summary>Rebuilds the table in the selected order. Not called while editing, so that no row jumps away.</summary>
+        /// <summary>Rebuilds the table in the selected order below the default car. Not called while editing, so that no row jumps away.</summary>
         private void SortVehicleRows()
         {
             var rows = _displayedList.Vehicles.ToList();
             rows.Sort(CompareVehicles);
+            if (_displayedList.HasSimulation) { rows.Insert(0, _displayedList.DefaultCar); }
             if (!rows.SequenceEqual(VehicleRows))
             {
                 VehicleRows.Clear();
@@ -697,10 +674,10 @@ namespace User.CarDataPlugin
         /// <summary>Takes over added and removed vehicles without moving the other rows.</summary>
         private void SyncVehicleRows()
         {
-            foreach (var v in VehicleRows.Where(x => !_displayedList.Vehicles.Contains(x)).ToList()) { VehicleRows.Remove(v); }
+            foreach (var v in VehicleRows.Where(x => x.IsRegular && !_displayedList.Vehicles.Contains(x)).ToList()) { VehicleRows.Remove(v); }
             foreach (var v in _displayedList.Vehicles.Where(x => !VehicleRows.Contains(x)).ToList())
             {
-                var next = _appendNewVehicle ? null : VehicleRows.FirstOrDefault(x => CompareVehicles(x, v) > 0);
+                var next = _appendNewVehicle ? null : VehicleRows.FirstOrDefault(x => x.IsRegular && CompareVehicles(x, v) > 0);
                 VehicleRows.Insert(next != null ? VehicleRows.IndexOf(next) : VehicleRows.Count, v);
             }
         }
@@ -741,7 +718,7 @@ namespace User.CarDataPlugin
         {
             var button = sender as FrameworkElement;
             var vehicle = button != null ? button.DataContext as Vehicle : null;
-            if (vehicle == null) { return; }
+            if (vehicle == null || vehicle.IsDefault) { return; }
             // The displayed list may change while the confirmation is open.
             var list = _displayedList;
             var name = (vehicle.Name ?? "").Trim();
@@ -990,23 +967,16 @@ namespace User.CarDataPlugin
                 ? "" : Loc.F("Status_OtherSim", "shown", _displayedList.Name, "active", s.SimulationName);
 
             // Active vehicle / engine / class
-            if (s.HasVehicle)
-            {
-                var vname = !string.IsNullOrWhiteSpace(s.ActiveVehicleName) ? s.ActiveVehicleName.Trim()
-                    : (!string.IsNullOrWhiteSpace(s.ActiveVehicleId) ? s.ActiveVehicleId.Trim() : Loc.T("Live_NoName"));
-                var vidPart = (!string.IsNullOrWhiteSpace(s.ActiveVehicleId) && !EngineModel.SameKey(s.ActiveVehicleId, s.ActiveVehicleName))
-                    ? Loc.F("Live_VehicleIdPart", "id", s.ActiveVehicleId) : "";
-                ActiveInfoText = Loc.F("Status_ActiveVehicle",
-                    "vehicle", vname,
-                    "idPart", vidPart,
-                    "engine", s.ActiveEngineName,
-                    "className", s.ActiveClassName,
-                    "gain", s.ActiveClassGainPercent.ToString("0.#", inv));
-            }
-            else
-            {
-                ActiveInfoText = Loc.F("Status_ActiveNoVehicle", "engine", s.ActiveEngineName);
-            }
+            var vname = !string.IsNullOrWhiteSpace(s.ActiveVehicleName) ? s.ActiveVehicleName.Trim()
+                : (!string.IsNullOrWhiteSpace(s.ActiveVehicleId) ? s.ActiveVehicleId.Trim() : Loc.T("Live_NoName"));
+            var vidPart = (!string.IsNullOrWhiteSpace(s.ActiveVehicleId) && !EngineModel.SameKey(s.ActiveVehicleId, s.ActiveVehicleName))
+                ? Loc.F("Live_VehicleIdPart", "id", s.ActiveVehicleId) : "";
+            ActiveInfoText = Loc.F("Status_ActiveVehicle",
+                "vehicle", vname,
+                "idPart", vidPart,
+                "engine", s.ActiveEngineName,
+                "className", s.ActiveClassName,
+                "gain", s.ActiveClassGainPercent.ToString("0.#", inv));
 
             ActiveDetailText = Loc.F("Status_ActiveDetail",
                 "source", s.ActiveSource,
@@ -1018,18 +988,7 @@ namespace User.CarDataPlugin
                 "rangeMin", s.FrequencyMinHz.ToString("0.#", inv),
                 "rangeMax", s.FrequencyMaxHz.ToString("0.#", inv));
 
-            if (s.HasVehicle && !s.HasEnginePreset)
-            {
-                ActiveWarningText = Loc.T("Status_WarnNoEngine");
-            }
-            else if (!s.HasVehicle)
-            {
-                ActiveWarningText = Loc.T("Status_WarnNoVehicle");
-            }
-            else
-            {
-                ActiveWarningText = "";
-            }
+            ActiveWarningText = s.HasEnginePreset ? "" : Loc.T("Status_WarnNoEngine");
 
             // Frequency ranges
             RangePreviewText = Loc.F("Status_RangePreview",

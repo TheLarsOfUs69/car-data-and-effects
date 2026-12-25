@@ -8,6 +8,25 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.6.2] - 2026-12-25
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- Every simulation has a default car, always the first row of the vehicle table. It applies whenever no vehicle is selected
+  manually and the sim car is not detected. It starts with inline 6-cylinder, idle 900, max RPM 7000 and class "Track", also
+  in existing vehicle lists: adjust it once per simulation. If the class "Track" is missing, 50% applies.
+- A red frame also marks the engine preset and the class of the active vehicle.
+
+### Changed
+
+- The vehicle selection contains "automatic", the default car and the saved vehicles.
+
+### Removed
+
+- The fallback vehicle and the rule that the vehicle added first applies. An existing selection is dropped.
+
 ## [0.6.1] - 2026-12-25
 
 First release since 0.5.0, it also contains all changes of 0.6.0 below: the effects are now created directly in ShakeIt.

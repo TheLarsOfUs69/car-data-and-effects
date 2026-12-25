@@ -84,11 +84,11 @@ namespace LogicTest
             Console.WriteLine("=== 0. Sprachen und Standardnamen ===");
             var embedded = (System.Collections.IDictionary)typeof(Loc).GetField("Embedded", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var en = (Dictionary<string, string>)embedded["en"]; var de = (Dictionary<string, string>)embedded["de-DE"];
-            Check(en.Count == 185 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
+            Check(en.Count == 182 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
             var lp = NewPlugin();
             var own = lp.AddEngine(); own.Id = "my"; own.Name = "Straße Spezial";
             lp.Engines.First(x => x.Id == "i4").Name = "Mein Turbo";
-            AddVeh(lp, "x", "Reihe 5-Zylinder", "i5", 800, 7000, "road"); lp.DataEdited(DataPart.All);
+            AddVeh(lp, "x", "Reihe 5-Zylinder", "i5", 800, 7000, "road"); lp.ActiveList.ManualVehicleId = "x"; lp.DataEdited(DataPart.All);
             Action<string> toLang = code => { activate(code); typeof(CarData).GetMethod("Loc_LanguageChanged", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(lp, new object[] { null, EventArgs.Empty }); };
             foreach (var step in new[] { new[] { "de-DE", "Reihe 5-Zylinder", "Straße" }, new[] { "en", "Inline 5-cylinder", "Road" }, new[] { "fr-FR", "Inline 5-cylinder", "Road" }, new[] { "de-DE", "Reihe 5-Zylinder", "Straße" } })
             {
@@ -96,6 +96,7 @@ namespace LogicTest
                 Check(lp.Current.EngineName == step[1] && lp.Current.ClassName == step[2], "Standardnamen in " + step[0] + ": " + lp.Current.EngineName + " / " + lp.Current.ClassName);
                 Check(own.Name == "Straße Spezial" && lp.Engines.First(x => x.Id == "i4").Name == "Mein Turbo" && lp.ActiveList.Vehicles[0].Name == "Reihe 5-Zylinder", "Eigene Namen und Fahrzeugnamen bleiben in " + step[0]);
                 Check(lp.ActiveList.Vehicles[0].Engine == "i5" && lp.ActiveList.Vehicles[0].CarClass == "road", "Zuordnung bleibt in " + step[0]);
+                Check(lp.ActiveList.DefaultCar.Name == (step[0] == "de-DE" ? "Standardfahrzeug" : "Default Car"), "Name des Default Car in " + step[0]);
             }
 
             Console.WriteLine("=== 0b. Rückgriff auf Englisch ===");
@@ -125,14 +126,14 @@ namespace LogicTest
             var changes = 0; sp.ActiveListChanged += delegate { changes++; };
             sp.ActivateSimulation("AssettoCorsaEVO"); sp.ActivateSimulation("AssettoCorsaEVO"); sp.ActivateSimulation(""); sp.ActivateSimulation(null);
             Check(sp.SimLists.Count == 1 && changes == 1 && sp.ActiveList.Vehicles.Count == 0 && sp.ActiveList.StoreName == "Vehicles.Assetto Corsa EVO", "Neue Sim: leere Liste, einmal angelegt");
-            Check(!sp.Current.HasVehicle && sp.Current.Cylinders == 5, "Leere Liste: Standardmotor");
+            Check(sp.Current.VehicleId == "default-car" && sp.Current.EngineId == "i6" && sp.Current.IdleRpm == 900 && sp.Current.MaxRpm == 7000 && sp.Current.ClassId == "track" && sp.ActiveList.DefaultCar.IsActive, "Neue Sim: Default Car i6, 900/7000, track");
             var evo = sp.ActiveList;
             AddVeh(sp, "car", "Car", "i4", 900, 7000, "road"); evo.ManualVehicleId = "car"; sp.DataEdited(DataPart.Vehicles);
             Check(sp.Current.VehicleId == "car" && evo.Vehicles[0].IsActive, "Fahrzeug in EVO aktiv");
             sp.ActivateSimulation("LMU");
-            Check(sp.SimLists.Count == 2 && sp.ActiveList.Vehicles.Count == 0 && !sp.Current.HasVehicle && !evo.Vehicles[0].IsActive, "LMU: eigene leere Liste, EVO-Fahrzeug nicht mehr aktiv");
+            Check(sp.SimLists.Count == 2 && sp.ActiveList.Vehicles.Count == 0 && sp.Current.VehicleId == "default-car" && !evo.Vehicles[0].IsActive, "LMU: eigene leere Liste, EVO-Fahrzeug nicht mehr aktiv");
             Update(sp, MakeData(true, "LMU", "car", "Car", "", 8000, 900));
-            Check(!sp.Current.HasVehicle, "Gleiches Auto wird nicht in der Liste einer anderen Sim gefunden");
+            Check(sp.Current.VehicleId == "default-car", "Gleiches Auto wird nicht in der Liste einer anderen Sim gefunden");
             var acc = sp.AcceptNewCar("car", "v8", "race");
             Check(acc.Status == NewCarAcceptStatus.Created && sp.ActiveList.Vehicles.Count == 1 && evo.Vehicles.Count == 1 && sp.Current.EngineId == "v8", "Neues Auto landet nur in LMU");
             evo.IsDirty = false; sp.ActiveList.IsDirty = false;
@@ -146,21 +147,39 @@ namespace LogicTest
             var back = Newtonsoft.Json.JsonConvert.DeserializeObject<SimVehicleList>(js);
             Check(back.Simulation == "AssettoCorsaEVO" && back.ManualVehicleId == "car" && back.Vehicles.Count == 1 && !js.Contains("StoreName") && !js.Contains("IsDirty") && !js.Contains("HasSimulation"), "Datei-Inhalt übersteht Speichern und Laden: " + js);
 
+            // Default Car: je Sim getrennt, übersteht Speichern und Laden, alte Dateien bekommen die Startwerte
+            evo.DefaultCar.Engine = "v8"; evo.IsDirty = false; evo.DefaultCar.MaxRpm = 8000;
+            back = Newtonsoft.Json.JsonConvert.DeserializeObject<SimVehicleList>(Newtonsoft.Json.JsonConvert.SerializeObject(evo));
+            Check(evo.IsDirty && back.DefaultCar.IsDefault && back.DefaultCar.Engine == "v8" && back.DefaultCar.MaxRpm == 8000 && back.Vehicles.Count == 1, "Default Car wird gespeichert und geladen");
+            Check(sp.SimLists.First(x => x.Simulation == "LMU").DefaultCar.Engine == "i6", "Default Car ist je Sim getrennt");
+            foreach (var extra in new[] { "\"FallbackVehicleId\":\"car\"", "\"DefaultCar\":null" })
+            {
+                back = Newtonsoft.Json.JsonConvert.DeserializeObject<SimVehicleList>("{\"Simulation\":\"LMU\"," + extra + ",\"Vehicles\":[{\"Id\":\"car\",\"Engine\":\"v8\"}]}");
+                Check(back.Vehicles.Count == 1 && back.DefaultCar.Engine == "i6" && back.DefaultCar.IdleRpm == 900 && back.DefaultCar.MaxRpm == 7000 && back.DefaultCar.CarClass == "track", "Datei mit " + extra + ": Default Car mit Startwerten");
+            }
+            evo.ManualVehicleId = "default-car"; Update(sp, MakeData(true, "AssettoCorsaEVO", "car", "Car", "", 8000, 900)); sp.DataEdited(DataPart.Vehicles);
+            Check(sp.Current.VehicleId == "default-car" && sp.Current.EngineId == "v8", "Manuell gewähltes Default Car übersteuert das Sim-Fahrzeug");
+            Check(sp.Engines.Single(x => x.IsActive).Id == "v8" && sp.Classes.Single(x => x.IsActive).Id == "track", "Genau ein Motor und eine Klasse sind als aktiv markiert");
+            sp.DeleteEngine(sp.Engines.First(x => x.Id == "v8"));
+            Check(evo.DefaultCar.Engine == "" && sp.Engines.All(x => !x.IsActive), "Motor löschen leert auch das Default Car, kein Motor mehr markiert");
+            evo.ManualVehicleId = "missing"; sp.DataEdited(DataPart.Vehicles);
+            Check(sp.Current.VehicleId == "car", "Unbekannte manuelle Wahl: Erkennung gilt");
+
             Console.WriteLine("=== 1. Leerzustand / Fallback ===");
             var p = NewPlugin();
             p.DataEdited(DataPart.All);
             var d0 = p.Current;
             Console.WriteLine("  Fallback: " + p.Current.EngineName + " | Quelle: " + d0.Source);
-            Check(d0.Cylinders == 5 && d0.Layout == "I" && !d0.IsElectric && d0.ClassGainPercent == 50, "Fallback muss Reihen-5er mit Gain 50 sein");
-            Check(d0.MaxRpm == 7000 && d0.IdleRpm == 770, "Fallback 7000/770 erwartet");
-            Check(d0.Source == "Kein Fahrzeug vorhanden", "Quelle ohne Fahrzeug erwartet");
+            Check(d0.Cylinders == 6 && d0.Layout == "I" && !d0.IsElectric && d0.ClassGainPercent == 60, "Default Car: Reihen-6er mit Gain 60");
+            Check(d0.MaxRpm == 7000 && d0.IdleRpm == 900, "Default Car 7000/900");
+            Check(d0.Source == "Standardfahrzeug", "Quelle Default Car");
 
-            Console.WriteLine("=== 2. Auflösung: manuell > Spielauto > Ersatz > erstes ===");
+            Console.WriteLine("=== 2. Auflösung: manuell > Spielauto > Default Car ===");
             var v1 = AddVeh(p, "bmw_m4_gt3", "BMW M4 GT3", "i6", 0, 7000, "race");
             var v2 = AddVeh(p, "vw_golf_gti", "VW Golf GTI", "i4", 850, 6500, "road");
             var v3 = AddVeh(p, "porsche_992_gt3_cup", "Porsche 911 GT3 Cup (992)", "b6", 950, 8750, "race");
             p.DataEdited(DataPart.All);
-            Check(p.Current.VehicleId == "bmw_m4_gt3" && p.Current.Source == "Erstes Fahrzeug (Ersatz)", "Ohne Spiel: erstes Fahrzeug (bmw)");
+            Check(p.Current.VehicleId == "default-car" && p.Current.Source == "Standardfahrzeug", "Ohne Spiel: Default Car");
 
             var d = MakeData(true, "AssettoCorsaEVO", "vw_golf_gti", "VW Golf GTI", "Road", 6800);
             Update(p, d);
@@ -174,16 +193,10 @@ namespace LogicTest
             Update(p, d);
             Check(p.Current.VehicleId == "porsche_992_gt3_cup" && p.Current.Source == "Sim-Fahrzeug erkannt", "Spielauto per normalisiertem Namen erkannt: " + p.Current.VehicleId + " / " + p.Current.Source);
 
-            // Kein Treffer im Spiel -> Ersatzfahrzeug greift, Spiel läuft weiter
-            p.ActiveList.FallbackVehicleId = "vw_golf_gti";
-            p.DataEdited(DataPart.Settings);
+            // Kein Treffer im Spiel -> Default Car, Spiel läuft weiter
             d = MakeData(true, "AssettoCorsaEVO", "unbekanntes_auto", "Unbekanntes Auto", "", 8000);
             Update(p, d);
-            Check(p.Current.VehicleId == "vw_golf_gti" && p.Current.Source == "Ersatzfahrzeug", "Ersatzfahrzeug bei unbekanntem Spielauto");
-            p.ActiveList.FallbackVehicleId = "";
-            p.DataEdited(DataPart.Settings);
-            Update(p, d);
-            Check(p.Current.VehicleId == "bmw_m4_gt3" && p.Current.Source == "Erstes Fahrzeug (Ersatz)", "Ohne Ersatz: erstes Fahrzeug");
+            Check(p.Current.VehicleId == "default-car" && p.Current.Source == "Standardfahrzeug", "Default Car bei unbekanntem Spielauto");
 
             // Manuelle Wahl übersteuert alles
             p.ActiveList.ManualVehicleId = "porsche_992_gt3_cup";
@@ -199,13 +212,14 @@ namespace LogicTest
             Check(p.Current.VehicleId == "vw_golf_gti", "Leere Spieldaten behalten letzte Zuordnung");
             Check(p.GetUiState().GameRunning && p.GetUiState().LiveCarId == "vw_golf_gti", "Live-Felder bleiben erhalten");
 
-            // Spiel beendet -> keine Spieldaten mehr, erstes Fahrzeug
+            // Spiel beendet -> keine Spieldaten mehr, Default Car
             Update(p, MakeData(false, "", "", "", "", 0));
             Check(!p.GetUiState().GameRunning && p.GetUiState().LiveCarId == "" && p.GetUiState().LiveCarModel == "", "Spiel beendet leert Live-Daten");
-            Check(p.Current.VehicleId == "bmw_m4_gt3" && p.Current.Source == "Erstes Fahrzeug (Ersatz)", "Nach Spielende erstes Fahrzeug");
+            Check(p.Current.VehicleId == "default-car" && p.Current.Source == "Standardfahrzeug", "Nach Spielende Default Car");
 
             Console.WriteLine("=== 3. MaxRpm-Priorität (Fahrzeug > Spiel > 7000) ===");
             // v1 (bmw): Fahrzeug-MaxRpm 7000, Fahrzeug-Idle 0 -> 770
+            p.ActiveList.ManualVehicleId = "bmw_m4_gt3"; p.DataEdited(DataPart.Vehicles);
             Check(p.Current.MaxRpm == 7000 && p.Current.IdleRpm == 770, "bmw 7000/770");
             // Fahrzeug mit MaxRpm 0 -> Spielwert
             v1.MaxRpm = 0;
@@ -231,7 +245,7 @@ namespace LogicTest
 
             Console.WriteLine("=== 5. Löschen bereinigt Verweise ===");
             var i6 = p.Engines.First(e => e.Id == "i6");
-            Check(p.CountEngineUsage(i6) == 1, "i6 wird von 1 Fahrzeug genutzt");
+            Check(p.CountEngineUsage(i6) == 2, "i6 wird von 1 Fahrzeug und dem Default Car genutzt");
             p.DeleteEngine(i6);
             Check(v1.Engine == "" && p.Engines.All(e => e.Id != "i6"), "Motor gelöscht -> Fahrzeug-Verweis geleert");
             Check(p.Current.Cylinders == 5 && !p.Current.HasEnginePreset && p.Current.EngineId == "", "Aktives Fahrzeug fällt auf Fallback-Motor");
@@ -240,10 +254,10 @@ namespace LogicTest
             Check(p.CountClassUsage(race) == 2, "race wird von 2 Fahrzeugen genutzt");
             p.DeleteClass(race);
             Check(v1.CarClass == "" && v3.CarClass == "", "Klasse gelöscht -> Verweise geleert");
-            p.ActiveList.ManualVehicleId = "vw_golf_gti"; p.ActiveList.FallbackVehicleId = "vw_golf_gti";
+            p.ActiveList.ManualVehicleId = "vw_golf_gti";
             p.DataEdited(DataPart.Settings);
             p.DeleteVehicle(p.ActiveList, v2);
-            Check(p.ActiveList.ManualVehicleId == "" && p.ActiveList.FallbackVehicleId == "", "Fahrzeug gelöscht -> manuelle Wahl/Ersatz geleert");
+            Check(p.ActiveList.ManualVehicleId == "", "Fahrzeug gelöscht -> manuelle Wahl geleert");
             Check(p.ActiveList.Vehicles.Count == 2, "2 Fahrzeuge übrig");
 
             Console.WriteLine("=== 6. Automatische Erkennung / Popup-Logik ===");
@@ -493,7 +507,7 @@ namespace LogicTest
             g1.Layout = "E";
             Check(g1.GainIdle == 33.3, "Eigene Werte bleiben beim Wechsel der Bauform");
             var gp = NewPlugin();
-            AddVeh(gp, "x", "X", "i4", 800, 7000, "");
+            AddVeh(gp, "x", "X", "i4", 800, 7000, ""); gp.ActiveList.ManualVehicleId = "x";
             gp.Engines.First(x => x.Id == "i4").GainIdle = 42;
             gp.DataEdited(DataPart.Engines);
             Check(gp.Current.GainIdle == 42 && gp.Current.GainOverrun == 20, "Tabellenwert landet sofort in den aktiven Daten");

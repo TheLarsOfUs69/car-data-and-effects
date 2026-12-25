@@ -79,6 +79,19 @@ namespace User.CarDataPlugin
         /// <summary>For the UI only: marks the currently active vehicle.</summary>
         [JsonIgnore]
         public bool IsActive { get { return _isActive; } set { Set(ref _isActive, value); } }
+
+        /// <summary>Default car of a simulation: ID and name are fixed, it cannot be removed.</summary>
+        [JsonIgnore]
+        public bool IsDefault { get; private set; }
+
+        /// <summary>For the UI only: the opposite of <see cref="IsDefault"/>.</summary>
+        [JsonIgnore]
+        public bool IsRegular { get { return !IsDefault; } }
+
+        public static Vehicle CreateDefaultCar()
+        {
+            return new Vehicle { IsDefault = true, Id = EngineModel.DefaultCarId, Name = Loc.T("Default_CarName"), Engine = "i6", IdleRpm = 900, MaxRpm = 7000, CarClass = "track" };
+        }
     }
 
     /// <summary>An engine preset (layout, number of cylinders, roughness factor and gains).</summary>
@@ -94,6 +107,7 @@ namespace User.CarDataPlugin
         private double? _gainMaxRpm;
         private double _gainLoad = EngineModel.DefaultGainLoad;
         private double _gainOverrun = EngineModel.DefaultGainOverrun;
+        private bool _isActive;
 
         public string Id { get { return _id; } set { Set(ref _id, value ?? ""); } }
         public string Name { get { return _name; } set { Set(ref _name, value ?? ""); } }
@@ -203,6 +217,10 @@ namespace User.CarDataPlugin
             set { SetClamped(ref _gainOverrun, EngineModel.RoundGain(value), value); }
         }
 
+        /// <summary>For the UI only: marks the preset of the currently active vehicle.</summary>
+        [JsonIgnore]
+        public bool IsActive { get { return _isActive; } set { Set(ref _isActive, value); } }
+
         /// <summary>For the UI only: roughness, load and overrun only affect combustion engines.</summary>
         [JsonIgnore]
         public bool IsCombustion { get { return _layout != "E"; } }
@@ -232,6 +250,12 @@ namespace User.CarDataPlugin
     /// <summary>A vehicle class whose gain is the final effect multiplier (percent).</summary>
     public class CarClass : ObservableModel
     {
+        private bool _isActive;
+
+        /// <summary>For the UI only: marks the class of the currently active vehicle.</summary>
+        [JsonIgnore]
+        public bool IsActive { get { return _isActive; } set { Set(ref _isActive, value); } }
+
         private string _id = "";
         private string _name = "";
         private double _gain = 100;
@@ -248,18 +272,19 @@ namespace User.CarDataPlugin
     }
 
     /// <summary>
-    /// Vehicle list of one simulation, stored in its own JSON file. Manual selection and fallback vehicle
+    /// Vehicle list of one simulation, stored in its own JSON file. Manual selection and default car
     /// belong to the list, as a vehicle of one simulation usually does not exist in another.
     /// </summary>
     public class SimVehicleList : ObservableModel
     {
         private string _manualVehicleId = "";
-        private string _fallbackVehicleId = "";
 
         public SimVehicleList()
         {
             Vehicles = new ObservableCollection<Vehicle>();
             Vehicles.CollectionChanged += Vehicles_CollectionChanged;
+            DefaultCar = Vehicle.CreateDefaultCar();
+            DefaultCar.PropertyChanged += Vehicle_PropertyChanged;
             PropertyChanged += delegate { IsDirty = true; };
         }
 
@@ -269,11 +294,11 @@ namespace User.CarDataPlugin
         /// <summary>Readable name of the simulation, e.g. "Assetto Corsa EVO".</summary>
         public string Name { get; set; } = "";
 
-        /// <summary>Empty = automatic assignment via the sim car; otherwise the ID of the manually selected vehicle.</summary>
+        /// <summary>Empty = automatic assignment via the sim car; otherwise the ID of the manually selected vehicle or of the default car.</summary>
         public string ManualVehicleId { get { return _manualVehicleId; } set { Set(ref _manualVehicleId, value ?? ""); } }
 
-        /// <summary>ID of the vehicle used if the sim car is unknown; empty = first vehicle.</summary>
-        public string FallbackVehicleId { get { return _fallbackVehicleId; } set { Set(ref _fallbackVehicleId, value ?? ""); } }
+        /// <summary>Used whenever no vehicle is selected manually and the sim car is unknown. Not part of <see cref="Vehicles"/>.</summary>
+        public Vehicle DefaultCar { get; }
 
         public ObservableCollection<Vehicle> Vehicles { get; private set; }
 
@@ -453,8 +478,7 @@ namespace User.CarDataPlugin
     public enum VehicleColumn { Id, Name, Engine, IdleRpm, MaxRpm, CarClass }
 
     /// <summary>
-    /// Order of the vehicle table. It only affects the display: the first vehicle of the stored list is the last fallback,
-    /// so sorting the list itself could change the active vehicle.
+    /// Order of the vehicle table. It only affects the display, not the stored list. The default car is always above.
     /// </summary>
     public sealed class VehicleSort
     {
@@ -513,7 +537,6 @@ namespace User.CarDataPlugin
         public double LiveMaxRpm { get; set; }
         public bool HasLiveCar { get; set; }
 
-        public bool HasVehicle { get; set; }
         public bool HasEnginePreset { get; set; }
         public bool HasClass { get; set; }
         public string ActiveVehicleId { get; set; } = "";
@@ -566,7 +589,6 @@ namespace User.CarDataPlugin
         public bool IsElectric { get; set; }
         public double ClassGainPercent { get; set; } = EngineModel.NoClassGainPercent;
 
-        public bool HasVehicle { get; set; }
         public bool HasEnginePreset { get; set; }
         public bool HasClass { get; set; }
         public string VehicleId { get; set; } = "";
@@ -700,6 +722,8 @@ namespace User.CarDataPlugin
     /// <summary>Domain logic for engine values, validation and defaults.</summary>
     public static class EngineModel
     {
+        /// <summary>Fixed ID of the default car in every simulation, also used for the manual selection.</summary>
+        public const string DefaultCarId = "default-car";
         public const int FallbackCylinders = 5;
         public const string FallbackLayout = "I";
         /// <summary>Display name of the default engine (vehicle without a preset) in the current UI language.</summary>
@@ -716,7 +740,7 @@ namespace User.CarDataPlugin
         public const double MinRangeGapHz = 2.0;
         public const double MinGainPercent = 0.0;
         public const double MaxGainPercent = 200.0;
-        /// <summary>Class gain for vehicles without a class and if there is no vehicle.</summary>
+        /// <summary>Class gain for vehicles without a class.</summary>
         public const double NoClassGainPercent = 50.0;
         public const int MaxCylinders = 24;
         public const int MaxRpmLimit = 30000;
