@@ -7,7 +7,7 @@ $root = Split-Path $PSScriptRoot
 if ($LASTEXITCODE) { Write-Host 'Build failed.' -ForegroundColor Red; exit 1 }
 
 $failed = @()
-foreach ($name in 'LogicTest', 'FormulaTest', 'UiTest') {
+foreach ($name in 'LogicTest', 'FormulaTest', 'ShakeItTest', 'UiTest') {
     Write-Host "`n===== $name =====" -ForegroundColor Cyan
     $dir = "$root\tests\$name"
     # The plugin never overwrites existing language files, so remove those of earlier runs.
@@ -16,6 +16,7 @@ foreach ($name in 'LogicTest', 'FormulaTest', 'UiTest') {
     }
     $arguments = switch ($name) {
         'FormulaTest' { "$root\src\CarData\Templates", "$dir\reference" }
+        'ShakeItTest' { $SimHubPath, "$SimHubPath\PluginsData\Common\ShakeITBassShakersSettingsV2.json" }   # read only
         'UiTest' { "$dir\bin\shots" }
         default { @() }
     }

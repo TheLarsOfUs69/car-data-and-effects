@@ -19,10 +19,10 @@ Never overwrite the user's live data in `PluginsData\Common` or their edits to t
 Maintain the versions independently; the user only decides when `1.0.0` is reached.
 
 - The version is set only in `src\CarData\CarData.csproj`: `0.x.0` for new features or changed behavior (including formulas
-  that have to be pasted again), `0.x.y` for fixes, texts and small corrections.
+  that have to be updated in ShakeIt), `0.x.y` for fixes, texts and small corrections.
 - Raise it once per change, before testing and installing. Corrections before the upload keep the number.
 - No new version for changes that affect only notes, tools, tests or `data`.
-- Add a section to `CHANGELOG.md` (English) that also states whether formulas have to be pasted again.
+- Add a section to `CHANGELOG.md` (English) that also states whether the formulas have to be updated in ShakeIt.
 - When the user approves the upload: commit, push, then run `tools\release.ps1`. Never change a published version or tag.
 
 ## Texts and languages
@@ -36,8 +36,15 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 ## Fixed decisions
 
 - One vehicle list per simulation; the active one always follows `DataCorePlugin.CurrentGame`. Engines and classes are shared.
-- Formulas are ES5 only (Jint) and read single `CarData.*` properties. Exactly two clipboard buttons. The class gain is the
-  final multiplier. Tell the user when a formula change means pasting it into ShakeIt again.
+- Formulas are ES5 only (Jint) and read single `CarData.*` properties. Tell the user when a formula change means clicking
+  "Engine Vibration" on the page "Effects" again.
+- Effects are set up directly in ShakeIt, not via the clipboard. The class gain applies only through the gain of the ShakeIt
+  group (fixed ID in `ShakeItEffects.cs`, never change it), not inside the formulas.
+- The group is always created at the top level of the profile. The buttons only create and update the plugin's own effects
+  (fixed IDs, never change them); effects of the user are never moved or changed.
+- The gain scripts of engine start and fuel pump and both curbs scripts must calculate exactly like the originals in `tests\FormulaTest\reference`
+  (exception: no fuel pump for the class ID `road`).
+- ShakeIt profiles are only changed after a click and after a backup; the only automatic change is the gain of the group.
 - Table edits take effect immediately.
 - The new-car popup opens only with `GameRunning`, ignition on and `EngineStarted = 1`; stalling does not close it.
 - High idle values of race cars (about 1900-2000 RPM) are correct.

@@ -84,7 +84,7 @@ namespace LogicTest
             Console.WriteLine("=== 0. Sprachen und Standardnamen ===");
             var embedded = (System.Collections.IDictionary)typeof(Loc).GetField("Embedded", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var en = (Dictionary<string, string>)embedded["en"]; var de = (Dictionary<string, string>)embedded["de-DE"];
-            Check(en.Count == 171 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
+            Check(en.Count == 185 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
             var lp = NewPlugin();
             var own = lp.AddEngine(); own.Id = "my"; own.Name = "Straße Spezial";
             lp.Engines.First(x => x.Id == "i4").Name = "Mein Turbo";
@@ -151,7 +151,7 @@ namespace LogicTest
             p.DataEdited(DataPart.All);
             var d0 = p.Current;
             Console.WriteLine("  Fallback: " + p.Current.EngineName + " | Quelle: " + d0.Source);
-            Check(d0.Cylinders == 5 && d0.Layout == "I" && !d0.IsElectric && d0.ClassGainPercent == 100, "Fallback muss Reihen-5er mit Gain 100 sein");
+            Check(d0.Cylinders == 5 && d0.Layout == "I" && !d0.IsElectric && d0.ClassGainPercent == 50, "Fallback muss Reihen-5er mit Gain 50 sein");
             Check(d0.MaxRpm == 7000 && d0.IdleRpm == 770, "Fallback 7000/770 erwartet");
             Check(d0.Source == "Kein Fahrzeug vorhanden", "Quelle ohne Fahrzeug erwartet");
 
@@ -165,7 +165,7 @@ namespace LogicTest
             var d = MakeData(true, "AssettoCorsaEVO", "vw_golf_gti", "VW Golf GTI", "Road", 6800);
             Update(p, d);
             Check(p.Current.VehicleId == "vw_golf_gti" && p.Current.Source == "Sim-Fahrzeug erkannt", "Spielauto per ID erkannt");
-            Check(p.Current.ClassGainPercent == 80, "Klasse road = 80 %");
+            Check(p.Current.ClassGainPercent == 50, "Klasse road = 50 %");
             Check(p.Current.MaxRpm == 6500 && p.Current.IdleRpm == 850, "Fahrzeug-RPM 6500/850");
             Console.WriteLine("  Spielauto erkannt: " + p.Current.EngineName + " | " + p.Current.Source);
 
@@ -220,12 +220,12 @@ namespace LogicTest
             p.DataEdited(DataPart.Vehicles);
             v1.Engine = "Reihe 6-Zylinder"; v1.CarClass = "Rennwagen";
             p.DataEdited(DataPart.Vehicles);
-            Check(p.Current.EngineId == "i6" && p.Current.ClassGainPercent == 100, "Motor/Klasse per Name gefunden");
+            Check(p.Current.EngineId == "i6" && p.Current.ClassGainPercent == 90, "Motor/Klasse per Name gefunden");
             v1.Engine = "gibts_nicht"; v1.CarClass = "gibts_nicht";
             p.DataEdited(DataPart.Vehicles);
             Console.WriteLine("  Unbekannter Motor: " + p.Current.EngineName + " | " + p.Current.EngineName + " | " + p.Current.ClassName);
             Check(p.Current.Cylinders == 5 && p.Current.EngineId == "" && !p.Current.HasEnginePreset, "Unbekannter Motor -> Reihen-5er-Fallback");
-            Check(p.Current.ClassGainPercent == 100 && !p.Current.HasClass, "Unbekannte Klasse -> Gain 100");
+            Check(p.Current.ClassGainPercent == 50 && !p.Current.HasClass, "Unbekannte Klasse -> Gain 50");
             v1.Engine = "i6"; v1.CarClass = "race";
             p.DataEdited(DataPart.Vehicles);
 
@@ -328,7 +328,7 @@ namespace LogicTest
             Check(created.Vehicle != null && created.Vehicle.IdleRpm == 900, "Leerlauf aus Rpms (900) übernommen, war " + (created.Vehicle != null ? created.Vehicle.IdleRpm : -1));
             Check(p.ActiveList.Vehicles.Count == beforeCount + 1, "Fahrzeuganzahl +1");
             Check(p.Current.VehicleId == "dallara_exp" && p.Current.Source == "Sim-Fahrzeug erkannt", "Neues Fahrzeug ist sofort aktiv");
-            Check(p.Current.Cylinders == 4 && p.Current.ClassGainPercent == 80 && p.Current.ClassGain == 0.8, "Motor/Klasse wirken sofort, Klassen-Gain als Faktor 0,8");
+            Check(p.Current.Cylinders == 4 && p.Current.ClassGainPercent == 50 && p.Current.ClassGain == 0.5, "Motor/Klasse wirken sofort, Klassen-Gain als Faktor 0,5");
             var again = p.AcceptNewCar("dallara_exp", "v8", "formula");
             Check(again.Status == NewCarAcceptStatus.AlreadyKnown && again.Vehicle == created.Vehicle && p.ActiveList.Vehicles.Count == beforeCount + 1, "Zweites OK legt kein Duplikat an");
 
@@ -336,7 +336,7 @@ namespace LogicTest
             var changedResult = p.AcceptNewCar("dallara_exp", "i4", "road");
             Check(changedResult.Status == NewCarAcceptStatus.CarChanged && p.ActiveList.Vehicles.Count == beforeCount + 1, "Auto gewechselt -> nicht das alte Auto anlegen");
             var createdEmpty = p.AcceptNewCar("x1", "", "");
-            Check(createdEmpty.Status == NewCarAcceptStatus.Created && createdEmpty.Vehicle.Engine == "" && createdEmpty.Vehicle.CarClass == "", "Ohne Motor/Klasse anlegbar (Fallback/100 %)");
+            Check(createdEmpty.Status == NewCarAcceptStatus.Created && createdEmpty.Vehicle.Engine == "" && createdEmpty.Vehicle.CarClass == "", "Ohne Motor/Klasse anlegbar (Fallback/50 %)");
             Check(createdEmpty.Vehicle.IdleRpm == 850 && createdEmpty.Vehicle.MaxRpm == 7000, "Leerlauf/Max für x1");
 
             Update(p, MakeData(true, "AssettoCorsaEVO", "x2", "Auto X2", "", 7200, 5000));
@@ -397,8 +397,41 @@ namespace LogicTest
             Console.WriteLine("  Min=119 -> " + p.Settings.FrequencyMinHz + " .. " + p.Settings.FrequencyMaxHz);
             Check(p.Settings.FrequencyMaxHz - p.Settings.FrequencyMinHz >= 2 - 1e-9 && p.Settings.FrequencyMaxHz <= 120, "Abstand min. 2 Hz");
             p.ResetFrequencyRange();
-            p.DataEdited(DataPart.Settings);
+            Check(p.Settings.EngineStartMinHz == 30 && p.Settings.EngineStartMaxHz == 70, "Engine Start: Standard 30-70");
+            p.Settings.EngineStartMinHz = 100; p.Settings.EngineStartMaxHz = 25;
+            Check(p.Settings.EngineStartMinHz == 68 && p.Settings.EngineStartMaxHz == 70 && p.Settings.FrequencyMinHz == 20, "Engine Start: eigene Grenzen, Abstand min. 2 Hz");
+            p.ResetEngineStartRange();
+            Check(p.Settings.EngineStartMinHz == 30 && p.Settings.EngineStartMaxHz == 70, "Engine Start: Reset auf 30-70");
+            Func<string, PluginSettings> read = json => Newtonsoft.Json.JsonConvert.DeserializeObject<PluginSettings>(json);
+            var high = read("{\"FrequencyMinHz\":85,\"FrequencyMaxHz\":110,\"EngineStartMinHz\":75.5,\"EngineStartMaxHz\":95}");
+            Check(high.FrequencyMinHz == 85 && high.FrequencyMaxHz == 110 && high.EngineStartMinHz == 75.5 && high.EngineStartMaxHz == 95, "Hohe Bereiche überstehen das Laden: " + high.FrequencyMinHz + ", " + high.EngineStartMinHz);
+            var oldFile = read("{\"FrequencyMinHz\":20.0,\"FrequencyMaxHz\":80.0}");
+            Check(oldFile.EngineStartMinHz == 30 && oldFile.EngineStartMaxHz == 70, "Alte Datei ohne Engine Start -> 30-70");
+            var bad = read("{\"FrequencyMinHz\":90,\"FrequencyMaxHz\":50,\"EngineStartMinHz\":-5,\"EngineStartMaxHz\":999}");
+            Check(bad.FrequencyMinHz == 20 && bad.FrequencyMaxHz == 80 && bad.EngineStartMinHz == 10 && bad.EngineStartMaxHz == 120, "Ungültige Werte in der Datei werden korrigiert");
+            var gains = EngineModel.CreateDefaultEngines().ToDictionary(x => x.Id, x => x.GainIdle + "/" + x.GainMaxRpm + "/" + x.GainLoad + "/" + x.GainOverrun);
+            Check(gains["i4"] == "80/70/0/20" && gains["i5"] == "70/70/0/20" && gains["i6"] == "25/80/0/20" && gains["v8"] == "35/80/0/20" && gains["v12"] == "10/60/0/20" && gains["b6"] == "50/60/0/20" && gains["ev"] == "5/30/24/18", "Abgestimmte Standardmotoren: " + string.Join(", ", gains.Select(x => x.Key + " " + x.Value)));
+            Check(string.Join("/", EngineModel.CreateDefaultClasses().Select(x => x.Gain)) == "50/60/90/100", "Standardklassen 50/60/90/100");
 
+            // Reihenfolge der Fahrzeugtabelle
+            var cars = new List<Vehicle>
+            {
+                new Vehicle { Id = "3", Name = "Zonda", CarClass = "race", Engine = "v12", MaxRpm = 900 },
+                new Vehicle { Id = "1", Name = "audi", CarClass = "road", Engine = "i5", MaxRpm = 7200 },
+                new Vehicle { Id = "2", Name = "BMW", CarClass = "race", Engine = "", MaxRpm = 7000 },
+                new Vehicle { Id = "4", Name = "Dacia", CarClass = "", Engine = "i5", MaxRpm = 7000 },
+                new Vehicle { Id = "5", Name = "Caterham", CarClass = "road", Engine = "i5", MaxRpm = 10000 }
+            };
+            var sort = new VehicleSort();
+            Func<string> order = () => { var l = cars.ToList(); l.Sort((a, b) => sort.Compare(a, b, x => x.Engine, x => x.CarClass)); return string.Join(" ", l.Select(x => x.Name)); };
+            Check(order() == "audi BMW Caterham Dacia Zonda", "Standard: Name A-Z ohne Groß/klein: " + order());
+            sort.Click(VehicleColumn.Name); Check(order() == "Zonda Dacia Caterham BMW audi", "Name absteigend: " + order());
+            sort.Click(VehicleColumn.CarClass); Check(!sort.Descending && order() == "BMW Zonda audi Caterham Dacia", "Klasse aufsteigend, darin Name A-Z: " + order());
+            sort.Click(VehicleColumn.CarClass); Check(order() == "audi Caterham BMW Zonda Dacia", "Klasse absteigend, darin weiter Name A-Z, ohne Klasse am Ende: " + order());
+            sort.Click(VehicleColumn.MaxRpm); Check(order() == "Zonda BMW Dacia audi Caterham", "Max RPM als Zahl: " + order());
+            sort.Click(VehicleColumn.Engine); sort.Click(VehicleColumn.Engine); Check(order() == "Zonda audi Caterham Dacia BMW", "Motor absteigend: " + order());
+            sort.Click(VehicleColumn.Id); Check(order() == "audi BMW Zonda Dacia Caterham", "Nach ID: " + order());
+            p.DataEdited(DataPart.Settings);
             Console.WriteLine("=== 8. EV und Sonderfälle ===");
             v3.Engine = "ev"; v3.IdleRpm = 0; v3.MaxRpm = 18000; v3.CarClass = "formula";
             p.DataEdited(DataPart.Vehicles);
@@ -406,7 +439,7 @@ namespace LogicTest
             p.ActiveList.ManualVehicleId = v3.Id; p.DataEdited(DataPart.Settings);
             Console.WriteLine("  EV: " + p.Current.EngineName + " | idle=" + p.Current.IdleRpm + " max=" + p.Current.MaxRpm + " gain=" + p.Current.ClassGainPercent);
             Check(p.Current.IsElectric && p.Current.Cylinders == 0 && p.Current.Layout == "E", "EV erkannt");
-            Check(p.Current.IdleRpm == 0 && p.Current.MaxRpm == 18000 && p.Current.ClassGainPercent == 110, "EV: Idle 0, Max 18000, Gain 110");
+            Check(p.Current.IdleRpm == 0 && p.Current.MaxRpm == 18000 && p.Current.ClassGainPercent == 100, "EV: Idle 0, Max 18000, Gain 100");
             p.ActiveList.ManualVehicleId = ""; p.DataEdited(DataPart.Settings);
 
             // Modell-Invarianten
@@ -446,13 +479,13 @@ namespace LogicTest
             Check(!saved.Contains("Order") && saved.Contains("\"Roughness\":1.0"), "Neues Dateiformat ohne Order, mit Regler");
 
             Console.WriteLine("=== 10. Gain-Spalten der Motor-Presets ===");
-            Check(old[0].GainIdle == 20 && old[0].GainMaxRpm == 68 && old[0].GainLoad == 24 && old[0].GainOverrun == 18, "Alte Datei: Verbrenner-Standard 20/68/24/18");
+            Check(old[0].GainIdle == 50 && old[0].GainMaxRpm == 70 && old[0].GainLoad == 0 && old[0].GainOverrun == 20, "Alte Datei: Verbrenner-Standard 50/70/0/20");
             Check(old[1].GainIdle == 5 && old[1].GainMaxRpm == 30, "Alte Datei: Elektro-Standard 5/30");
             var g1 = new EnginePreset { Cylinders = 4, Layout = "I" };
             g1.Layout = "E";
             Check(g1.GainIdle == 5 && g1.GainMaxRpm == 30 && !g1.IsCombustion, "Wechsel auf E: unveränderte Werte folgen dem Elektro-Standard");
             g1.Cylinders = 6;
-            Check(g1.GainIdle == 20 && g1.GainMaxRpm == 68 && g1.IsCombustion, "Wechsel zurück: Verbrenner-Standard");
+            Check(g1.GainIdle == 50 && g1.GainMaxRpm == 70 && g1.IsCombustion, "Wechsel zurück: Verbrenner-Standard");
             g1.GainIdle = 33.33; g1.GainMaxRpm = 500; g1.GainLoad = -4; g1.GainOverrun = 7;
             Check(g1.GainIdle == 33.3 && g1.GainMaxRpm == 100 && g1.GainLoad == 0 && g1.GainOverrun == 7, "Gain-Werte auf 0..100 begrenzt, eine Nachkommastelle");
             var g2 = Newtonsoft.Json.JsonConvert.DeserializeObject<EnginePreset>(Newtonsoft.Json.JsonConvert.SerializeObject(g1));
@@ -463,7 +496,7 @@ namespace LogicTest
             AddVeh(gp, "x", "X", "i4", 800, 7000, "");
             gp.Engines.First(x => x.Id == "i4").GainIdle = 42;
             gp.DataEdited(DataPart.Engines);
-            Check(gp.Current.GainIdle == 42 && gp.Current.GainLoad == 24, "Tabellenwert landet sofort in den aktiven Daten");
+            Check(gp.Current.GainIdle == 42 && gp.Current.GainOverrun == 20, "Tabellenwert landet sofort in den aktiven Daten");
             gp.ActiveList.Vehicles[0].Engine = "ev"; gp.DataEdited(DataPart.Vehicles);
             Check(gp.Current.GainIdle == 5 && gp.Current.GainMaxRpm == 30 && gp.Current.GainLoad == 0 && gp.Current.GainOverrun == 0, "Elektro: 5/30, Last und Schub 0");
             var savedSettings = Newtonsoft.Json.JsonConvert.SerializeObject(new PluginSettings());

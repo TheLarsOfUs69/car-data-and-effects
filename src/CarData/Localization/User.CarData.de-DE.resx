@@ -147,8 +147,8 @@
   <data name="UI_Tab_Classes" xml:space="preserve">
     <value>Fahrzeugklassen</value>
   </data>
-  <data name="UI_Tab_EffectFormulas" xml:space="preserve">
-    <value>Effekt &amp; Formeln</value>
+  <data name="UI_Tab_Effects" xml:space="preserve">
+    <value>Effekte</value>
   </data>
   <data name="UI_Tab_CurrentData" xml:space="preserve">
     <value>Aktuelle Daten</value>
@@ -157,13 +157,13 @@
     <value>Status &amp; Zuordnung</value>
   </data>
   <data name="UI_Section_FrequencyRange" xml:space="preserve">
-    <value>Frequenzbereich (Hz)</value>
+    <value>Frequenzbereiche (Hz)</value>
   </data>
-  <data name="UI_Section_CopyFormulas" xml:space="preserve">
-    <value>Formeln für ShakeIt kopieren</value>
+  <data name="UI_Section_Effects" xml:space="preserve">
+    <value>Effekte in ShakeIt</value>
   </data>
   <data name="UI_Section_Setup" xml:space="preserve">
-    <value>Einrichtung in ShakeIt (Custom Effect)</value>
+    <value>Einrichtung</value>
   </data>
   <data name="UI_Section_CurrentData" xml:space="preserve">
     <value>SimHub-Properties</value>
@@ -180,7 +180,7 @@
     <value>Ersatzfahrzeug:</value>
   </data>
   <data name="UI_Status_FallbackVehicle_Tooltip" xml:space="preserve">
-    <value>Wird kein Fahrzeug in der Sim erkannt, während die Fahrzeugwahl auf „automatisch“ steht, wird das hier gewählte Fahrzeug verwendet. Ohne Auswahl gilt das erste Fahrzeug der Liste. Gilt nur für die angezeigte Simulation.</value>
+    <value>Wird kein Fahrzeug in der Sim erkannt, während die Fahrzeugwahl auf „automatisch“ steht, wird das hier gewählte Fahrzeug verwendet. Ohne Auswahl gilt das zuerst angelegte Fahrzeug, unabhängig von der Sortierung der Tabelle. Gilt nur für die angezeigte Simulation.</value>
   </data>
   <data name="Status_OtherSim" xml:space="preserve">
     <value>Angezeigt wird die Liste von {shown}. Aktiv ist {active}: Fahrzeug und Effekt richten sich weiter nach der in SimHub eingestellten Simulation.</value>
@@ -198,6 +198,9 @@
   <!-- Page 1: vehicles -->
   <data name="UI_Vehicles_AddButton" xml:space="preserve">
     <value>+ Fahrzeug</value>
+  </data>
+  <data name="UI_Vehicles_Sort_Tooltip" xml:space="preserve">
+    <value>Klick auf einen Spaltenkopf sortiert die Tabelle, ein weiterer Klick kehrt die Reihenfolge um. Das ändert nur die Anzeige.</value>
   </data>
   <data name="UI_Vehicles_AssignmentHint" xml:space="preserve">
     <value>Wurde ein Fahrzeug manuell gewählt, gilt immer dieses Fahrzeug. Sonst wird das Fahrzeug der laufenden Sim über ID oder Name erkannt (Groß-/Kleinschreibung und Sonderzeichen sind egal), alternativ das Ersatzfahrzeug.
@@ -280,25 +283,25 @@ Die Fahrzeuge verweisen über die ID oder den Namen auf ein Preset – nach dem 
     <value>Gain Leerlauf</value>
   </data>
   <data name="UI_Engines_Col_GainIdle_Tooltip" xml:space="preserve">
-    <value>Stärke im Leerlauf ohne Gas (0–100). Wirkt nur im Leerlauf und klingt knapp darüber aus. Standard 20, Elektro 5.</value>
+    <value>Stärke im Leerlauf ohne Gas (0–100). Wirkt nur im Leerlauf und klingt knapp darüber aus. Standard 50, Elektro 5.</value>
   </data>
   <data name="UI_Engines_Col_GainMaxRpm" xml:space="preserve">
     <value>Gain Max RPM</value>
   </data>
   <data name="UI_Engines_Col_GainMaxRpm_Tooltip" xml:space="preserve">
-    <value>Grundstärke bei Maximaldrehzahl unter Vollgas (0–100). Hebt oder senkt das ganze Drehzahlband oberhalb des Leerlaufs. Last und Begrenzer kommen noch dazu. Standard 68, Elektro 30.</value>
+    <value>Grundstärke bei Maximaldrehzahl unter Vollgas (0–100). Hebt oder senkt das ganze Drehzahlband oberhalb des Leerlaufs. Last und Begrenzer kommen noch dazu. Standard 70, Elektro 30.</value>
   </data>
   <data name="UI_Engines_Col_GainLoad" xml:space="preserve">
     <value>Gain Last</value>
   </data>
   <data name="UI_Engines_Col_GainLoad_Tooltip" xml:space="preserve">
-    <value>Zusätzliche Stärke beim Gasgeben (0–100). Standard 24. Wirkt nicht bei Elektro.</value>
+    <value>Zusätzliche Stärke beim Gasgeben (0–100). Standard 0. Wirkt nicht bei Elektro.</value>
   </data>
   <data name="UI_Engines_Col_GainOverrun" xml:space="preserve">
     <value>Gain Schub</value>
   </data>
   <data name="UI_Engines_Col_GainOverrun_Tooltip" xml:space="preserve">
-    <value>Zusätzliche Stärke im Schubbetrieb, also ohne Gas bei rollendem Fahrzeug (0–100). Standard 18. Wirkt nicht bei Elektro.</value>
+    <value>Zusätzliche Stärke im Schubbetrieb, also ohne Gas bei rollendem Fahrzeug (0–100). Standard 20. Wirkt nicht bei Elektro.</value>
   </data>
   <data name="UI_Engines_TuningHint" xml:space="preserve">
     <value>Tunen im Betrieb: Änderungen am Preset des aktiven Fahrzeugs wirken sofort. Enter übernimmt die Eingabe, Pfeil hoch/runter ändert den Wert schrittweise.</value>
@@ -313,22 +316,25 @@ Die Fahrzeuge verweisen über die ID oder den Namen auf ein Preset – nach dem 
   </data>
   <data name="UI_Classes_Hint" xml:space="preserve">
     <value>Die Fahrzeugklasse wird ausschließlich am Fahrzeug gewählt (nicht aus der Sim übernommen).
-Ihr Gain ist der endgültige Effekt-Multiplikator: 100 % = unverändert, 80 % = auf 80 % abgeschwächt, 0 % = Effekt aus, maximal 200 %. Ohne Klasse gilt Gain 100 %.</value>
+Ihr Gain ist der endgültige Multiplikator für alle Effekte in der ShakeIt-Gruppe des Plugins: 100 % = unverändert, 80 % = auf 80 % abgeschwächt, 0 % = Effekte aus, maximal 200 %. Ohne Klasse gilt Gain 50 %.</value>
   </data>
   <data name="UI_Classes_Col_Gain" xml:space="preserve">
     <value>Gain (%)</value>
   </data>
   <data name="UI_Classes_Col_Gain_Tooltip" xml:space="preserve">
-    <value>Endgültiger Multiplikator des Effekts in Prozent (0–200).</value>
+    <value>Endgültiger Multiplikator der Effekte in der ShakeIt-Gruppe in Prozent (0–200).</value>
   </data>
   <data name="UI_Classes_FooterHint" xml:space="preserve">
-    <value>Der Gain wirkt am Ende der Berechnung: die Formel begrenzt die Grundstärke zuerst auf 0–100 und multipliziert sie anschließend mit dem Klassen-Gain (Ergebnis wieder auf 0–100 begrenzt).
-Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuordnung und laufen mit 100 %.</value>
+    <value>Das Plugin stellt den Gain seiner ShakeIt-Gruppe auf den Gain der Klasse des aktiven Fahrzeugs. Die Gruppe wird auf der Seite „Effekte“ angelegt.
+Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuordnung und laufen mit 50 %.</value>
   </data>
 
   <!-- Page 2: frequency range -->
   <data name="UI_Range_Hint" xml:space="preserve">
-    <value>Die Frequenz-Formel bildet die echte Zündfrequenz logarithmisch auf diesen Bereich ab. Einstellbar sind 10–120 Hz mit mindestens 2 Hz Abstand zwischen unten und oben.</value>
+    <value>Engine Vibration: Die reale Zündfrequenz wird logarithmisch auf den Bereich abgebildet. Einstellbar sind 10–120 Hz mit mindestens 2 Hz Abstand zwischen unterer und oberer Grenze.</value>
+  </data>
+  <data name="UI_Range_StartHint" xml:space="preserve">
+    <value>Engine Start: Der Ton steigt beim Hochlaufen des Anlassers von der unteren Grenze an und sackt bei jeder Verdichtung ab, bei wenigen Zylindern tiefer und langsamer.</value>
   </data>
   <data name="UI_Range_MinLabel" xml:space="preserve">
     <value>Untere Grenze:</value>
@@ -342,48 +348,97 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
   <data name="UI_Range_ResetButton" xml:space="preserve">
     <value>Auf 20–80 Hz zurücksetzen</value>
   </data>
+  <data name="UI_Range_ResetStartButton" xml:space="preserve">
+    <value>Auf 30–70 Hz zurücksetzen</value>
+  </data>
   <data name="UI_Range_LiveHint" xml:space="preserve">
-    <value>Änderungen wirken sofort in den bereits eingefügten Formeln. Die Eingaben werden beim Verlassen des Feldes übernommen und automatisch gespeichert.</value>
+    <value>Änderungen wirken sofort. Die Eingaben werden beim Verlassen des Feldes übernommen und automatisch gespeichert.</value>
   </data>
 
-  <!-- Page 2: copying -->
-  <data name="UI_Copy_Hint1" xml:space="preserve">
-    <value>Beide Formeln lesen die fertig berechneten Werte live aus den Properties des Plugins. Änderungen an Fahrzeug, Motor-Preset, Fahrzeugklasse (Gain) und Frequenzbereich wirken daher sofort, ohne erneutes Kopieren. Ist das Plugin deaktiviert, bleibt der Effekt aus.</value>
+  <!-- Page 2: effects and setup -->
+  <data name="UI_Effects_Hint1" xml:space="preserve">
+    <value>Jeder Button legt seinen Effekt im aktuellen ShakeIt-Profil an. Alle Effekte liegen in einer Gruppe, deren Gain das Plugin auf den Klassen-Gain des aktiven Fahrzeugs stellt.</value>
   </data>
-  <data name="UI_Copy_Hint2" xml:space="preserve">
-    <value>Die Gain-Formel liefert die Stärke (0–100), die Frequenz-Formel die Tonfrequenz in Hz.</value>
+  <data name="UI_Effects_Hint2" xml:space="preserve">
+    <value>Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speichert das Plugin eine Kopie des Profils.</value>
   </data>
-  <data name="UI_Copy_GainButton" xml:space="preserve">
-    <value>1) Gain-Formel kopieren (Stärke)</value>
+  <data name="Effect_Engine" xml:space="preserve">
+    <value>Engine Vibration</value>
   </data>
-  <data name="UI_Copy_FrequencyButton" xml:space="preserve">
-    <value>2) Frequenz-Formel kopieren (Hz)</value>
+  <data name="Effect_Start" xml:space="preserve">
+    <value>Engine Start</value>
   </data>
-
-  <!-- Page 2: setup -->
+  <data name="Effect_Pump" xml:space="preserve">
+    <value>Fuel Pump</value>
+  </data>
+  <data name="Effect_Road" xml:space="preserve">
+    <value>Road Vibration</value>
+  </data>
+  <data name="Effect_Curbs" xml:space="preserve">
+    <value>Curbs</value>
+  </data>
+  <data name="Effect_Gear" xml:space="preserve">
+    <value>Gear Shift</value>
+  </data>
+  <data name="Effect_State_Unavailable" xml:space="preserve">
+    <value>Nicht verfügbar.</value>
+  </data>
+  <data name="Effect_State_Missing" xml:space="preserve">
+    <value>Noch nicht eingerichtet. Ein Klick legt den Effekt an.</value>
+  </data>
+  <data name="Effect_State_Outside" xml:space="preserve">
+    <value>Eingerichtet, liegt aber außerhalb der Gruppe. Der Klassen-Gain wirkt daher nicht. Zieh ihn in ShakeIt in die Gruppe.</value>
+  </data>
+  <data name="Effect_State_Outdated" xml:space="preserve">
+    <value>Die Formeln in ShakeIt weichen vom Plugin ab. Ein Klick aktualisiert sie.</value>
+  </data>
+  <data name="Effect_State_Ready" xml:space="preserve">
+    <value>Eingerichtet.</value>
+  </data>
+  <data name="Effect_State_Off" xml:space="preserve">
+    <value>Eingerichtet, aber in ShakeIt ausgeschaltet.</value>
+  </data>
+  <data name="Effects_Similar" xml:space="preserve">
+    <value>Im Profil ist ein ähnlicher eigener Effekt aktiv. Lass nur einen davon eingeschaltet, sonst vibrieren beide.</value>
+  </data>
+  <data name="Effects_Profile" xml:space="preserve">
+    <value>ShakeIt-Profil: {profile}</value>
+  </data>
+  <data name="Effects_NoProfile" xml:space="preserve">
+    <value>ShakeIt Bass Shakers ist deaktiviert oder hat kein Profil.</value>
+  </data>
+  <data name="Effects_Group" xml:space="preserve">
+    <value>Gruppe „{group}“: Gain {gain} % (Klassen-Gain des aktiven Fahrzeugs)</value>
+  </data>
+  <data name="Effects_NoGroup" xml:space="preserve">
+    <value>Die Gruppe für den Klassen-Gain entsteht zusammen mit dem ersten Effekt.</value>
+  </data>
+  <data name="Status_EffectCreated" xml:space="preserve">
+    <value>{effect} im Profil „{profile}“ angelegt.</value>
+  </data>
+  <data name="Status_EffectUpdated" xml:space="preserve">
+    <value>{effect} im Profil „{profile}“ aktualisiert.</value>
+  </data>
+  <data name="Status_EffectFailed" xml:space="preserve">
+    <value>{effect} konnte nicht eingerichtet werden: {error}</value>
+  </data>
   <data name="UI_Setup_Step1" xml:space="preserve">
-    <value>1. In SimHub unter ShakeIt einen „Custom Effect“ anlegen bzw. den bestehenden Motorvibrations-Effekt öffnen und bearbeiten.</value>
+    <value>1. In ShakeIt Bass Shakers das Profil wählen, das du für deine Sim nutzt. Sein Name steht oben.</value>
   </data>
   <data name="UI_Setup_Step2" xml:space="preserve">
-    <value>2. Aggregation (Bündelung) auf „Mono“ stellen.</value>
+    <value>2. Auf die Effekte klicken, die du nutzen willst. Enthält dein Profil schon ähnliche Effekte, schalte diese aus.</value>
   </data>
   <data name="UI_Setup_Step3" xml:space="preserve">
-    <value>3. „Erzwungene Frequenzen“ aktivieren (engl. „Forced Frequencies – will bypass output assigned frequencies“).</value>
+    <value>3. Die Lautstärke jedes Effekts in ShakeIt am Effekt selbst einstellen. Den Gain der Gruppe regelt das Plugin, Änderungen dort setzt es zurück.</value>
   </data>
   <data name="UI_Setup_Step4" xml:space="preserve">
-    <value>4. Beim Wert (Value) die mit Button 1 kopierte Gain-Formel in das Feld „Vorne links“ (Front left) einfügen und im Formel-Editor „JavaScript verwenden“ (Use JavaScript) aktivieren.</value>
+    <value>4. Weitere Effekte, die dem Klassen-Gain folgen sollen, in die Gruppe ziehen.</value>
   </data>
   <data name="UI_Setup_Step5" xml:space="preserve">
-    <value>5. Bei den erzwungenen Frequenzen die mit Button 2 kopierte Frequenz-Formel in das Feld „Vorne links“ (Front left) einfügen und ebenfalls „JavaScript verwenden“ aktivieren.</value>
-  </data>
-  <data name="UI_Setup_Step6" xml:space="preserve">
-    <value>6. Die übrigen Kanäle (Vorne rechts, Hinten links, Hinten rechts) bleiben bei Wert und Frequenz leer. ShakeIt nimmt pro Kanal das Maximum aller vier Werte – alte Restformeln oder feste Werte dort würden die Vibrationsstärke übersteuern.</value>
-  </data>
-  <data name="UI_Setup_Step7" xml:space="preserve">
-    <value>7. Der Effekt-Gain in ShakeIt dient als Lautstärkevorgabe. Die tatsächliche Stärke und Frequenz steuern die beiden Formeln. Bei zu schwachem Effekt zuerst den Effekt-Gain erhöhen, bevor die Klassen-Gains oder Werte der Motor-Presets angepasst werden.</value>
+    <value>5. Die Ausgänge der neuen Effekte in ShakeIt prüfen. Schaltest du deine Effekte per Taste stumm, weise diese Taste auch der neuen Gruppe zu.</value>
   </data>
   <data name="UI_Setup_Note" xml:space="preserve">
-    <value>Hinweis: Das aktive Fahrzeug wird in dieser Reihenfolge bestimmt: manuelle Wahl, erkanntes Sim-Fahrzeug, Ersatzfahrzeug, erstes Fahrzeug der Liste. Wechselt es, passen sich Stärke und Frequenz ohne erneutes Kopieren an.</value>
+    <value>Hinweis: Das aktive Fahrzeug wird in dieser Reihenfolge bestimmt: manuelle Wahl, erkanntes Sim-Fahrzeug, Ersatzfahrzeug, erstes Fahrzeug der Liste. Wechselt es, passen sich die Effekte automatisch an.</value>
   </data>
 
   <!-- Page 2: diagnostics -->
@@ -419,7 +474,7 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
     <value>Unbenannter Motor</value>
   </data>
   <data name="Engine_StandardClass" xml:space="preserve">
-    <value>Standard (100 %)</value>
+    <value>Standard (50 %)</value>
   </data>
   <data name="Class_Unnamed" xml:space="preserve">
     <value>Unbenannte Klasse</value>
@@ -455,13 +510,13 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
     <value>kein Motor (Standardmotor)</value>
   </data>
   <data name="Choice_NoClass" xml:space="preserve">
-    <value>keine Klasse (Gain 100 %)</value>
+    <value>keine Klasse (Gain 50 %)</value>
   </data>
   <data name="Choice_ManualAuto" xml:space="preserve">
     <value>automatisch</value>
   </data>
   <data name="Choice_FallbackFirst" xml:space="preserve">
-    <value>erstes Fahrzeug der Liste</value>
+    <value>zuerst angelegtes Fahrzeug</value>
   </data>
   <data name="Default_VehicleName" xml:space="preserve">
     <value>Neues Fahrzeug</value>
@@ -516,6 +571,9 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
   <data name="Default_Class_road" xml:space="preserve">
     <value>Straße</value>
   </data>
+  <data name="Default_Class_track" xml:space="preserve">
+    <value>Tracktool</value>
+  </data>
   <data name="Default_Class_race" xml:space="preserve">
     <value>Rennwagen</value>
   </data>
@@ -524,9 +582,6 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
   </data>
 
   <!-- Status and save messages -->
-  <data name="Status_CopyNone" xml:space="preserve">
-    <value>Noch nichts kopiert.</value>
-  </data>
   <data name="Status_AutoSaveActive" xml:space="preserve">
     <value>Auto-Speichern aktiv.</value>
   </data>
@@ -572,21 +627,6 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
   <data name="Status_ClassRemoveFailed" xml:space="preserve">
     <value>Klasse konnte nicht entfernt werden: {error}</value>
   </data>
-  <data name="Status_CopyGenerateFailed" xml:space="preserve">
-    <value>Formel konnte nicht erzeugt werden: {error}</value>
-  </data>
-  <data name="Copy_Label_Gain" xml:space="preserve">
-    <value>Gain-Formel</value>
-  </data>
-  <data name="Copy_Label_Frequency" xml:space="preserve">
-    <value>Frequenz-Formel</value>
-  </data>
-  <data name="Status_CopySuccess" xml:space="preserve">
-    <value>{label} in die Zwischenablage kopiert ({chars} Zeichen, Stand {time}).</value>
-  </data>
-  <data name="Status_CopyFailed" xml:space="preserve">
-    <value>{label} konnte nicht in die Zwischenablage kopiert werden (Zwischenablage belegt oder blockiert?). Bitte erneut versuchen.</value>
-  </data>
 
   <!-- Delete confirmations -->
   <data name="Dialog_ThisVehicle" xml:space="preserve">
@@ -623,10 +663,10 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
     <value>Klasse entfernen</value>
   </data>
   <data name="Dialog_DeleteClass_UsedOne" xml:space="preserve">
-    <value>{count} Fahrzeug (alle Simulationen gezählt) verwendet diese Klasse. Das Fahrzeug erhält anschließend den Standard-Gain von 100 %.</value>
+    <value>{count} Fahrzeug (alle Simulationen gezählt) verwendet diese Klasse. Das Fahrzeug erhält anschließend den Standard-Gain von 50 %.</value>
   </data>
   <data name="Dialog_DeleteClass_UsedOther" xml:space="preserve">
-    <value>{count} Fahrzeuge (alle Simulationen gezählt) verwenden diese Klasse. Die Fahrzeuge erhalten anschließend den Standard-Gain von 100 %.</value>
+    <value>{count} Fahrzeuge (alle Simulationen gezählt) verwenden diese Klasse. Die Fahrzeuge erhalten anschließend den Standard-Gain von 50 %.</value>
   </data>
 
   <!-- Live display and diagnostics -->
@@ -658,7 +698,7 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
     <value>Aktiv: {vehicle}{idPart} → {engine} → {className} (Gain {gain} %)</value>
   </data>
   <data name="Status_ActiveNoVehicle" xml:space="preserve">
-    <value>Aktiv: kein Fahrzeug zugeordnet → {engine} → Standard (Gain 100 %)</value>
+    <value>Aktiv: kein Fahrzeug zugeordnet → {engine} → Standard (Gain 50 %)</value>
   </data>
   <data name="Status_ActiveDetail" xml:space="preserve">
     <value>Quelle: {source} · Zylinder {cyl} · Bauform {layout} · Unruhe {rough} · Leerlauf {idle} RPM · Max {maxRpm} RPM · Bereich {rangeMin}–{rangeMax} Hz</value>
@@ -670,9 +710,9 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
     <value>Für die aktive Simulation ist kein Fahrzeug vorhanden. Lege auf der Registerkarte „Fahrzeuge“ eines an oder starte in deiner Sim ein Rennen. Das Fahrzeug wird automatisch erkannt und eingetragen.</value>
   </data>
   <data name="Status_RangePreview" xml:space="preserve">
-    <value>Wirksam: {min} – {max} Hz (Spanne {span} Hz).</value>
+    <value>Wirksam: Engine Vibration {min}–{max} Hz · Engine Start {startMin}–{startMax} Hz</value>
   </data>
   <data name="Status_RangeWarning" xml:space="preserve">
-    <value>Hinweis: Die Einstellungen verlassen den empfohlenen Bereich für Shaker von 20–80 Hz. Die Formeln begrenzen die Ausgabe trotzdem auf {min}–{max} Hz.</value>
+    <value>Hinweis: {effect} liegt außerhalb des empfohlenen Shaker-Bereichs von 20–80 Hz. Die Formel begrenzt die Ausgabe weiterhin auf {min}–{max} Hz.</value>
   </data>
 </root>

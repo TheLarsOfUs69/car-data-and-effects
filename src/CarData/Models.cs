@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.Serialization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
@@ -362,44 +363,142 @@ namespace User.CarDataPlugin
     {
         private double _frequencyMinHz = EngineModel.DefaultMinHz;
         private double _frequencyMaxHz = EngineModel.DefaultMaxHz;
+        private double _engineStartMinHz = EngineModel.DefaultStartMinHz;
+        private double _engineStartMaxHz = EngineModel.DefaultStartMaxHz;
+        private bool _loading;
 
         /// <summary>
-        /// Lower frequency limit in Hz. Clamped so that a distance of at least
+        /// Lower frequency limit of the engine vibration in Hz. Clamped so that a distance of at least
         /// <see cref="EngineModel.MinRangeGapHz"/> Hz to the upper limit always remains.
         /// </summary>
         public double FrequencyMinHz
         {
             get { return _frequencyMinHz; }
-            set
-            {
-                var rounded = Math.Round(value, 1);
-                if (double.IsNaN(rounded) || double.IsInfinity(rounded)) { rounded = _frequencyMinHz; }
-                var v = EngineModel.Clamp(rounded, EngineModel.AbsoluteMinHz, Math.Max(EngineModel.AbsoluteMinHz, _frequencyMaxHz - EngineModel.MinRangeGapHz));
-                SetClamped(ref _frequencyMinHz, v, value);
-            }
+            set { SetMin(ref _frequencyMinHz, _frequencyMaxHz, value); }
         }
 
-        /// <summary>Upper frequency limit in Hz (at least <see cref="EngineModel.MinRangeGapHz"/> Hz above the lower limit).</summary>
+        /// <summary>Upper frequency limit of the engine vibration in Hz (at least <see cref="EngineModel.MinRangeGapHz"/> Hz above the lower limit).</summary>
         public double FrequencyMaxHz
         {
             get { return _frequencyMaxHz; }
-            set
-            {
-                var rounded = Math.Round(value, 1);
-                if (double.IsNaN(rounded) || double.IsInfinity(rounded)) { rounded = _frequencyMaxHz; }
-                var v = EngineModel.Clamp(rounded, Math.Min(EngineModel.AbsoluteMaxHz, _frequencyMinHz + EngineModel.MinRangeGapHz), EngineModel.AbsoluteMaxHz);
-                SetClamped(ref _frequencyMaxHz, v, value);
-            }
+            set { SetMax(ref _frequencyMaxHz, _frequencyMinHz, value); }
         }
 
-        /// <summary>Sets the frequency range without the individual clamping of the setters (for valid values from file/defaults).</summary>
+        /// <summary>Lower frequency limit of the engine start in Hz, same rules as for the engine vibration.</summary>
+        public double EngineStartMinHz
+        {
+            get { return _engineStartMinHz; }
+            set { SetMin(ref _engineStartMinHz, _engineStartMaxHz, value); }
+        }
+
+        /// <summary>Upper frequency limit of the engine start in Hz, same rules as for the engine vibration.</summary>
+        public double EngineStartMaxHz
+        {
+            get { return _engineStartMaxHz; }
+            set { SetMax(ref _engineStartMaxHz, _engineStartMinHz, value); }
+        }
+
+        /// <summary>Sets the range of the engine vibration without the individual clamping of the setters (for valid values from file/defaults).</summary>
         public void SetFrequencyRange(double min, double max)
         {
-            var range = EngineModel.NormalizeRange(min, max);
+            var range = EngineModel.NormalizeRange(min, max, EngineModel.DefaultMinHz, EngineModel.DefaultMaxHz);
             _frequencyMinHz = range[0];
             _frequencyMaxHz = range[1];
             Raise(nameof(FrequencyMinHz));
             Raise(nameof(FrequencyMaxHz));
+        }
+
+        /// <summary>Sets the range of the engine start, see <see cref="SetFrequencyRange"/>.</summary>
+        public void SetEngineStartRange(double min, double max)
+        {
+            var range = EngineModel.NormalizeRange(min, max, EngineModel.DefaultStartMinHz, EngineModel.DefaultStartMaxHz);
+            _engineStartMinHz = range[0];
+            _engineStartMaxHz = range[1];
+            Raise(nameof(EngineStartMinHz));
+            Raise(nameof(EngineStartMaxHz));
+        }
+
+        // The values of a file arrive one after the other. Clamping each of them against the default of the other limit
+        // would change valid ranges such as 85-110 Hz, so they are only checked as pairs at the end.
+        [OnDeserializing]
+        internal void OnDeserializing(StreamingContext context) { _loading = true; }
+
+        [OnDeserialized]
+        internal void OnDeserialized(StreamingContext context)
+        {
+            _loading = false;
+            SetFrequencyRange(_frequencyMinHz, _frequencyMaxHz);
+            SetEngineStartRange(_engineStartMinHz, _engineStartMaxHz);
+        }
+
+        private void SetMin(ref double field, double max, double value, [CallerMemberName] string propertyName = null)
+        {
+            if (_loading) { field = value; return; }
+            var rounded = Math.Round(value, 1);
+            if (double.IsNaN(rounded) || double.IsInfinity(rounded)) { rounded = field; }
+            var v = EngineModel.Clamp(rounded, EngineModel.AbsoluteMinHz, Math.Max(EngineModel.AbsoluteMinHz, max - EngineModel.MinRangeGapHz));
+            SetClamped(ref field, v, value, propertyName);
+        }
+
+        private void SetMax(ref double field, double min, double value, [CallerMemberName] string propertyName = null)
+        {
+            if (_loading) { field = value; return; }
+            var rounded = Math.Round(value, 1);
+            if (double.IsNaN(rounded) || double.IsInfinity(rounded)) { rounded = field; }
+            var v = EngineModel.Clamp(rounded, Math.Min(EngineModel.AbsoluteMaxHz, min + EngineModel.MinRangeGapHz), EngineModel.AbsoluteMaxHz);
+            SetClamped(ref field, v, value, propertyName);
+        }
+    }
+
+    public enum VehicleColumn { Id, Name, Engine, IdleRpm, MaxRpm, CarClass }
+
+    /// <summary>
+    /// Order of the vehicle table. It only affects the display: the first vehicle of the stored list is the last fallback,
+    /// so sorting the list itself could change the active vehicle.
+    /// </summary>
+    public sealed class VehicleSort
+    {
+        public VehicleColumn Column { get; private set; } = VehicleColumn.Name;
+        public bool Descending { get; private set; }
+
+        /// <summary>A new column starts ascending, the same column again reverses the direction.</summary>
+        public void Click(VehicleColumn column)
+        {
+            Descending = column == Column && !Descending;
+            Column = column;
+        }
+
+        /// <summary>
+        /// Compares two vehicles. Equal values are always ordered by name A-Z, regardless of the direction, and vehicles
+        /// without an engine or class are always last. The names are those shown in the drop-down lists.
+        /// </summary>
+        public int Compare(Vehicle a, Vehicle b, Func<Vehicle, string> engineName, Func<Vehicle, string> className)
+        {
+            int result;
+            switch (Column)
+            {
+                case VehicleColumn.Id: result = Direct(Text(a.Id, b.Id)); break;
+                case VehicleColumn.Engine: result = EmptyLast(engineName(a), engineName(b)); break;
+                case VehicleColumn.IdleRpm: result = Direct(a.IdleRpm.CompareTo(b.IdleRpm)); break;
+                case VehicleColumn.MaxRpm: result = Direct(a.MaxRpm.CompareTo(b.MaxRpm)); break;
+                case VehicleColumn.CarClass: result = EmptyLast(className(a), className(b)); break;
+                default: result = Direct(Text(a.Name, b.Name)); break;
+            }
+            return result != 0 ? result : Text(a.Name, b.Name);
+        }
+
+        private int Direct(int result) { return Descending ? -result : result; }
+
+        private int EmptyLast(string a, string b)
+        {
+            var emptyA = string.IsNullOrWhiteSpace(a);
+            var emptyB = string.IsNullOrWhiteSpace(b);
+            return emptyA || emptyB ? emptyA.CompareTo(emptyB) : Direct(Text(a, b));
+        }
+
+        private static int Text(string a, string b)
+        {
+            return string.Compare((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.CurrentCultureIgnoreCase);
         }
     }
 
@@ -439,6 +538,8 @@ namespace User.CarDataPlugin
 
         public double FrequencyMinHz { get; set; }
         public double FrequencyMaxHz { get; set; }
+        public double EngineStartMinHz { get; set; }
+        public double EngineStartMaxHz { get; set; }
     }
 
     /// <summary>
@@ -463,7 +564,7 @@ namespace User.CarDataPlugin
         /// <summary>Addition on overrun; electric 0.</summary>
         public double GainOverrun { get; set; }
         public bool IsElectric { get; set; }
-        public double ClassGainPercent { get; set; } = 100;
+        public double ClassGainPercent { get; set; } = EngineModel.NoClassGainPercent;
 
         public bool HasVehicle { get; set; }
         public bool HasEnginePreset { get; set; }
@@ -608,21 +709,25 @@ namespace User.CarDataPlugin
         public const double FallbackMaxRpmEv = 16000;
         public const double DefaultMinHz = 20.0;
         public const double DefaultMaxHz = 80.0;
+        public const double DefaultStartMinHz = 30.0;
+        public const double DefaultStartMaxHz = 70.0;
         public const double AbsoluteMinHz = 10.0;
         public const double AbsoluteMaxHz = 120.0;
         public const double MinRangeGapHz = 2.0;
         public const double MinGainPercent = 0.0;
         public const double MaxGainPercent = 200.0;
+        /// <summary>Class gain for vehicles without a class and if there is no vehicle.</summary>
+        public const double NoClassGainPercent = 50.0;
         public const int MaxCylinders = 24;
         public const int MaxRpmLimit = 30000;
         public const double DefaultRoughness = 1.0;
         public const double MaxRoughness = 2.0;
-        public const double DefaultGainIdle = 20;
-        public const double DefaultGainMaxRpm = 68;
+        public const double DefaultGainIdle = 50;
+        public const double DefaultGainMaxRpm = 70;
         public const double DefaultGainIdleEv = 5;
         public const double DefaultGainMaxRpmEv = 30;
-        public const double DefaultGainLoad = 24;
-        public const double DefaultGainOverrun = 18;
+        public const double DefaultGainLoad = 0;
+        public const double DefaultGainOverrun = 20;
         public const double MinPlausibleMaxRpm = 500;
         public const double IdleMinPlausibleRpm = 300;
         public const double IdleMaxShare = 0.40;
@@ -773,10 +878,8 @@ namespace User.CarDataPlugin
         }
 
         /// <summary>Validates the frequency range; returns {min, max}.</summary>
-        public static double[] NormalizeRange(double min, double max)
+        public static double[] NormalizeRange(double min, double max, double defMin, double defMax)
         {
-            var defMin = DefaultMinHz;
-            var defMax = DefaultMaxHz;
             if (double.IsNaN(min) || double.IsInfinity(min)) { min = defMin; }
             if (double.IsNaN(max) || double.IsInfinity(max)) { max = defMax; }
             // First round to 0.1 Hz, then clamp and round again
@@ -807,19 +910,19 @@ namespace User.CarDataPlugin
         {
             return new List<EnginePreset>
             {
-                new EnginePreset { Id = "i3", Name = Loc.T("Default_Engine_i3"), Cylinders = 3, Layout = "I" },
-                new EnginePreset { Id = "i4", Name = Loc.T("Default_Engine_i4"), Cylinders = 4, Layout = "I" },
-                new EnginePreset { Id = "i5", Name = Loc.T("Default_Engine_i5"), Cylinders = 5, Layout = "I" },
-                new EnginePreset { Id = "i6", Name = Loc.T("Default_Engine_i6"), Cylinders = 6, Layout = "I" },
-                new EnginePreset { Id = "v6", Name = Loc.T("Default_Engine_v6"), Cylinders = 6, Layout = "V" },
-                new EnginePreset { Id = "v8", Name = Loc.T("Default_Engine_v8"), Cylinders = 8, Layout = "V" },
-                new EnginePreset { Id = "v10", Name = Loc.T("Default_Engine_v10"), Cylinders = 10, Layout = "V" },
-                new EnginePreset { Id = "v12", Name = Loc.T("Default_Engine_v12"), Cylinders = 12, Layout = "V" },
-                new EnginePreset { Id = "w12", Name = Loc.T("Default_Engine_w12"), Cylinders = 12, Layout = "W" },
-                new EnginePreset { Id = "w16", Name = Loc.T("Default_Engine_w16"), Cylinders = 16, Layout = "W" },
-                new EnginePreset { Id = "b4", Name = Loc.T("Default_Engine_b4"), Cylinders = 4, Layout = "B" },
-                new EnginePreset { Id = "b6", Name = Loc.T("Default_Engine_b6"), Cylinders = 6, Layout = "B" },
-                new EnginePreset { Id = "ev", Name = Loc.T("Default_Engine_ev"), Cylinders = 0, Layout = "E" }
+                new EnginePreset { Id = "i3", Name = Loc.T("Default_Engine_i3"), Cylinders = 3, Layout = "I", GainIdle = 20, GainMaxRpm = 70 },
+                new EnginePreset { Id = "i4", Name = Loc.T("Default_Engine_i4"), Cylinders = 4, Layout = "I", GainIdle = 80, GainMaxRpm = 70 },
+                new EnginePreset { Id = "i5", Name = Loc.T("Default_Engine_i5"), Cylinders = 5, Layout = "I", GainIdle = 70, GainMaxRpm = 70 },
+                new EnginePreset { Id = "i6", Name = Loc.T("Default_Engine_i6"), Cylinders = 6, Layout = "I", GainIdle = 25, GainMaxRpm = 80 },
+                new EnginePreset { Id = "v6", Name = Loc.T("Default_Engine_v6"), Cylinders = 6, Layout = "V", GainIdle = 50, GainMaxRpm = 70 },
+                new EnginePreset { Id = "v8", Name = Loc.T("Default_Engine_v8"), Cylinders = 8, Layout = "V", GainIdle = 35, GainMaxRpm = 80 },
+                new EnginePreset { Id = "v10", Name = Loc.T("Default_Engine_v10"), Cylinders = 10, Layout = "V", GainIdle = 20, GainMaxRpm = 70 },
+                new EnginePreset { Id = "v12", Name = Loc.T("Default_Engine_v12"), Cylinders = 12, Layout = "V", GainIdle = 10, GainMaxRpm = 60 },
+                new EnginePreset { Id = "w12", Name = Loc.T("Default_Engine_w12"), Cylinders = 12, Layout = "W", GainIdle = 20, GainMaxRpm = 70 },
+                new EnginePreset { Id = "w16", Name = Loc.T("Default_Engine_w16"), Cylinders = 16, Layout = "W", GainIdle = 20, GainMaxRpm = 70 },
+                new EnginePreset { Id = "b4", Name = Loc.T("Default_Engine_b4"), Cylinders = 4, Layout = "B", GainIdle = 20, GainMaxRpm = 70 },
+                new EnginePreset { Id = "b6", Name = Loc.T("Default_Engine_b6"), Cylinders = 6, Layout = "B", GainIdle = 50, GainMaxRpm = 60 },
+                new EnginePreset { Id = "ev", Name = Loc.T("Default_Engine_ev"), Cylinders = 0, Layout = "E", GainLoad = 24, GainOverrun = 18 }
             };
         }
 
@@ -827,9 +930,10 @@ namespace User.CarDataPlugin
         {
             return new List<CarClass>
             {
-                new CarClass { Id = "road", Name = Loc.T("Default_Class_road"), Gain = 80 },
-                new CarClass { Id = "race", Name = Loc.T("Default_Class_race"), Gain = 100 },
-                new CarClass { Id = "formula", Name = Loc.T("Default_Class_formula"), Gain = 110 }
+                new CarClass { Id = "road", Name = Loc.T("Default_Class_road"), Gain = 50 },
+                new CarClass { Id = "track", Name = Loc.T("Default_Class_track"), Gain = 60 },
+                new CarClass { Id = "race", Name = Loc.T("Default_Class_race"), Gain = 90 },
+                new CarClass { Id = "formula", Name = Loc.T("Default_Class_formula"), Gain = 100 }
             };
         }
 

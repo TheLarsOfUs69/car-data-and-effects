@@ -16,8 +16,8 @@ namespace User.CarDataPlugin
     /// <summary>
     /// SimHub plugin "Car Data & Effects":
     /// manages vehicles, engine presets and vehicle classes (saved automatically in its own JSON files),
-    /// exposes the fully computed engine data as individual CarData.* properties and provides the
-    /// two JavaScript formulas (gain and frequency) for a ShakeIt custom effect via the clipboard.
+    /// exposes the fully computed engine data as individual CarData.* properties and sets up
+    /// the effects in ShakeIt, whose strength follows the class gain of the active vehicle.
     /// </summary>
     [PluginDescription("Vehicle and engine data for realistic engine vibrations in a ShakeIt custom effect")]
     [PluginAuthor("Lars")]
@@ -112,6 +112,8 @@ namespace User.CarDataPlugin
 
         public ObservableCollection<EnginePreset> Engines { get { return _engines; } }
         public ObservableCollection<CarClass> Classes { get { return _classes; } }
+        /// <summary>Order of the vehicle table; kept until SimHub is closed.</summary>
+        public VehicleSort VehicleSort { get; } = new VehicleSort();
         public PluginSettings Settings { get { return _settings; } }
 
         /// <summary>Most recently resolved data of the active vehicle.</summary>
@@ -306,7 +308,7 @@ namespace User.CarDataPlugin
 
         private void AttachProperties()
         {
-            // Fully computed engine data: basis of the two ShakeIt formulas, free to use in other effects
+            // Fully computed engine data: basis of the engine vibration formulas, free to use in other effects
             this.AttachDelegate("ActiveCylinders", () => _active.Cylinders);
             this.AttachDelegate("ActiveLayout", () => _active.Layout);
             this.AttachDelegate("ActiveIsElectric", () => _active.IsElectric);
@@ -327,9 +329,11 @@ namespace User.CarDataPlugin
             this.AttachDelegate("ActiveClassName", () => _active.ClassName);
             this.AttachDelegate("ActiveSource", () => _active.Source);
 
-            // Frequency range (page 2)
+            // Frequency ranges of engine vibration and engine start (page 2)
             this.AttachDelegate("FrequencyMinHz", () => _settings.FrequencyMinHz);
             this.AttachDelegate("FrequencyMaxHz", () => _settings.FrequencyMaxHz);
+            this.AttachDelegate("EngineStartMinHz", () => _settings.EngineStartMinHz);
+            this.AttachDelegate("EngineStartMaxHz", () => _settings.EngineStartMaxHz);
 
             // Live information from the game
             this.AttachDelegate("GameRunning", () => _gameRunning);
@@ -339,18 +343,47 @@ namespace User.CarDataPlugin
             this.AttachDelegate("GameMaxRpm", () => _liveMaxRpm);
         }
 
-        // ---------- Formulas ----------
+        // ---------- Effects in ShakeIt ----------
 
-        /// <summary>Returns the gain formula (result 0..100).</summary>
-        public string GetGainScript()
+        /// <summary>State of the current ShakeIt profile; "not available" if SimHub no longer provides the expected classes.</summary>
+        public ShakeItStatus GetShakeItStatus()
         {
-            return FormulaGenerator.BuildGainScript();
+            try { return ShakeItEffects.GetStatus(ShakeItEffects.GetSettings(PluginManager)); }
+            catch (Exception ex)
+            {
+                LogErrorThrottled("ShakeIt status: " + ex.Message);
+                return new ShakeItStatus();
+            }
         }
 
-        /// <summary>Returns the frequency formula (result in Hz).</summary>
-        public string GetFrequencyScript()
+        /// <summary>Sets up the effect in the current ShakeIt profile. Throws if that is not possible.</summary>
+        public EffectSetupResult SetUpEffect(EffectKind kind)
         {
-            return FormulaGenerator.BuildFrequencyScript();
+            try
+            {
+                var result = ShakeItEffects.Setup(ShakeItEffects.GetSettings(PluginManager), kind, _active.ClassGainPercent, Path.Combine(GetStorageDirectory(), "CarData.ProfileBackups"));
+                LogInfo("Effect " + kind + " in ShakeIt: " + result);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                LogError("Effect " + kind + " could not be set up: " + ex);
+                throw;
+            }
+        }
+
+        /// <summary>Sets the ShakeIt group to the class gain; switches to the UI thread if necessary.</summary>
+        private void ApplyClassGain()
+        {
+            if (!_initialized) { return; }
+            var app = System.Windows.Application.Current;
+            if (app != null && !app.Dispatcher.CheckAccess())
+            {
+                app.Dispatcher.BeginInvoke(new Action(ApplyClassGain));
+                return;
+            }
+            try { ShakeItEffects.ApplyClassGain(ShakeItEffects.GetSettings(PluginManager), _active.ClassGainPercent); }
+            catch (Exception ex) { LogErrorThrottled("Class gain in ShakeIt: " + ex.Message); }
         }
 
         // ---------- Loading / saving ----------
@@ -426,8 +459,8 @@ namespace User.CarDataPlugin
                 missing |= DataPart.Settings;
                 loadedSettings = new PluginSettings();
             }
-            var range = EngineModel.NormalizeRange(loadedSettings.FrequencyMinHz, loadedSettings.FrequencyMaxHz);
-            _settings.SetFrequencyRange(range[0], range[1]);
+            _settings.SetFrequencyRange(loadedSettings.FrequencyMinHz, loadedSettings.FrequencyMaxHz);
+            _settings.SetEngineStartRange(loadedSettings.EngineStartMinHz, loadedSettings.EngineStartMaxHz);
 
             var engineStore = ReadStore<EngineStore>(StoreEngines);
             _engines.Clear();
@@ -633,6 +666,7 @@ namespace User.CarDataPlugin
                 _resolutionDirty = false;
                 ResolveLocked();
             }
+            ApplyClassGain();
         }
 
         private void ResolveLocked()
@@ -658,7 +692,7 @@ namespace User.CarDataPlugin
                 HasClass = cls != null,
                 ClassId = cls != null ? (cls.Id ?? "") : "",
                 ClassName = cls != null ? DisplayName(cls.Name, cls.Id, Loc.T("Class_Unnamed")) : Loc.T("Engine_StandardClass"),
-                ClassGainPercent = cls != null ? cls.Gain : 100,
+                ClassGainPercent = cls != null ? cls.Gain : EngineModel.NoClassGainPercent,
                 Source = source,
                 IsElectric = electric,
                 Cylinders = engine.Cylinders,
@@ -1088,7 +1122,7 @@ namespace User.CarDataPlugin
                 {
                     var dispatcher = System.Windows.Application.Current != null ? System.Windows.Application.Current.Dispatcher : Dispatcher.CurrentDispatcher;
                     _carWatchTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background,
-                        delegate { Loc.RefreshLanguage(); RefreshSimulation(); CheckForNewCar(); }, dispatcher);
+                        delegate { Loc.RefreshLanguage(); RefreshSimulation(); CheckForNewCar(); ApplyClassGain(); }, dispatcher);
                 }
                 _carWatchTimer.Start();
             }
@@ -1184,6 +1218,11 @@ namespace User.CarDataPlugin
             _settings.SetFrequencyRange(EngineModel.DefaultMinHz, EngineModel.DefaultMaxHz);
         }
 
+        public void ResetEngineStartRange()
+        {
+            _settings.SetEngineStartRange(EngineModel.DefaultStartMinHz, EngineModel.DefaultStartMaxHz);
+        }
+
         // ---------- Display/diagnostic data for the UI ----------
 
         public UiState GetUiState()
@@ -1222,7 +1261,9 @@ namespace User.CarDataPlugin
                     ActiveIdleRpm = d.IdleRpm,
                     ActiveMaxRpm = d.MaxRpm,
                     FrequencyMinHz = _settings.FrequencyMinHz,
-                    FrequencyMaxHz = _settings.FrequencyMaxHz
+                    FrequencyMaxHz = _settings.FrequencyMaxHz,
+                    EngineStartMinHz = _settings.EngineStartMinHz,
+                    EngineStartMaxHz = _settings.EngineStartMaxHz
                 };
             }
         }

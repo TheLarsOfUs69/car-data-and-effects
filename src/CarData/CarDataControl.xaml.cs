@@ -6,8 +6,6 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -21,7 +19,8 @@ namespace User.CarDataPlugin
     /// <summary>
     /// Settings UI of the plugin:
     /// Page 1: vehicles, engine presets, classes (auto-save).
-    /// Page 2: frequency range and the two copy buttons for the ShakeIt formulas.
+    /// Page 2: frequency range and the effects in ShakeIt.
+    /// Page 3: current values of all properties.
     /// </summary>
     public partial class CarDataControl : UserControl, INotifyPropertyChanged
     {
@@ -47,13 +46,16 @@ namespace User.CarDataPlugin
         private string _otherSimText = "";
         private string _rangePreviewText = "";
         private string _rangeWarningText = "";
-        private string _copyStatusText = "";
+        private bool _appendNewVehicle;
+        private string _profileText = "";
+        private string _groupText = "";
+        private string _effectStatusText = "";
         private string _saveStatusText = "";
         private string _activePropertiesText = "";
 
         // Latest status messages as text factories so that they are rebuilt after a language change.
         private Func<string> _saveStatusFactory;
-        private Func<string> _copyStatusFactory;
+        private Func<string> _effectStatusFactory;
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -71,27 +73,42 @@ namespace User.CarDataPlugin
             set { ShowList(value); }
         }
 
+        /// <summary>Vehicles of the displayed list in the order of the table.</summary>
+        public ObservableCollection<Vehicle> VehicleRows { get; private set; }
+        /// <summary>Arrow in the header of each column, empty for the columns that are not sorted.</summary>
+        public Dictionary<string, string> SortMarks { get; private set; }
+
         public ObservableCollection<Choice> EngineChoices { get; private set; }
         public ObservableCollection<Choice> ClassChoices { get; private set; }
         public ObservableCollection<Choice> LayoutChoices { get; private set; }
         public ObservableCollection<Choice> ManualChoices { get; private set; }
         public ObservableCollection<Choice> FallbackChoices { get; private set; }
+        public List<EffectRow> EffectRows { get; private set; }
 
         public CarDataControl(CarData plugin)
         {
             _plugin = plugin ?? throw new ArgumentNullException(nameof(plugin));
             _displayedList = _plugin.ActiveList;
 
-            _copyStatusFactory = () => Loc.T("Status_CopyNone");
-            _copyStatusText = _copyStatusFactory();
             _saveStatusFactory = () => Loc.T("Status_AutoSaveActive");
             _saveStatusText = _saveStatusFactory();
 
+            VehicleRows = new ObservableCollection<Vehicle>();
             EngineChoices = new ObservableCollection<Choice>();
             ClassChoices = new ObservableCollection<Choice>();
             ManualChoices = new ObservableCollection<Choice>();
             FallbackChoices = new ObservableCollection<Choice>();
             LayoutChoices = new ObservableCollection<Choice>(EngineModel.Layouts.Select(x => new Choice { Id = x, Name = x }));
+
+            EffectRows = new List<EffectRow>
+            {
+                new EffectRow(EffectKind.EngineVibration, "Effect_Engine"),
+                new EffectRow(EffectKind.EngineStart, "Effect_Start"),
+                new EffectRow(EffectKind.FuelPump, "Effect_Pump"),
+                new EffectRow(EffectKind.RoadVibration, "Effect_Road"),
+                new EffectRow(EffectKind.Curbs, "Effect_Curbs"),
+                new EffectRow(EffectKind.GearShift, "Effect_Gear")
+            };
 
             InitializeComponent();
 
@@ -115,7 +132,9 @@ namespace User.CarDataPlugin
         public string OtherSimText { get { return _otherSimText; } private set { SetText(ref _otherSimText, value); } }
         public string RangePreviewText { get { return _rangePreviewText; } private set { SetText(ref _rangePreviewText, value); } }
         public string RangeWarningText { get { return _rangeWarningText; } private set { SetText(ref _rangeWarningText, value); } }
-        public string CopyStatusText { get { return _copyStatusText; } private set { SetText(ref _copyStatusText, value); } }
+        public string ProfileText { get { return _profileText; } private set { SetText(ref _profileText, value); } }
+        public string GroupText { get { return _groupText; } private set { SetText(ref _groupText, value); } }
+        public string EffectStatusText { get { return _effectStatusText; } private set { SetText(ref _effectStatusText, value); } }
         public string SaveStatusText { get { return _saveStatusText; } private set { SetText(ref _saveStatusText, value); } }
         public string ActivePropertiesText { get { return _activePropertiesText; } private set { SetText(ref _activePropertiesText, value); } }
 
@@ -140,10 +159,10 @@ namespace User.CarDataPlugin
             SaveStatusText = factory != null ? factory() : "";
         }
 
-        private void SetCopyStatus(Func<string> factory)
+        private void SetEffectStatus(Func<string> factory)
         {
-            _copyStatusFactory = factory;
-            CopyStatusText = factory != null ? factory() : "";
+            _effectStatusFactory = factory;
+            EffectStatusText = factory != null ? factory() : "";
         }
 
         // ---------- Loading / unloading the UI ----------
@@ -156,6 +175,7 @@ namespace User.CarDataPlugin
             SyncEngineChoices();
             SyncClassChoices();
             SyncVehicleChoices();
+            SortVehicleRows();
             RefreshLiveUi();
             _liveTimer.Start();
         }
@@ -228,6 +248,7 @@ namespace User.CarDataPlugin
             _displayedList = list;
             if (_hooked) { SyncItemSubscriptions(); }
             SyncVehicleChoices();
+            SortVehicleRows();
             Raise(nameof(DisplayedList));
             RebindSelection(ManualVehicleCombo, "DisplayedList.ManualVehicleId");
             RebindSelection(FallbackVehicleCombo, "DisplayedList.FallbackVehicleId");
@@ -292,6 +313,7 @@ namespace User.CarDataPlugin
         private void Vehicles_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
             SyncItemSubscriptions();
+            SyncVehicleRows();
             SyncVehicleChoices();
             HandleEdit(DataPart.Vehicles);
         }
@@ -539,6 +561,13 @@ namespace User.CarDataPlugin
                 c.Id = v.Id ?? "";
                 c.Name = VehicleChoiceName(v);
             }
+            // A-Z below the first entry; moving keeps the selection
+            var sorted = list.Skip(1).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            for (var i = 0; i < sorted.Count; i++)
+            {
+                var from = list.IndexOf(sorted[i]);
+                if (from != i + 1) { list.Move(from, i + 1); }
+            }
         }
 
         // ---------- Drop-down list events ----------
@@ -641,13 +670,63 @@ namespace User.CarDataPlugin
             e.Handled = true;
         }
 
+        // ---------- Order of the vehicle table ----------
+
+        private void SortVehicles_Click(object sender, RoutedEventArgs e)
+        {
+            _plugin.VehicleSort.Click((VehicleColumn)Enum.Parse(typeof(VehicleColumn), (string)((FrameworkElement)sender).Tag));
+            SortVehicleRows();
+        }
+
+        /// <summary>Rebuilds the table in the selected order. Not called while editing, so that no row jumps away.</summary>
+        private void SortVehicleRows()
+        {
+            var rows = _displayedList.Vehicles.ToList();
+            rows.Sort(CompareVehicles);
+            if (!rows.SequenceEqual(VehicleRows))
+            {
+                VehicleRows.Clear();
+                foreach (var v in rows) { VehicleRows.Add(v); }
+            }
+            var sort = _plugin.VehicleSort;
+            SortMarks = Enum.GetValues(typeof(VehicleColumn)).Cast<VehicleColumn>()
+                .ToDictionary(x => x.ToString(), x => x != sort.Column ? "" : sort.Descending ? "▼" : "▲");
+            Raise(nameof(SortMarks));
+        }
+
+        /// <summary>Takes over added and removed vehicles without moving the other rows.</summary>
+        private void SyncVehicleRows()
+        {
+            foreach (var v in VehicleRows.Where(x => !_displayedList.Vehicles.Contains(x)).ToList()) { VehicleRows.Remove(v); }
+            foreach (var v in _displayedList.Vehicles.Where(x => !VehicleRows.Contains(x)).ToList())
+            {
+                var next = _appendNewVehicle ? null : VehicleRows.FirstOrDefault(x => CompareVehicles(x, v) > 0);
+                VehicleRows.Insert(next != null ? VehicleRows.IndexOf(next) : VehicleRows.Count, v);
+            }
+        }
+
+        private int CompareVehicles(Vehicle a, Vehicle b)
+        {
+            return _plugin.VehicleSort.Compare(a, b, v => ChoiceName(EngineChoices, v.Engine), v => ChoiceName(ClassChoices, v.CarClass));
+        }
+
+        private static string ChoiceName(IEnumerable<Choice> choices, string id)
+        {
+            if (string.IsNullOrEmpty(id)) { return ""; }
+            var choice = choices.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
+            return choice != null ? choice.Name : "";
+        }
+
         // ---------- Buttons page 1: vehicles ----------
 
         private void AddVehicle_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                _plugin.AddVehicle(_displayedList);
+                // At the end, so that the new row can be filled in right below the others.
+                _appendNewVehicle = true;
+                try { _plugin.AddVehicle(_displayedList); }
+                finally { _appendNewVehicle = false; }
                 FlushSave();
                 SetSaveStatus(() => Loc.T("Status_VehicleAdded"));
             }
@@ -808,6 +887,13 @@ namespace User.CarDataPlugin
             RefreshLiveUi();
         }
 
+        private void ResetStartRange_Click(object sender, RoutedEventArgs e)
+        {
+            _plugin.ResetEngineStartRange();
+            FlushSave();
+            RefreshLiveUi();
+        }
+
         // ---------- Language change in SimHub ----------
 
         private void Loc_LanguageChanged(object sender, EventArgs e)
@@ -827,68 +913,44 @@ namespace User.CarDataPlugin
             SyncClassChoices();
             SyncVehicleChoices();
             if (_saveStatusFactory != null) { SaveStatusText = _saveStatusFactory(); }
-            if (_copyStatusFactory != null) { CopyStatusText = _copyStatusFactory(); }
+            if (_effectStatusFactory != null) { EffectStatusText = _effectStatusFactory(); }
             RefreshLiveUi();
         }
 
-        // ---------- Page 2: copy formulas ----------
+        // ---------- Page 2: effects in ShakeIt ----------
 
-        private void CopyGain_Click(object sender, RoutedEventArgs e)
+        private void SetUpEffect_Click(object sender, RoutedEventArgs e)
         {
-            CopyFormula(true);
-        }
-
-        private void CopyFrequency_Click(object sender, RoutedEventArgs e)
-        {
-            CopyFormula(false);
-        }
-
-        private void CopyFormula(bool gain)
-        {
-            string script;
+            var row = (EffectRow)((FrameworkElement)sender).DataContext;
             try
             {
-                script = gain ? _plugin.GetGainScript() : _plugin.GetFrequencyScript();
+                var profile = _plugin.GetShakeItStatus().ProfileName;
+                var key = _plugin.SetUpEffect(row.Kind) == EffectSetupResult.Created ? "Status_EffectCreated" : "Status_EffectUpdated";
+                SetEffectStatus(() => Loc.F(key, "effect", row.Name, "profile", profile));
             }
             catch (Exception ex)
             {
                 var error = ex.Message;
-                SetCopyStatus(() => Loc.F("Status_CopyGenerateFailed", "error", error));
-                return;
+                SetEffectStatus(() => Loc.F("Status_EffectFailed", "effect", row.Name, "error", error));
             }
-
-            var labelKey = gain ? "Copy_Label_Gain" : "Copy_Label_Frequency";
-            var chars = script.Length.ToString("N0", CultureInfo.CurrentCulture);
-            var time = DateTime.Now.ToString("dd.MM.yyyy HH:mm", CultureInfo.CurrentCulture);
-            if (TrySetClipboard(script))
-            {
-                SetCopyStatus(() => Loc.F("Status_CopySuccess", "label", Loc.T(labelKey), "chars", chars, "time", time));
-            }
-            else
-            {
-                SetCopyStatus(() => Loc.F("Status_CopyFailed", "label", Loc.T(labelKey)));
-            }
+            RefreshEffects();
         }
 
-        private static bool TrySetClipboard(string text)
+        private void RefreshEffects()
         {
-            for (var i = 0; i < 6; i++)
+            var s = _plugin.GetShakeItStatus();
+            ProfileText = s.IsAvailable ? Loc.F("Effects_Profile", "profile", s.ProfileName) : Loc.T("Effects_NoProfile");
+            GroupText = !s.IsAvailable ? "" : s.GroupName == null ? Loc.T("Effects_NoGroup")
+                : Loc.F("Effects_Group", "group", s.GroupName, "gain", _plugin.Current.ClassGainPercent.ToString("0.#", CultureInfo.CurrentCulture));
+            foreach (var row in EffectRows)
             {
-                try
-                {
-                    Clipboard.SetDataObject(text, true);
-                    return true;
-                }
-                catch (COMException)
-                {
-                    Thread.Sleep(60);
-                }
-                catch (Exception)
-                {
-                    return false;
-                }
+                EffectState state;
+                if (!s.Effects.TryGetValue(row.Kind, out state)) { state = EffectState.Unavailable; }
+                row.Name = Loc.T(row.NameKey);
+                row.StateText = Loc.T("Effect_State_" + state);
+                row.WarningText = s.Similar.Contains(row.Kind) ? Loc.T("Effects_Similar") : "";
+                row.CanSetUp = state == EffectState.Missing || state == EffectState.Outdated;
             }
-            return false;
         }
 
         // ---------- Live display ----------
@@ -969,22 +1031,19 @@ namespace User.CarDataPlugin
                 ActiveWarningText = "";
             }
 
-            // Frequency range
-            var span = s.FrequencyMaxHz - s.FrequencyMinHz;
+            // Frequency ranges
             RangePreviewText = Loc.F("Status_RangePreview",
                 "min", s.FrequencyMinHz.ToString("0.#", inv),
                 "max", s.FrequencyMaxHz.ToString("0.#", inv),
-                "span", span.ToString("0.#", inv));
-            if (s.FrequencyMinHz < EngineModel.DefaultMinHz || s.FrequencyMaxHz > EngineModel.DefaultMaxHz)
+                "startMin", s.EngineStartMinHz.ToString("0.#", inv),
+                "startMax", s.EngineStartMaxHz.ToString("0.#", inv));
+            RangeWarningText = string.Join(Environment.NewLine, new[]
             {
-                RangeWarningText = Loc.F("Status_RangeWarning",
-                    "min", s.FrequencyMinHz.ToString("0.#", inv),
-                    "max", s.FrequencyMaxHz.ToString("0.#", inv));
-            }
-            else
-            {
-                RangeWarningText = "";
-            }
+                RangeWarning("Effect_Engine", s.FrequencyMinHz, s.FrequencyMaxHz),
+                RangeWarning("Effect_Start", s.EngineStartMinHz, s.EngineStartMaxHz)
+            }.Where(x => x.Length > 0));
+
+            RefreshEffects();
 
             // All properties exposed to SimHub: vehicle, engine and gains, frequency range, live state of the sim
             ActivePropertiesText = string.Join(Environment.NewLine,
@@ -1009,12 +1068,23 @@ namespace User.CarDataPlugin
                 "",
                 PropertyLine("FrequencyMinHz", s.FrequencyMinHz),
                 PropertyLine("FrequencyMaxHz", s.FrequencyMaxHz),
+                PropertyLine("EngineStartMinHz", s.EngineStartMinHz),
+                PropertyLine("EngineStartMaxHz", s.EngineStartMaxHz),
                 "",
                 PropertyLine("GameRunning", s.GameRunning),
                 PropertyLine("GameCarId", s.LiveCarId),
                 PropertyLine("GameCarModel", s.LiveCarModel),
                 PropertyLine("GameCarClass", s.LiveGameClass),
                 PropertyLine("GameMaxRpm", s.LiveMaxRpm));
+        }
+
+        private static string RangeWarning(string effectKey, double min, double max)
+        {
+            if (min >= EngineModel.DefaultMinHz && max <= EngineModel.DefaultMaxHz) { return ""; }
+            return Loc.F("Status_RangeWarning",
+                "effect", Loc.T(effectKey),
+                "min", min.ToString("0.#", CultureInfo.InvariantCulture),
+                "max", max.ToString("0.#", CultureInfo.InvariantCulture));
         }
 
         private static string PropertyLine(string name, object value)
@@ -1047,6 +1117,28 @@ namespace User.CarDataPlugin
             double number;
             return TryParse(value as string, out number) ? number : DependencyProperty.UnsetValue;
         }
+    }
+
+    /// <summary>One effect on page 2: button, state and whether a click would change anything.</summary>
+    public sealed class EffectRow : ObservableModel
+    {
+        private string _name = "";
+        private string _stateText = "";
+        private string _warningText = "";
+        private bool _canSetUp;
+
+        public EffectRow(EffectKind kind, string nameKey)
+        {
+            Kind = kind;
+            NameKey = nameKey;
+        }
+
+        public EffectKind Kind { get; }
+        public string NameKey { get; }
+        public string Name { get { return _name; } set { Set(ref _name, value); } }
+        public string StateText { get { return _stateText; } set { Set(ref _stateText, value); } }
+        public string WarningText { get { return _warningText; } set { Set(ref _warningText, value); } }
+        public bool CanSetUp { get { return _canSetUp; } set { Set(ref _canSetUp, value); } }
     }
 
     /// <summary>Item for the UI's drop-down lists (Id = stored value, Name = display).</summary>

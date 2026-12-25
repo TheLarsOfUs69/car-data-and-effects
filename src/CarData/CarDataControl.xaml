@@ -39,6 +39,31 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
 
+        <!-- Column header that sorts the table: looks like the others, plus an arrow in the sorted column -->
+        <Style x:Key="SortHead" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <!-- Buttons do not inherit the text color of the theme -->
+            <Setter Property="Foreground" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Grid}}" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent">
+                            <DockPanel HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Bottom">
+                                <TextBlock x:Name="Mark" DockPanel.Dock="Right" Text="{Binding CommandParameter, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource Head}" Margin="0,2,3,4" />
+                                <TextBlock x:Name="Caption" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource Head}" />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Caption" Property="Foreground" Value="{DynamicResource AccentColorBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- Input field in a table row -->
         <Style x:Key="CellBox" TargetType="TextBox">
             <Setter Property="Margin" Value="2,1" />
@@ -86,17 +111,16 @@
             <Setter Property="Margin" Value="0,3,0,3" />
         </Style>
 
-        <!-- Uniform button for the two copy actions: fixed size, own template,
-             so that both buttons look exactly the same in every theme (also when focused/hovered). -->
-        <Style x:Key="CopyButton" TargetType="Button">
+        <!-- Button of the effects: fixed size and own template, so that all look the same in every theme. -->
+        <Style x:Key="EffectButton" TargetType="Button">
             <Setter Property="Foreground" Value="White" />
             <Setter Property="Background" Value="{DynamicResource AccentColorBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource AccentColorBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="Width" Value="280" />
-            <Setter Property="Height" Value="38" />
+            <Setter Property="Width" Value="200" />
+            <Setter Property="Height" Value="34" />
             <Setter Property="Padding" Value="12,0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -153,9 +177,6 @@
                             <TextBlock Text="{Binding SaveStatusText}" Style="{StaticResource HintText}" FontStyle="Italic" />
                         </StackPanel>
                     </styles:SHSection>
-
-                    <TextBlock Text="{Binding VersionText, Mode=OneTime}" Style="{StaticResource HintText}"
-                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,20,0" />
 
                     <!-- Sub-tabs: vehicles / engines / classes -->
                     <styles:SHTabControl Grid.Row="1" Margin="0,8,0,0" TabsHorizontalAlignement="Left">
@@ -214,21 +235,23 @@
                                                 <ColumnDefinition Width="160" />
                                                 <ColumnDefinition Width="44" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{loc:Loc UI_Vehicles_Col_Id}" Style="{StaticResource Head}"
-                                                       ToolTip="{loc:Loc UI_Vehicles_Col_Id_Tooltip}" />
-                                            <TextBlock Grid.Column="1" Text="{loc:Loc UI_Vehicles_Col_Name}" Style="{StaticResource Head}"
-                                                       ToolTip="{loc:Loc UI_Vehicles_Col_Name_Tooltip}" />
-                                            <TextBlock Grid.Column="2" Text="{loc:Loc UI_Col_EnginePreset}" Style="{StaticResource Head}" />
-                                            <TextBlock Grid.Column="3" Text="{loc:Loc UI_Vehicles_Col_Idle}" Style="{StaticResource Head}" TextAlignment="Right"
-                                                       ToolTip="{loc:Loc UI_Vehicles_Col_Idle_Tooltip}" />
-                                            <TextBlock Grid.Column="4" Text="{loc:Loc UI_Vehicles_Col_MaxRpm}" Style="{StaticResource Head}" TextAlignment="Right"
-                                                       ToolTip="{loc:Loc UI_Vehicles_Col_MaxRpm_Tooltip}" />
-                                            <TextBlock Grid.Column="5" Text="{loc:Loc UI_Vehicles_Col_Class}" Style="{StaticResource Head}" />
+                                            <Button Grid.Column="0" Style="{StaticResource SortHead}" Tag="Id" CommandParameter="{Binding SortMarks[Id]}" Click="SortVehicles_Click"
+                                                    Content="{loc:Loc UI_Vehicles_Col_Id}" ToolTip="{loc:Loc UI_Vehicles_Col_Id_Tooltip}" />
+                                            <Button Grid.Column="1" Style="{StaticResource SortHead}" Tag="Name" CommandParameter="{Binding SortMarks[Name]}" Click="SortVehicles_Click"
+                                                    Content="{loc:Loc UI_Vehicles_Col_Name}" ToolTip="{loc:Loc UI_Vehicles_Col_Name_Tooltip}" />
+                                            <Button Grid.Column="2" Style="{StaticResource SortHead}" Tag="Engine" CommandParameter="{Binding SortMarks[Engine]}" Click="SortVehicles_Click"
+                                                    Content="{loc:Loc UI_Col_EnginePreset}" ToolTip="{loc:Loc UI_Vehicles_Sort_Tooltip}" />
+                                            <Button Grid.Column="3" Style="{StaticResource SortHead}" Tag="IdleRpm" CommandParameter="{Binding SortMarks[IdleRpm]}" Click="SortVehicles_Click" HorizontalContentAlignment="Right"
+                                                    Content="{loc:Loc UI_Vehicles_Col_Idle}" ToolTip="{loc:Loc UI_Vehicles_Col_Idle_Tooltip}" />
+                                            <Button Grid.Column="4" Style="{StaticResource SortHead}" Tag="MaxRpm" CommandParameter="{Binding SortMarks[MaxRpm]}" Click="SortVehicles_Click" HorizontalContentAlignment="Right"
+                                                    Content="{loc:Loc UI_Vehicles_Col_MaxRpm}" ToolTip="{loc:Loc UI_Vehicles_Col_MaxRpm_Tooltip}" />
+                                            <Button Grid.Column="5" Style="{StaticResource SortHead}" Tag="CarClass" CommandParameter="{Binding SortMarks[CarClass]}" Click="SortVehicles_Click"
+                                                    Content="{loc:Loc UI_Vehicles_Col_Class}" ToolTip="{loc:Loc UI_Vehicles_Sort_Tooltip}" />
                                             <TextBlock Grid.Column="6" Text="" Style="{StaticResource Head}" />
                                         </Grid>
                                     </Border>
 
-                                    <ItemsControl ItemsSource="{Binding DisplayedList.Vehicles}">
+                                    <ItemsControl ItemsSource="{Binding VehicleRows}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Grid>
@@ -461,9 +484,9 @@
             </styles:SHTabItem>
 
             <!-- ============================================================ -->
-            <!-- PAGE 2: effect settings and formulas                         -->
+            <!-- PAGE 2: frequency range and effects in ShakeIt                -->
             <!-- ============================================================ -->
-            <styles:SHTabItem Header="{loc:Loc UI_Tab_EffectFormulas}">
+            <styles:SHTabItem Header="{loc:Loc UI_Tab_Effects}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,8,8,8">
 
@@ -473,19 +496,44 @@
                                 <TextBlock Style="{StaticResource HintText}"
                                            Text="{loc:Loc UI_Range_Hint}" />
 
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,4" VerticalAlignment="Center">
-                                    <TextBlock Text="{loc:Loc UI_Range_MinLabel}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                    <TextBox Width="70" TextAlignment="Right" VerticalAlignment="Center" Padding="4,2" MinHeight="0"
-                                             Text="{Binding Plugin.Settings.FrequencyMinHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
-                                    <TextBlock Text="{loc:Loc UI_Range_Hz}" VerticalAlignment="Center" Margin="6,0,20,0" />
+                                <TextBlock Style="{StaticResource HintText}"
+                                           Text="{loc:Loc UI_Range_StartHint}" />
 
-                                    <TextBlock Text="{loc:Loc UI_Range_MaxLabel}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                    <TextBox Width="70" TextAlignment="Right" VerticalAlignment="Center" Padding="4,2" MinHeight="0"
-                                             Text="{Binding Plugin.Settings.FrequencyMaxHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
-                                    <TextBlock Text="{loc:Loc UI_Range_Hz}" VerticalAlignment="Center" Margin="6,0,20,0" />
+                                <Grid Margin="0,8,0,4" HorizontalAlignment="Left">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Text="{loc:Loc Effect_Engine}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,24,0" />
+                                    <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,3">
+                                        <TextBlock Text="{loc:Loc UI_Range_MinLabel}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Width="70" TextAlignment="Right" VerticalAlignment="Center" Padding="4,2" MinHeight="0"
+                                                 Text="{Binding Plugin.Settings.FrequencyMinHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                                        <TextBlock Text="{loc:Loc UI_Range_Hz}" VerticalAlignment="Center" Margin="6,0,20,0" />
+                                        <TextBlock Text="{loc:Loc UI_Range_MaxLabel}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Width="70" TextAlignment="Right" VerticalAlignment="Center" Padding="4,2" MinHeight="0"
+                                                 Text="{Binding Plugin.Settings.FrequencyMaxHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                                        <TextBlock Text="{loc:Loc UI_Range_Hz}" VerticalAlignment="Center" Margin="6,0,20,0" />
+                                        <styles:SHButtonSecondary Click="ResetRange_Click" Content="{loc:Loc UI_Range_ResetButton}" VerticalAlignment="Center" />
+                                    </StackPanel>
 
-                                    <styles:SHButtonSecondary Click="ResetRange_Click" Content="{loc:Loc UI_Range_ResetButton}" VerticalAlignment="Center" />
-                                </StackPanel>
+                                    <TextBlock Grid.Row="1" Text="{loc:Loc Effect_Start}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,24,0" />
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,3">
+                                        <TextBlock Text="{loc:Loc UI_Range_MinLabel}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Width="70" TextAlignment="Right" VerticalAlignment="Center" Padding="4,2" MinHeight="0"
+                                                 Text="{Binding Plugin.Settings.EngineStartMinHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                                        <TextBlock Text="{loc:Loc UI_Range_Hz}" VerticalAlignment="Center" Margin="6,0,20,0" />
+                                        <TextBlock Text="{loc:Loc UI_Range_MaxLabel}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <TextBox Width="70" TextAlignment="Right" VerticalAlignment="Center" Padding="4,2" MinHeight="0"
+                                                 Text="{Binding Plugin.Settings.EngineStartMaxHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                                        <TextBlock Text="{loc:Loc UI_Range_Hz}" VerticalAlignment="Center" Margin="6,0,20,0" />
+                                        <styles:SHButtonSecondary Click="ResetStartRange_Click" Content="{loc:Loc UI_Range_ResetStartButton}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
 
                                 <TextBlock Text="{Binding RangePreviewText}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,2" />
                                 <TextBlock Text="{Binding RangeWarningText}" Style="{StaticResource WarnText}" />
@@ -494,40 +542,41 @@
                             </StackPanel>
                         </styles:SHSection>
 
-                        <!-- Copying -->
-                        <styles:SHSection Title="{loc:Loc UI_Section_CopyFormulas}" ShowSeparator="True" Margin="0,10,0,0">
+                        <!-- Effects in ShakeIt -->
+                        <styles:SHSection Title="{loc:Loc UI_Section_Effects}" ShowSeparator="True" Margin="0,10,0,0">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource HintText}"
-                                           Text="{loc:Loc UI_Copy_Hint1}" />
-                                <TextBlock Style="{StaticResource HintText}"
-                                           Text="{loc:Loc UI_Copy_Hint2}" />
+                                <TextBlock Style="{StaticResource HintText}" Text="{loc:Loc UI_Effects_Hint1}" />
+                                <TextBlock Style="{StaticResource HintText}" Text="{loc:Loc UI_Effects_Hint2}" />
 
-                                <StackPanel Orientation="Horizontal" Margin="0,10,0,4">
-                                    <Button Style="{StaticResource CopyButton}" Click="CopyGain_Click" Content="{loc:Loc UI_Copy_GainButton}" Margin="0,0,10,0" />
-                                    <Button Style="{StaticResource CopyButton}" Click="CopyFrequency_Click" Content="{loc:Loc UI_Copy_FrequencyButton}" />
-                                </StackPanel>
+                                <TextBlock Text="{Binding ProfileText}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,2" />
+                                <TextBlock Text="{Binding GroupText}" Style="{StaticResource HintText}" Margin="0,0,0,6" />
 
-                                <TextBlock Text="{Binding CopyStatusText}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,2" />
+                                <ItemsControl ItemsSource="{Binding EffectRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,3">
+                                                <Button Style="{StaticResource EffectButton}" Click="SetUpEffect_Click" Content="{Binding Name}" IsEnabled="{Binding CanSetUp}" />
+                                                <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
+                                                    <TextBlock Text="{Binding StateText}" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding WarningText}" Style="{StaticResource WarnText}" Margin="0,1,0,0" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Text="{Binding EffectStatusText}" Style="{StaticResource WarnText}" Margin="0,6,0,2" />
                             </StackPanel>
                         </styles:SHSection>
 
                         <!-- Instructions -->
                         <styles:SHSection Title="{loc:Loc UI_Section_Setup}" ShowSeparator="True" Margin="0,10,0,0">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource StepText}"
-                                           Text="{loc:Loc UI_Setup_Step1}" />
-                                <TextBlock Style="{StaticResource StepText}"
-                                           Text="{loc:Loc UI_Setup_Step2}" />
-                                <TextBlock Style="{StaticResource StepText}"
-                                           Text="{loc:Loc UI_Setup_Step3}" />
-                                <TextBlock Style="{StaticResource StepText}"
-                                           Text="{loc:Loc UI_Setup_Step4}" />
-                                <TextBlock Style="{StaticResource StepText}"
-                                           Text="{loc:Loc UI_Setup_Step5}" />
-                                <TextBlock Style="{StaticResource StepText}"
-                                           Text="{loc:Loc UI_Setup_Step6}" />
-                                <TextBlock Style="{StaticResource StepText}"
-                                           Text="{loc:Loc UI_Setup_Step7}" />
+                                <TextBlock Style="{StaticResource StepText}" Text="{loc:Loc UI_Setup_Step1}" />
+                                <TextBlock Style="{StaticResource StepText}" Text="{loc:Loc UI_Setup_Step2}" />
+                                <TextBlock Style="{StaticResource StepText}" Text="{loc:Loc UI_Setup_Step3}" />
+                                <TextBlock Style="{StaticResource StepText}" Text="{loc:Loc UI_Setup_Step4}" />
+                                <TextBlock Style="{StaticResource StepText}" Text="{loc:Loc UI_Setup_Step5}" />
                                 <TextBlock Style="{StaticResource StepText}" Foreground="{DynamicResource AccentColorBrush}"
                                            Text="{loc:Loc UI_Setup_Note}" />
                             </StackPanel>
@@ -556,5 +605,9 @@
                 </ScrollViewer>
             </styles:SHTabItem>
         </styles:SHTabControl>
+
+        <!-- Visible on all pages, to the right of the tabs -->
+        <TextBlock Text="{Binding VersionText, Mode=OneTime}" Style="{StaticResource HintText}" IsHitTestVisible="False"
+                   HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,20,0" />
     </Grid>
 </UserControl>

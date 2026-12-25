@@ -60,6 +60,7 @@ namespace EvHarness
                 { "CarData.ActiveIdleRpm", c.Idle },
                 { "CarData.ActiveMaxRpm", c.Max },
                 { "CarData.ActiveRoughness", c.Rough },
+                // nur für die alten Formeln: der Klassen-Gain wirkt jetzt über die ShakeIt-Gruppe
                 { "CarData.ActiveClassGain", c.Gain / 100 },
                 { "CarData.ActiveGainIdle", c.Cyl == 0 ? 5.0 : 20.0 },
                 { "CarData.ActiveGainMaxRpm", c.Cyl == 0 ? 30.0 : 68.0 },
@@ -112,7 +113,7 @@ namespace EvHarness
                 }
                 if (c.Cyl > 0)
                 {
-                    Check(Math.Abs(mean["Leerlauf"] - 20 * c.Gain / 100) < 3, c.Name + S($": Leerlauf-Mittel {mean["Leerlauf"]:0.0} statt etwa A_IDLE"));
+                    Check(Math.Abs(mean["Leerlauf"] - 20) < 3, c.Name + S($": Leerlauf-Mittel {mean["Leerlauf"]:0.0} statt etwa A_IDLE"));
                     Check(mean["50 % Drehzahl, Schub"] > mean["50 % Drehzahl, steht"], c.Name + ": Schub muss stärker sein als Stand");
                 }
             }
@@ -125,7 +126,7 @@ namespace EvHarness
             var audi = Cars[2];
             var full = Props(audi, 4000, 50, 100); full["CarData.ActiveClassGain"] = 1.0;
             var half = Props(audi, 4000, 50, 100); half["CarData.ActiveClassGain"] = 0.5;
-            Check(Math.Abs(Run(gain, half, times[0]) * 2 - Run(gain, full, times[0])) < 1e-9, "Klassen-Gain muss linear wirken");
+            Check(Run(gain, half, times[0]) == Run(gain, full, times[0]), "Klassen-Gain wirkt über die ShakeIt-Gruppe, nicht in der Formel");
             Func<double, double> swing = rough =>
             {
                 var v = times.Select(t => { var p = Props(audi, 700, 0, 0); p["CarData.ActiveRoughness"] = rough; return Run(gain, p, t); }).ToArray();
@@ -157,13 +158,141 @@ namespace EvHarness
 
             foreach (var dir in args.Skip(1)) { Compare(gain, freq, dir, times); }
 
-            foreach (var script in new[] { gain, freq })
+            if (args.Length > 1) { CompareEffects(args[0], args[1]); }
+
+            foreach (var script in Directory.GetFiles(args[0], "*.js").Select(File.ReadAllText))
             {
                 var m = Regex.Match(Regex.Replace(script, @"//[^\n]*", ""), @"=>|\blet\s|\bconst\s|\bclass\s|\.\.\.|`");
                 Check(!m.Success, "Nicht-ES5-Konstrukt: " + m.Value);
             }
             Console.WriteLine(_failures == 0 ? "ALLE FORMELTESTS BESTANDEN" : "FEHLER: " + _failures);
             return _failures == 0 ? 0 : 1;
+        }
+
+        /// <summary>Führt eine Formel wie SimHub aus: Der Startcode läuft einmal, seine Variablen bleiben erhalten.</summary>
+        private sealed class Formula
+        {
+            private readonly Engine _engine = new Engine();
+            private readonly Jint.Native.JsValue _function;
+            private readonly List<string> _blinks = new List<string>();
+            public double Now;
+            public Dictionary<string, object> Props = new Dictionary<string, object>();
+
+            public Formula(string script, string setup = "")
+            {
+                _engine.SetValue("$prop", new Func<string, object>(n => { object v; return Props.TryGetValue(n, out v) ? v : null; }));
+                _engine.SetValue("now", new Func<double>(() => Now));
+                // wie in SimHub: Name, Dauer, Freigabe
+                _engine.SetValue("blink", new Func<string, int, bool, bool>((name, delay, on) =>
+                {
+                    _blinks.Add(name + "/" + delay + "/" + on);
+                    return on && (long)(Now / delay) % 2 == 0;
+                }));
+                _engine.Execute("Date.now = function () { return now(); };");
+                _function = _engine.Evaluate("(function(){\n" + setup + "\nreturn function(){\n" + script + "\n};})()");
+            }
+
+            public string Run()
+            {
+                _blinks.Clear();
+                var value = _engine.Invoke(_function);
+                return (value.IsNumber() ? value.AsNumber().ToString("0.000000000", CultureInfo.InvariantCulture) : value.ToString()) + " " + string.Join(",", _blinks);
+            }
+        }
+
+        /// <summary>Umgestellte Skripte gegen die Originale des Benutzers; die Ergebnisse müssen gleich sein.</summary>
+        private static void CompareEffects(string templates, string reference)
+        {
+            Console.WriteLine("=== Engine Start, Fuel Pump und Curbs gegen die Originale ===");
+            Func<string, string> now = name => File.ReadAllText(Path.Combine(templates, name + ".js"));
+            Func<string, string> old = name => File.ReadAllText(Path.Combine(reference, "user." + name + ".js"));
+            const string raw = "GameRawData.Physics.";
+            int count = 0, different = 0, active = 0;
+            Action<Formula, Formula> same = (a, b) =>
+            {
+                var x = a.Run(); var y = b.Run(); count++;
+                if (x != y) { different++; if (different < 5) { Console.WriteLine("    neu " + x + " / alt " + y); } }
+                if (!y.StartsWith("0.000000000")) { active++; }
+            };
+            Action<string> done = name =>
+            {
+                Console.WriteLine($"  {name}: {count} Vergleiche, {active} mit Signal, {different} Abweichungen");
+                Check(different == 0 && active > 0 && active < count, name + " weicht vom Original ab");
+                count = different = active = 0;
+            };
+
+            var start = new Formula(now("engine-start-gain")); var oldStart = new Formula(old("engine-start"));
+            foreach (var engineOn in new object[] { true, false, null })
+            foreach (var starter in new object[] { true, false, null })
+            for (var t = 0; t < 400; t += 7)
+            {
+                start.Now = oldStart.Now = 1.7e12 + t;
+                start.Props = oldStart.Props = new Dictionary<string, object> { { raw + "isEngineRunning", engineOn }, { raw + "starterEngineOn", starter }, { "SystemInfoPlugin.Uptime_TotalMilliseconds", 5000.0 + t } };
+                same(start, oldStart);
+            }
+            done("Engine Start");
+
+            // Frequenz: Hochlauf, Absacken im Takt der Zylinder, Grenzen, Neustart
+            foreach (var cyl in new object[] { 4, 5, 6, 8, 12, 0, null })
+            {
+                var f = new Formula(now("engine-start-frequency"), now("engine-start-setup"));
+                Func<double, bool, bool, double> hz = (t, starter, on) =>
+                {
+                    f.Now = 1.7e12 + t;
+                    f.Props = new Dictionary<string, object> { { raw + "isEngineRunning", on }, { raw + "starterEngineOn", starter }, { "CarData.ActiveCylinders", cyl }, { "CarData.EngineStartMinHz", 35.0 }, { "CarData.EngineStartMaxHz", 90.0 } };
+                    return double.Parse(f.Run().Trim(), CultureInfo.InvariantCulture);
+                };
+                Check(hz(0, false, false) == 35, "Anlasser aus: untere Grenze");
+                var first = hz(10, true, false);
+                var v = Enumerable.Range(0, 200).Select(i => hz(500 + i * 10, true, false)).ToArray();   // 2 Sekunden
+                var dips = Enumerable.Range(2, 196).Count(i => v[i] < v[i - 1] && v[i] <= v[i + 1] && v[i] < v.Average());
+                var expected = cyl == null ? 17 : (int)Math.Round(250 / 60.0 * (int)cyl / 2 * 2);
+                Console.WriteLine(S($"  Engine Start {cyl ?? "ohne"} Zylinder: Start {first:0.0}, dann {v.Min():0.0}..{v.Max():0.0} Hz, {dips} Verdichtungen in 2 s"));
+                Check(first < 45 && v.Max() > 80 && v.All(x => x >= 35 && x <= 90), "Engine Start: Hochlauf und Grenzen");
+                if (expected > 0) { Check(Math.Abs(dips - expected) <= 1, "Engine Start: Takt passt nicht, erwartet " + expected); }
+                Check(hz(3000, true, true) == 35 && hz(3010, true, false) < 45, "Engine Start: nach dem Anspringen beginnt der nächste Start wieder unten");
+                f.Props = new Dictionary<string, object> { { raw + "starterEngineOn", true } }; f.Now += 1000;
+                var plain = double.Parse(f.Run().Trim(), CultureInfo.InvariantCulture);
+                Check(plain >= 30 && plain <= 70, "Engine Start: ohne Plugin-Werte 30-70 Hz");
+            }
+
+            // Zündung: aus, an (6 s), aus, kurz an, aus, an
+            var pump = new Formula(now("fuel-pump-gain"), now("fuel-pump-setup")); var oldPump = new Formula(old("fuel-pump"), old("fuel-pump-setup"));
+            var road = new Formula(now("fuel-pump-gain"), now("fuel-pump-setup"));
+            var roadSum = 0; var onTime = 0;
+            for (var t = 0; t < 20000; t += 20)
+            {
+                var ignition = t > 1000 && t < 7000 || t > 9000 && t < 10000 || t > 12000;
+                foreach (var f in new[] { pump, oldPump, road }) { f.Now = 1.7e12 + t; f.Props = new Dictionary<string, object> { { raw + "ignitionOn", ignition }, { "CarData.ActiveClassId", f == road && t < 15000 ? "road" : "race" } }; }
+                same(pump, oldPump);
+                if (t < 7000 && !pump.Run().StartsWith("0.0")) { onTime += 20; }
+                if (!road.Run().StartsWith("0.0")) { roadSum++; }
+            }
+            done("Fuel Pump");
+            Check(onTime == 2500, "Fuel Pump läuft 2,5 s: " + onTime + " ms");
+            Check(roadSum == 0, "Fuel Pump bleibt bei Straßenautos aus, auch nach einem Klassenwechsel bei Zündung an");
+            foreach (var f in new[] { pump, oldPump }) { f.Props.Clear(); }
+            Check(pump.Run() == oldPump.Run() && pump.Run().StartsWith("0.0"), "Fuel Pump ohne Rohdaten aus");
+
+            var curbs = new Formula(now("curbs-gain")); var oldCurbs = new Formula(old("curbs-gain"));
+            var tone = new Formula(now("curbs-frequency")); var oldTone = new Formula(old("curbs-frequency"));
+            var signals = new object[] { null, 0.0, 0.0005, 0.001, 0.002, 0.03f, -0.05, 0.0667, 0.1, -0.2, double.NaN, "0.04", new[] { 0.01f, -0.06f, 0.02f, 0f }, new double[0] };
+            foreach (var speed in new object[] { null, 0.0, 4.9, 5.0, 30.0, 50.0, 50.1, 80.0, 125.5, 199.9, 200.0, 310.0 })
+            {
+                foreach (var signal in signals)
+                for (var t = 0; t < 200; t += 13)
+                {
+                    curbs.Now = oldCurbs.Now = 1.7e12 + t;
+                    curbs.Props = oldCurbs.Props = new Dictionary<string, object> { { raw + "kerbVibration", signal }, { "SpeedKmh", speed } };
+                    same(curbs, oldCurbs);
+                }
+            }
+            done("Curbs Gain");
+            foreach (var speed in new object[] { null, 0.0, 50.0, 50.1, 80.0, 125.5, 199.9, 200.0, 310.0 })
+            {
+                tone.Props = oldTone.Props = new Dictionary<string, object> { { "SpeedKmh", speed } };
+                var a = tone.Run(); Check(a == oldTone.Run(), "Curbs Frequenz bei " + speed + ": " + a);
+            }
         }
 
         /// <summary>Neue Formeln gegen die alten, vom Benutzer abgestimmten Formeln über ein Raster aus Drehzahl, Gas und Tempo.</summary>
@@ -182,7 +311,7 @@ namespace EvHarness
                 foreach (var t in times.Take(6))
                 {
                     var p = Props(c, Math.Max(0, c.Idle + share * (c.Max - c.Idle)), thr, speed);
-                    var dg = Math.Abs(Run(gain, p, t) - Run(oldGain, p, t));
+                    var dg = Math.Abs(Math.Min(100, Run(gain, p, t) * c.Gain / 100) - Run(oldGain, p, t));
                     if (dg > maxGain) { maxGain = dg; where = S($"Anteil {share}, Gas {thr}, Tempo {speed}"); }
                     maxFreq = Math.Max(maxFreq, Math.Abs(Run(freq, p, t) - Run(oldFreq, p, t)));
                 }

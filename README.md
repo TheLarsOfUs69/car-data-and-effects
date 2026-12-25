@@ -1,12 +1,12 @@
 # Car Data & Effects – SimHub Plugin
 
 SimHub plugin (`User.CarData.dll`) that manages vehicle and engine data, exposes it fully computed as individual
-properties (`CarData.*`) and provides two ES5 JavaScript formulas for a **ShakeIt Custom Effect** via the clipboard.
+properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shakers**.
 
 - **Page 1 – Vehicles, Engines & Classes:** maintain vehicles (ID, name, engine, idle, max RPM, vehicle class),
   engine presets and vehicle classes. Everything is saved automatically.
-- **Page 2 – Effect & Formulas:** set the frequency range (default 20–80 Hz) and copy the gain and frequency formulas
-  with exactly two buttons; also contains the complete ShakeIt instructions.
+- **Page 2 - Effects:** set the frequency range (default 20-80 Hz) and create engine vibration, engine start, fuel pump,
+  road vibration, curbs and gear shift in ShakeIt with one click each.
 - **Page 3 – Current Data:** live values of all SimHub properties of the plugin.
 
 ---
@@ -50,9 +50,13 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
   a vehicle, the default engine applies.
 - **Vehicle selection** (per simulation): "automatic" detects the sim car; if a vehicle is selected, it always applies.
 - **Fallback vehicle** (per simulation): used if no vehicle is selected manually and the sim car was not detected.
-  Without a selection, the first vehicle in the list applies.
+  Without a selection, the vehicle that was added first applies.
 - Columns: vehicle ID, vehicle name, engine (drop-down list with the preset names), idle, max RPM, vehicle class
   (drop-down list), remove (trash icon). A red frame marks the row of the active vehicle.
+- **Sorting:** a click on a column header sorts the table in ascending order, another click in descending order. Vehicles
+  with the same value are always ordered by name A-Z, and vehicles without an engine or class are last. After the start of
+  SimHub, the table is sorted by name. Rows do not move while editing; a vehicle added with the button is at the end until
+  the next click. Only the display is sorted, not the stored list.
 - A **new, unknown sim car** is detected automatically; a popup then asks for the engine preset and vehicle class
   (see [Automatic Detection of New Vehicles](#automatic-detection-of-new-vehicles)).
 - Idle `0` = automatic (11% of the maximum RPM, 0 for electric). Max RPM `0` = game value from SimHub,
@@ -67,10 +71,12 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
 
   | Column | Default | Effect |
   | --- | --- | --- |
-  | Gain Idle | 20 (electric 5) | strength at idle without throttle; only affects idle and fades out within the first 15% of the RPM band |
-  | Gain Max RPM | 68 (electric 30) | base strength at maximum RPM under full throttle, sets the level of the whole RPM band above idle; load and limiter are added |
-  | Gain Load | 24 | additional strength at full throttle |
-  | Gain Overrun | 18 | additional strength on overrun (throttle closed, vehicle rolling) |
+  | Gain Idle | 50 (electric 5) | strength at idle without throttle; only affects idle and fades out within the first 15% of the RPM band |
+  | Gain Max RPM | 70 (electric 30) | base strength at maximum RPM under full throttle, sets the level of the whole RPM band above idle; load and limiter are added |
+  | Gain Load | 0 | additional strength at full throttle |
+  | Gain Overrun | 20 | additional strength on overrun (throttle closed, vehicle rolling) |
+
+  The defaults apply to new presets; the predefined engines have their own tuned values for idle and max RPM.
 
 - **Live tuning:** changes to the preset of the active vehicle take effect immediately. Enter applies the input,
   arrow up/down changes the value in steps of 1 (roughness 0.1). This also works for the gain of the vehicle classes.
@@ -85,9 +91,9 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
 
 **Vehicle classes:**
 
-- Predefined: road (80%), race car (100%), formula (110%).
-- The **gain** (0–200%) is applied as the last step: the formula limits the base strength to 0–100 and then
-  multiplies it by the class gain (the result is again limited to 0–100). Without a class: 100%.
+- Predefined: road (50%), track (60%, road-legal track cars such as a Lotus Exige), race (90%), formula (100%).
+- The **gain** (0-200%) is the final multiplier for all effects in the ShakeIt group of the plugin (see
+  [Effects in ShakeIt](#effects-in-shakeit)). Without a class: 50%.
 
 **Automatic saving:** every change is saved after a short delay (450 ms); critical actions (adding – also via the popup –,
 removing, resetting the frequency range, closing the page) are saved immediately. Data is also saved when SimHub closes.
@@ -95,18 +101,13 @@ Renaming an ID automatically updates the references in vehicles, manual selectio
 engine or class clears the affected references, deleting a vehicle clears the manual selection/fallback vehicle.
 Engine presets and vehicle classes are shared by all simulations, so renaming and deleting them affects all lists.
 
-### Page 2: Effect & Formulas
+### Page 2: Effects
 
-- **Frequency range:** lower and upper limit in Hz. Default 20–80 Hz, adjustable from 10 to 120 Hz with a distance of at
-  least 2 Hz; inputs are clamped so that these rules always hold. A note appears outside the recommended shaker range
-  of 20–80 Hz. The **Reset to 20–80 Hz** button restores the default.
-- **Two copy buttons:**
-  1. `1) Copy gain formula (strength)` – returns the strength 0–100.
-  2. `2) Copy frequency formula (Hz)` – returns the tone frequency in Hz.
-- Both formulas read the `CarData.*` properties live on every evaluation; changes to vehicle, engine, class and
-  frequency range therefore take effect immediately without copying again. The scripts contain no fallback values:
-  if the properties are missing (plugin disabled), the strength is 0.
-- Below: instructions for ShakeIt.
+- **Frequency ranges:** lower and upper limit in Hz for engine vibration (default 20–80 Hz) and engine start (default
+  30–70 Hz). Both are adjustable from 10 to 120 Hz with a distance of at least 2 Hz; inputs are clamped so that these rules
+  always hold. A note appears outside the recommended shaker range of 20–80 Hz. The buttons restore the defaults.
+- **Effects in ShakeIt:** shows the current ShakeIt profile, the class gain group and one button per effect with its state.
+  A button is only active if a click would change something.
 
 ### Page 3: Current Data
 
@@ -125,12 +126,12 @@ Order of resolution within the list of the simulation selected in SimHub:
    "Porsche 911 GT3 Cup (992)" = "porsche_911_gt3_cup_992"). ID matches take precedence over name matches.
    If the game briefly provides no car data, the last assignment is kept.
 3. **Fallback vehicle** (`FallbackVehicleId` of the list), if set and available.
-4. **First vehicle** in the list.
-5. If the list is empty: **default engine** (5 cylinders, layout `I`, gain 100%, max 7000 RPM, idle 770 RPM).
+4. **First vehicle** in the stored list, i.e. the one added first (regardless of the sorting of the table).
+5. If the list is empty: **default engine** (5 cylinders, layout `I`, gain 50%, max 7000 RPM, idle 770 RPM).
 
 Engine preset: the vehicle's `Engine` is checked against preset `Id` and `Name`; unknown → default engine
 (inline 5-cylinder). Vehicle class: the vehicle's `CarClass` is checked against class `Id` and `Name`; the class comes
-only from the vehicle (not from the game); unknown → "Default (100%)".
+only from the vehicle (not from the game); unknown → "Default (50%)".
 
 ## Automatic Detection of New Vehicles
 
@@ -172,7 +173,7 @@ the engine is idling).
   (at least 300 RPM and at most 40% of the maximum RPM). Without a plausible value (e.g. engine off), the suggested
   automatic value is entered (11% of the maximum RPM, e.g. 770 RPM at 7000 RPM); 0 for an electric motor or if the
   engine is running at 0 RPM (0 = automatic). The vehicle
-  is active immediately. If there are no engines/classes, the respective selection stays empty (default engine or 100%).
+  is active immediately. If there are no engines/classes, the respective selection stays empty (default engine or 50%).
 - **Cancel** or **ESC** closes the popup without adding anything. This car is not offered again until the car changes
   (or a new game session starts). If a drop-down list is open, ESC closes the list first. **Alt+F4** and any other
   attempt to close from outside are ignored. **Enter** confirms (unless a drop-down list is open).
@@ -191,25 +192,46 @@ the engine is idling).
 
 ---
 
-## Setup in ShakeIt (Custom Effect)
+## Effects in ShakeIt
 
-1. In SimHub under ShakeIt, create a **Custom Effect** or open the existing engine vibration effect.
-2. Set the **aggregation to "Mono"**.
-3. Enable **"Forced Frequencies – will bypass output assigned frequencies"**.
-4. For the **value**, paste the gain formula copied with button 1 into the **"Front left"** field and enable
-   **"Use JavaScript"** in the formula editor.
-5. For the **forced frequencies**, paste the frequency formula copied with button 2 into the **"Front left"** field and
-   enable "Use JavaScript" as well.
-6. Leave the other channels (front right, rear left, rear right) **empty** for both value and frequency: ShakeIt uses
-   the maximum of all four values per channel – leftover formulas or fixed values there would override the vibration.
-7. The effect gain in ShakeIt serves as the volume setting; the actual strength and frequency are controlled by the two
-   formulas. If the effect is too weak, increase the effect gain first before adjusting the class gains or the values of
-   the engine presets.
+The buttons on page 2 work in the current profile of **ShakeIt Bass Shakers**:
 
-See [Vehicle Assignment](#vehicle-assignment) for which vehicle applies. When it changes, strength and frequency adapt
-without copying again.
+| Effect | Created as | Volume | Output |
+| --- | --- | --- | --- |
+| Engine Vibration | custom effect, gain and frequency formula | 60 | mono |
+| Engine Start | custom effect, gain and frequency formula | 12.3 | mono, 200 ms delay |
+| Fuel Pump | custom effect, gain formula | 5.8 | mono, 100 Hz |
+| Road Vibration | SimHub effect "Road vibration" | 25 | left/right, 28-68 Hz |
+| Curbs | custom effect, gain and frequency formula | 100 | mono |
+| Gear Shift | SimHub effect "Gear shift" | 84.7 | 48 Hz, 86 ms |
 
-### How the Formulas Work
+These are only start values, everything can be changed in ShakeIt.
+
+- **Class gain group:** all effects are placed in the group "Car Data & Effects – Class Gain". SimHub multiplies the volume
+  of an effect by the gains of all groups around it, so the plugin only has to set the gain of this group to the class gain
+  of the active vehicle. It does so in all profiles and resets manual changes within a second.
+- The group is created with the first effect, always at the top level of the profile. The plugin finds the group and its
+  effects by their fixed IDs, so they can be renamed. A group that is moved stays where it is.
+- **Mute button:** if a button mutes your effects through a group of your own, assign it to the new group as well.
+- **Your own effects** are never changed. If a similar effect is active in the profile, the page shows a note; switch one of
+  them off, otherwise both vibrate. Custom effects are only recognized by their name.
+- **Formulas:** if the formulas in ShakeIt differ from the plugin (new version or manual changes), the page shows this and a
+  click updates them. All other settings of the effect stay the same.
+- **Other effects** that should follow the class gain can be dragged into the group. Do not put effects there whose own
+  formula already uses `CarData.ActiveClassGain`, otherwise the class gain applies twice.
+- **Engine Start:** the tone rises within about 0.3 seconds as the starter spins up and dips with every compression stroke.
+  The rhythm follows the number of cylinders at 250 RPM: about 8 dips per second with 4 cylinders, 25 with 12.
+- **Fuel Pump** runs for 2.5 seconds after the ignition is switched on. It stays off for vehicles of the class with the ID
+  `road`; if this ID is changed in the class table, the pump also runs for road cars.
+- **Engine Start, Fuel Pump and Curbs** read raw data (`GameRawData.Physics.*`) and were tuned for Assetto Corsa EVO. They stay
+  silent in sims that do not provide these values.
+- **Copy of the profile:** before every change, the profile is saved to `PluginsData\Common\CarData.ProfileBackups`. It can be
+  imported in the profile manager of ShakeIt. SimHub itself saves the changed profile when it is closed.
+- If the plugin is disabled, engine vibration stays off and the group keeps its last gain.
+- SimHub does not document its ShakeIt classes. If an update of SimHub changes them, the page shows "Not available", and
+  the reason is written to the SimHub log.
+
+### How the Engine Vibration Works
 
 - Both scripts are plain **ES5** (`var`, `function`, no arrow functions) for Jint in SimHub. They do not share any state:
   gain only returns the strength, frequency only the tone frequency.
@@ -219,10 +241,11 @@ without copying again.
   band. "Gain Idle" sets the strength at idle and fades out within the first 15% of the band (`IDLE_END_R`), so it does
   not affect higher RPM. Under throttle, "Gain Load" is added. On overrun, "Gain Overrun" is added with a rumble; at
   the limiter, the value stutters at `LIMIT_HZ` (22 Hz); engine off = 0. The engine roughness makes the strength
-  fluctuate, mainly at idle. Finally, the class gain is applied as the last multiplier.
+  fluctuate, mainly at idle. The class gain is not part of the formula, it is applied through the ShakeIt group.
 - **Frequency:** real firing frequency (RPM / 60 × cylinders / 2), mapped logarithmically to the configured range;
   electric uses its own curve. More cylinders or more RPM → higher frequency.
-- The templates are in `src\CarData\Templates\`; only the version and the timestamp in the header are replaced when copying.
+- The templates are in `src\CarData\Templates\`; only the version and the timestamp in the header are replaced when the
+  effect is set up.
 
 ---
 
@@ -239,8 +262,9 @@ All properties are located under `CarData.*`:
 | `ActiveRoughness` | final engine roughness: automatic value times factor (0 to at most 1.8) |
 | `ActiveGainIdle`, `ActiveGainMaxRpm` | strength at idle and at max RPM (0–100) from the engine preset |
 | `ActiveGainLoad`, `ActiveGainOverrun` | additional strength under load and on overrun (0–100), electric 0 |
-| `ActiveClassGain` | class gain as a factor: 1.0 = 100%, 0.6 = 60% (0 to 2, 1.0 without a class). Can be used in any formula, e.g. `* $prop('CarData.ActiveClassGain')` in other custom effects |
-| `FrequencyMinHz`, `FrequencyMaxHz` | configured frequency range |
+| `ActiveClassGain` | class gain as a factor: 1.0 = 100%, 0.6 = 60% (0 to 2, 0.5 without a class). For dashboards and for custom effects outside the class gain group, e.g. `* $prop('CarData.ActiveClassGain')` |
+| `FrequencyMinHz`, `FrequencyMaxHz` | configured frequency range of the engine vibration |
+| `EngineStartMinHz`, `EngineStartMaxHz` | configured frequency range of the engine start |
 | `ActiveVehicleId`, `ActiveVehicleName` | active vehicle |
 | `ActiveEngineName`, `ActiveClassId`, `ActiveClassName` | engine preset and class (standard names in the display language) |
 | `ActiveSource` | source in the display language, e.g. "Sim car detected", "Manually selected", "Fallback vehicle" |
@@ -258,9 +282,9 @@ Stored via `ReadCommonSettings` / `SaveCommonSettings` in `C:\Program Files (x86
 | File | Content |
 | --- | --- |
 | `CarData.Vehicles.<Simulation>.json`, e.g. `CarData.Vehicles.Assetto Corsa EVO.json` | `{"Simulation":"AssettoCorsaEVO","Name":"Assetto Corsa EVO","ManualVehicleId":"","FallbackVehicleId":"","Vehicles":[{"Id":"…","Name":"…","Engine":"…","IdleRpm":700,"MaxRpm":7200,"CarClass":"…"}]}` |
-| `CarData.Engines.json` | `{"Engines":[{"Id":"i6","Name":"…","Cylinders":6,"Layout":"I","Roughness":1.0,"GainIdle":20.0,"GainMaxRpm":68.0,"GainLoad":24.0,"GainOverrun":18.0}]}` |
-| `CarData.Classes.json` | `{"Classes":[{"Id":"road","Name":"Road","Gain":80}]}` |
-| `CarData.Settings.json` | `{"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0}` |
+| `CarData.Engines.json` | `{"Engines":[{"Id":"i6","Name":"…","Cylinders":6,"Layout":"I","Roughness":1.0,"GainIdle":25.0,"GainMaxRpm":80.0,"GainLoad":0.0,"GainOverrun":20.0}]}` |
+| `CarData.Classes.json` | `{"Classes":[{"Id":"road","Name":"Road","Gain":50}]}` |
+| `CarData.Settings.json` | `{"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0,"EngineStartMinHz":30.0,"EngineStartMaxHz":70.0}` |
 
 - `Simulation` is SimHub's code of the simulation and determines the assignment; `Name` is the readable name shown in the
   UI. The file name is derived from it when the list is created.
@@ -338,7 +362,8 @@ header of copied formulas. The changes of every version are listed in [CHANGELOG
 | --- | --- |
 | `src\CarData` | source code of the plugin |
 | `tests\LogicTest` | storage, assignment, popup rules, languages |
-| `tests\FormulaTest` | both formulas, including a comparison with the tuned formulas in `reference` |
+| `tests\FormulaTest` | all formulas, including a comparison with the tuned originals in `reference` |
+| `tests\ShakeItTest` | setting up the effects with the real ShakeIt classes, including an in-memory copy of the installed profiles |
 | `tests\UiTest` | settings page and popup, with screenshots in `tests\UiTest\bin\shots` |
 | `data` | snapshot of the SimHub data; to restore, close SimHub and copy the files to `PluginsData\Common` |
 
@@ -350,8 +375,9 @@ header of copied formulas. The changes of every version are listed in [CHANGELOG
 | `Models.cs` | models with change notification, value limits, defaults, engine roughness |
 | `Localization.cs` | loads the `.resx` language files, SimHub language, XAML binding `{loc:Loc …}` |
 | `Localization\User.CarData.resx`, `Localization\User.CarData.de-DE.resx` | English and German language files (embedded templates) |
-| `FormulaGenerator.cs` | loads the formula templates and sets the timestamp |
-| `CarDataControl.xaml(.cs)` | WPF UI, auto-save, clipboard |
+| `FormulaGenerator.cs` | loads the formula templates, sets version and timestamp, compares formulas |
+| `ShakeItEffects.cs` | sets up the effects in ShakeIt and controls the gain of their group |
+| `CarDataControl.xaml(.cs)` | WPF UI, auto-save |
 | `NewVehiclePopup.xaml(.cs)` | topmost popup for newly detected, unknown sim cars |
-| `Templates\gain-formula.js`, `Templates\frequency-formula.js` | ES5 formulas |
+| `Templates\*.js` | ES5 formulas of the effects (`gain-formula.js` and `frequency-formula.js` belong to the engine vibration) |
 | `Resources\ev-icon.png` | plugin icon |

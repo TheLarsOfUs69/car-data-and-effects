@@ -6,7 +6,56 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 - `0.x.y`: fixes, texts and small corrections
 - `1.0.0`: first finished version
 
-Every entry states whether formulas have to be pasted into ShakeIt again.
+Every entry states whether the formulas have to be updated in ShakeIt.
+
+## [0.6.1] - 2026-12-25
+
+First release since 0.5.0, it also contains all changes of 0.6.0 below: the effects are now created directly in ShakeIt.
+
+**ShakeIt formulas:** no change since 0.6.0. When updating from 0.5.0, click "Engine Vibration" once on the page "Effects"
+in every profile you use, then switch off the effect with the pasted formulas.
+
+### Added
+
+- The vehicle table can be sorted by clicking the column headers. The default is the vehicle name A-Z.
+- Class "Track" (60%) for road-legal track cars, for new installations.
+
+### Changed
+
+- The vehicle selection and the fallback vehicle are listed A-Z.
+- New road vibration effects start with volume 25 instead of 24.
+
+## [0.6.0] - 2026-12-25 (not released separately)
+
+**ShakeIt formulas:** click "Engine Vibration" once on the page "Effects" in every profile you use, then switch off the
+effect with the pasted formulas. Until then, the old effect keeps working as before.
+
+### Added
+
+- Buttons that create engine vibration, engine start, fuel pump, road vibration, curbs and gear shift directly in the
+  current ShakeIt profile, with tuned start values. Later clicks only update outdated formulas.
+- Class gain group in ShakeIt, always at the top level of the profile: the plugin sets its gain to the class gain of the
+  active vehicle, which applies to every effect inside.
+- Frequency formula for the engine start: the tone spins up and dips with every compression stroke, depending on the number
+  of cylinders. Its range can be set on the page "Effects" (default 30-70 Hz).
+- Note next to a button if a similar effect is already active in the profile. Existing effects are never changed.
+- Copy of the ShakeIt profile before every change (`PluginsData\Common\CarData.ProfileBackups`).
+
+### Changed
+
+- The class gain is no longer part of the gain formula, it applies only through the group. The strength stays the same.
+- New defaults for new installations: classes road 50%, race 90%, formula 100%, tuned engine presets. Existing engines and
+  classes are not changed.
+- Vehicles without a class now run at 50% instead of 100%.
+- The version number is shown on all pages.
+
+### Fixed
+
+- A frequency range with a lower limit above 78 Hz was changed when SimHub was restarted.
+
+### Removed
+
+- Buttons for copying the formulas.
 
 ## [0.5.0] - 2026-12-25
 
