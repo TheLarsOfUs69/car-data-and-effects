@@ -331,7 +331,7 @@ namespace User.CarDataPlugin
             this.AttachDelegate("ActiveClassName", () => _active.ClassName);
             this.AttachDelegate("ActiveSource", () => _active.Source);
 
-            // Frequency ranges of engine vibration and engine start (page 2)
+            // Frequency ranges of engine vibration and engine start (tab "Effects")
             this.AttachDelegate("FrequencyMinHz", () => _settings.FrequencyMinHz);
             this.AttachDelegate("FrequencyMaxHz", () => _settings.FrequencyMaxHz);
             this.AttachDelegate("EngineStartMinHz", () => _settings.EngineStartMinHz);

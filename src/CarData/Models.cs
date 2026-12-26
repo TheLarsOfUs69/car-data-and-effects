@@ -383,7 +383,7 @@ namespace User.CarDataPlugin
         public List<CarClass> Classes { get; set; } = new List<CarClass>();
     }
 
-    /// <summary>Settings of page 2.</summary>
+    /// <summary>Settings of the tab "Effects".</summary>
     public class PluginSettings : ObservableModel
     {
         private double _frequencyMinHz = EngineModel.DefaultMinHz;

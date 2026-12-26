@@ -35,12 +35,20 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 - English texts say "car", never "vehicle"; the German ones say "Fahrzeug". File names, JSON fields and names in the code keep "Vehicle".
 - Say "Simulation" or "Sim" in the UI, not "Spiel" or "game".
 
+## Styleguide
+
+- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.1.0**. `src\CarData\Style` contains the unchanged copies of its
+  `components` (only the namespace differs); own styles are in `CarDataControl.xaml`.
+- Check the pictures of the UI test after every change of the look: dark, light, narrow, English and German.
+- Deliberate deviations: no main switch in the status card, it shows the state of saving instead; the active simulation has no game controller in
+  the drop-down list, as the status card shows it.
+
 ## Fixed decisions
 
 - One vehicle list per simulation; the active one always follows `DataCorePlugin.CurrentGame`. Engines and classes are shared.
 - Vehicle resolution: manual selection, else detected sim car, else the default car of the simulation (fixed first row, fixed ID). No other fallback.
 - Formulas are ES5 only (Jint) and read single `CarData.*` properties. Tell the user when a formula change means clicking
-  "Engine Vibration" on the page "Effects" again.
+  "Update" at "Engine Vibration" on the tab "Effects" again.
 - Effects are set up directly in ShakeIt, not via the clipboard. The class gain applies only through the gain of the ShakeIt
   group (fixed ID in `ShakeItEffects.cs`, never change it), not inside the formulas.
 - The group is always created at the top level of the profile. The buttons only create and update the plugin's own effects

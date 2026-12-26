@@ -34,6 +34,7 @@ namespace UiTest
             var app = new Application();
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             AddBrushes(app.Resources);
+            UseTheme(app.Resources, true, "#E88A1A");
 
             // Eigener Sprachordner mit einer kleinen englischen Datei; "Loc.Activate" entspricht dem Wechsel in SimHub
             var langDir = Path.Combine(outDir, "Languages");
@@ -49,7 +50,7 @@ namespace UiTest
             Seed(plugin);
 
             var control = new CarDataControl(plugin);
-            control.Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E));
+            control.SetResourceReference(Control.BackgroundProperty, "WhiteBrush");
             var window = new Window
             {
                 Title = "Car Data & Effects – UI-Test",
@@ -65,37 +66,17 @@ namespace UiTest
             window.Show();
             Pump();
 
-            // Harness-Naeherung an das dunkle SimHub-Theme: weisse Tab-Inhaltsflaeche des SimHub-Styles abdunkeln
-            var pageBrush = new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E));
-            control.Background = pageBrush;
-            control.Foreground = Brushes.White;
-            foreach (var wb in FindVisualChildren<Border>(control).Where(b => b.Background is SolidColorBrush && ((SolidColorBrush)b.Background).Color == Colors.White && b.ActualWidth > 700).ToList())
-            {
-                wb.Background = pageBrush;
-            }
-
-            var tabs = FindVisualChildren<TabControl>(control).ToList();
-            Console.WriteLine("TabControls gefunden: " + tabs.Count);
-            foreach (var w in FindVisualChildren<Border>(control).Where(b => b.Background is SolidColorBrush && ((SolidColorBrush)b.Background).Color == Colors.White && b.ActualWidth > 400).Take(6))
-            {
-                Console.WriteLine("  WEISS: Border " + w.ActualWidth.ToString("0") + "x" + w.ActualHeight.ToString("0") + " Parent=" + VisualTreeHelper.GetParent(w).GetType().Name + " GrandParent=" + VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(w)).GetType().Name);
-            }
-            foreach (var w in FindVisualChildren<Panel>(control).Where(b => b.Background is SolidColorBrush && ((SolidColorBrush)b.Background).Color == Colors.White && b.ActualWidth > 400).Take(6))
-            {
-                Console.WriteLine("  WEISS: Panel " + w.GetType().Name + " " + w.ActualWidth.ToString("0") + "x" + w.ActualHeight.ToString("0"));
-            }
-            foreach (var t in tabs) { Console.WriteLine("  TabControl: " + t.GetType().Name + " Items=" + t.Items.Count + " TotalBreite=" + t.ActualWidth + " Höhe=" + t.ActualHeight); }
-
-            var main = tabs.Count > 0 ? tabs[0] : null;
-            var inner = tabs.Count > 1 ? tabs[1] : null;
-
+            // Ein Reiter-Balken mit sechs Reitern: Fahrzeuge, Motoren, Klassen, Effekte, Daten, Info
+            var main = FindVisualChildren<TabControl>(control).Single();
+            var inner = main;
+            const int EffectsTab = 3; const int DataTab = 4; const int AboutTab = 5;
             if (inner != null)
             {
                 for (var i = 0; i < inner.Items.Count; i++)
                 {
                     inner.SelectedIndex = i;
                     Pump();
-                    Save(window, control, Path.Combine(outDir, "page1-inner" + i + ".png"));
+                    Save(window, control, Path.Combine(outDir, "tab" + i + ".png"));
                 }
                 inner.SelectedIndex = 0;
             }
@@ -107,11 +88,10 @@ namespace UiTest
             var uiFailures = 0;
             if (main != null)
             {
-                main.SelectedIndex = 1;
+                main.SelectedIndex = EffectsTab;
                 Pump();
-                Save(window, control, Path.Combine(outDir, "page2.png"));
                 // Sprachwechsel wie durch SimHub: Texte wechseln bei geöffneter Seite, fehlende bleiben lesbar
-                Func<string> resetButtonText = () => FindVisualChildren<Button>(control).Select(b => b.Content as string).FirstOrDefault(c => c != null && (c.StartsWith("Reset") || c.StartsWith("Auf 20"))) ?? "?";
+                Func<string> resetButtonText = () => FindVisualChildren<Button>(control).Select(b => b.ToolTip as string).FirstOrDefault(c => c != null && (c.StartsWith("Reset") || c.StartsWith("Auf 20"))) ?? "?";
                 foreach (var lang in new[] { Tuple.Create("en", "Reset range", "Vehicles"), Tuple.Create("de", "Auf 20", "Fahrzeuge") })
                 {
                     activate(lang.Item1);
@@ -121,7 +101,7 @@ namespace UiTest
                     if (!resetButtonText().StartsWith(lang.Item2) || !tabOk) { uiFailures++; }
                 }
                 var effectButtons = FindVisualChildren<Button>(control).Where(b => b.IsVisible && b.DataContext is EffectRow).ToList();
-                Console.WriteLine("  Effekt-Buttons: " + string.Join(", ", effectButtons.Select(b => b.Content + (b.IsEnabled ? "" : " (gesperrt)"))));
+                Console.WriteLine("  Effekt-Buttons: " + string.Join(", ", effectButtons.Select(b => ((EffectRow)b.DataContext).Name + ": " + b.Content + (b.IsEnabled ? "" : " (gesperrt)"))));
                 if (effectButtons.Count != 6 || effectButtons.Any(b => b.IsEnabled) || control.EffectRows.Any(r => r.StateText != Loc.T("Effect_State_Unavailable")))
                 {
                     Console.WriteLine("  FEHLER: Ohne ShakeIt müssen alle Effekt-Buttons gesperrt sein!");
@@ -131,7 +111,7 @@ namespace UiTest
                 plugin.Settings.FrequencyMinHz = 12;
                 plugin.Settings.FrequencyMaxHz = 100;
                 Pump();
-                Save(window, control, Path.Combine(outDir, "page2-range-warning.png"));
+                Save(window, control, Path.Combine(outDir, "effects-range-warning.png"));
                 main.SelectedIndex = 0;
             }
 
@@ -149,7 +129,6 @@ namespace UiTest
                 foreach (var dbg in combos.Take(4))
                 {
                     var pos = dbg.TransformToAncestor(control).Transform(new Point(0, 0));
-                    var dp = dbg.Template.FindName("ContentSite", dbg) as FrameworkElement;
                     Console.WriteLine("    Combo " + dbg.ActualWidth.ToString("0.#") + "x" + dbg.ActualHeight.ToString("0.#") + " @ " + pos.X.ToString("0.#") + "," + pos.Y.ToString("0.#") + " MinH=" + dbg.MinHeight + " MaxH=" + dbg.MaxHeight + " Style=" + (dbg.Style != null ? dbg.Style.GetHashCode().ToString() : "-"));
                     DependencyObject a = dbg;
                     while (a != null && !ReferenceEquals(a, control)) { var fe = a as FrameworkElement; if (fe != null && (fe.ClipToBounds || fe is ScrollContentPresenter)) { Console.WriteLine("      Clip?" + (fe.ClipToBounds ? " ClipToBounds" : "") + " " + fe.GetType().Name + " " + fe.ActualWidth.ToString("0.#") + "x" + fe.ActualHeight.ToString("0.#") + (fe is ScrollContentPresenter ? " CanContentScroll=" + ((ScrollContentPresenter)fe).CanContentScroll : "")); } a = VisualTreeHelper.GetParent(a); }
@@ -191,23 +170,16 @@ namespace UiTest
                     if (!Equals(classCombo.SelectedValue, "race")) { uiFailures++; Console.WriteLine("  Klassen-Binding verloren!"); }
                 }
 
-                // Roter Rahmen: genau eine Zeile, und zwar die des aktiven Fahrzeugs; Wechsel wandert ohne Größenänderung
-                Func<List<Border>> frames = () => FindVisualChildren<Border>(control).Where(b => b.IsVisible && b.DataContext is Vehicle && b.BorderBrush is SolidColorBrush && ((SolidColorBrush)b.BorderBrush).Color == Color.FromRgb(0xE5, 0x39, 0x35)).ToList();
+                // Hervorgehobene Zeile: genau eine, und zwar die des aktiven Fahrzeugs; Wechsel wandert ohne Größenänderung
                 Func<double> rowsHeight = () => FindVisualChildren<ItemsControl>(control).First(i => ReferenceEquals(i.ItemsSource, control.VehicleRows)).ActualHeight;
                 var h0 = rowsHeight();
                 foreach (var pick in new[] { "vw_golf_gti", "" })
                 {
                     plugin.ActiveList.ManualVehicleId = pick; Pump();
-                    var f = frames();
+                    var f = ActiveRows(control);
                     var ok = f.Count == 1 && ((Vehicle)f[0].DataContext).Id == plugin.Current.VehicleId && Math.Abs(rowsHeight() - h0) < 0.01;
-                    Console.WriteLine("  Roter Rahmen: " + f.Count + "x, Zeile '" + (f.Count > 0 ? ((Vehicle)f[0].DataContext).Id : "-") + "' -> " + (ok ? "OK" : "FEHLER"));
+                    Console.WriteLine("  Hervorgehobene Zeile: " + f.Count + "x '" + (f.Count > 0 ? ((Vehicle)f[0].DataContext).Id : "-") + "' -> " + (ok ? "OK" : "FEHLER"));
                     if (!ok) { uiFailures++; }
-                    // Rechter Abstand des Rahmens zum letzten Element der Zeile (Papierkorb bzw. Klasse) wie links zum ersten
-                    var isDef = ((Vehicle)f[0].DataContext).IsDefault;
-                    var last = FindVisualChildren<Control>(control).Where(b => b.IsVisible && ReferenceEquals(b.DataContext, f[0].DataContext) && (isDef ? b is ComboBox : b is Button)).Max(b => b.TranslatePoint(new Point(b.ActualWidth, 0), f[0]).X);
-                    var gap = f[0].ActualWidth - last;
-                    Console.WriteLine("  Rahmen rechts, Abstand " + gap.ToString("0.#") + (gap >= 1 && gap <= 5 ? " OK" : " FEHLER"));
-                    if (gap < 1 || gap > 5) { uiFailures++; }
                 }
                 foreach (var first in new[] { control.ManualChoices[0], control.EngineChoices[0], control.ClassChoices[0] })
                 {
@@ -265,18 +237,18 @@ namespace UiTest
                 var evPreset = plugin.Engines.First(x => x.Id == "ev");
                 tune(!cell(evPreset, "GainLoad").IsEnabled && !cell(evPreset, "GainOverrun").IsEnabled && !cell(evPreset, "RoughnessText").IsEnabled && cell(evPreset, "GainIdle").IsEnabled, "Elektro: Last, Schub und Unruhe gesperrt");
                 Console.WriteLine("  Tunen geprüft");
-                // Rote Rahmen für Motor und Klasse des aktiven Fahrzeugs
-                Func<string> marked = () => string.Join(",", FindVisualChildren<Border>(control).Where(b => b.IsVisible && b.BorderBrush is SolidColorBrush && ((SolidColorBrush)b.BorderBrush).Color == Color.FromRgb(0xE5, 0x39, 0x35))
+                // Hervorgehobene Zeile für Motor und Klasse des aktiven Fahrzeugs
+                Func<string> marked = () => string.Join(",", ActiveRows(control)
                     .Select(b => b.DataContext is EnginePreset ? ((EnginePreset)b.DataContext).Id : b.DataContext is CarClass ? ((CarClass)b.DataContext).Id : "?"));
                 var golf = plugin.ActiveList.Vehicles.First(x => x.Id == "vw_golf_gti"); var golfEngine = golf.Engine; var golfClass = golf.CarClass;
-                tune(marked() == golfEngine, "Rahmen am Motor: " + marked());
+                tune(marked() == golfEngine, "Zeile des Motors: " + marked());
                 Save(window, control, Path.Combine(outDir, "active-engine.png"));
-                golf.Engine = "v10"; Pump(); tune(marked() == "v10", "Rahmen wandert zum neuen Motor: " + marked());
-                golf.Engine = ""; Pump(); tune(marked() == "", "Ohne Motor kein Rahmen: " + marked());
+                golf.Engine = "v10"; Pump(); tune(marked() == "v10", "Hervorhebung wandert zum neuen Motor: " + marked());
+                golf.Engine = ""; Pump(); tune(marked() == "", "Ohne Motor keine Hervorhebung: " + marked());
                 golf.Engine = golfEngine; inner.SelectedIndex = 2; Pump();
-                tune(marked() == golfClass, "Rahmen an der Klasse: " + marked());
+                tune(marked() == golfClass, "Zeile der Klasse: " + marked());
                 Save(window, control, Path.Combine(outDir, "active-class.png"));
-                golf.CarClass = "formula"; Pump(); tune(marked() == "formula", "Rahmen wandert zur neuen Klasse: " + marked());
+                golf.CarClass = "formula"; Pump(); tune(marked() == "formula", "Hervorhebung wandert zur neuen Klasse: " + marked());
                 golf.CarClass = golfClass; Pump();
                 // Klassen nach Gain sortiert, Fokus und Auswahl bleiben erhalten
                 Func<string> classRows = () => string.Join(" ", FindVisualChildren<TextBox>(control).Where(b => b.IsVisible && b.DataContext is CarClass && Grid.GetColumn(b) == 2).Select(b => ((CarClass)b.DataContext).Id));
@@ -320,8 +292,7 @@ namespace UiTest
                 Func<List<string>> names = () => rows().Select(v => v.Name).ToList();
                 var az = stored.Select(v => v.Name).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
                 sim(names().SequenceEqual(az) && arrows().Trim() == "▲" && head("Name") != null, "Start: nach Name A-Z: " + string.Join(", ", names()));
-                var plainHead = FindVisualChildren<TextBlock>(control).First(b => b.IsVisible && b.Text == Loc.T("UI_Vehicles_AssignmentHint"));
-                sim(Equals(FindVisualChildren<TextBlock>(head("Name")).First(b => b.Name == "Caption").Foreground.ToString(), plainHead.Foreground.ToString()), "Spaltenköpfe in der Textfarbe des Themes");
+                sim(Equals(FindVisualChildren<TextBlock>(head("Name")).First(b => b.Name == "Caption").Foreground.ToString(), app.Resources["BlackBrush"].ToString()), "Spaltenköpfe in der Textfarbe des Themes");
                 clickHead("Name"); sim(names().SequenceEqual(az.AsEnumerable().Reverse()) && arrows().Trim() == "▼", "Zweiter Klick: Z-A"); defaultFirst("Z-A");
                 clickHead("CarClass"); Save(window, control, Path.Combine(outDir, "sort-class.png"));
                 sim(rows().Select(v => v.CarClass).Where(c => c != "").SequenceEqual(rows().Select(v => v.CarClass).Where(c => c != "").OrderBy(c => control.ClassChoices.First(x => x.Id == c).Name)), "Klick auf Klasse: aufsteigend"); defaultFirst("nach Klasse");
@@ -339,8 +310,20 @@ namespace UiTest
                 evoList.Vehicles.Remove(rows().Last()); Pump();
                 sim(evoList.Vehicles.SequenceEqual(stored) && plugin.Current.VehicleId == activeBefore && rows().Count == evoCount, "Gespeicherte Reihenfolge und aktives Fahrzeug unverändert");
                 sim(!FindVisualChildren<ComboBox>(control).Any(c => c.IsVisible && c.SelectedItem == null), "Keine leeren Auswahlfelder nach dem Sortieren");
-                var trash = FindVisualChildren<Button>(control).Count(b => b.IsVisible && b.DataContext is Vehicle);
-                sim(trash == evoCount, "Papierkorb nur bei gespeicherten Fahrzeugen: " + trash);
+                // Papierkorb: ohne Maus unsichtbar, mit der Maus nur in dieser Zeile, nie beim Default Car
+                Func<List<Button>> trash = () => FindVisualChildren<Button>(control).Where(b => b.IsVisible && b.DataContext is Vehicle).ToList();
+                var hoverKey = (DependencyPropertyKey)typeof(UIElement).GetField("IsMouseOverPropertyKey", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+                Func<Vehicle, ContentControl> tableRow = v => FindVisualChildren<ContentControl>(control).First(r => r.GetType() == typeof(ContentControl) && r.Tag is bool && ReferenceEquals(r.DataContext, v));
+                // Der echte Mauszeiger kann zufällig über einer Zeile stehen, daher zählt nur der Zustand der Zeilen.
+                Func<bool> trashOk = () => trash().Select(b => b.DataContext).SequenceEqual(control.VehicleRows.Where(v => v.IsRegular && (bool)tableRow(v).GetValue(UIElement.IsMouseOverProperty)));
+                sim(trashOk() && trash().Count <= 1, "Papierkorb nur mit Maus sichtbar: " + trash().Count);
+                foreach (var v in new[] { control.VehicleRows[0], control.VehicleRows[2] })
+                {
+                    tableRow(v).SetValue(hoverKey, true); Pump();
+                    sim(trashOk() && trash().Any(b => ReferenceEquals(b.DataContext, v)) == v.IsRegular, "Papierkorb mit Maus über '" + v.Name + "': " + trash().Count);
+                    if (!v.IsDefault) { Save(window, control, Path.Combine(outDir, "row-hover.png")); }
+                    tableRow(v).SetValue(hoverKey, false); Pump();
+                }
                 var simCombo = FindVisualChildren<ComboBox>(control).First(c => ReferenceEquals(c.ItemsSource, plugin.SimLists));
                 sim(((SimVehicleList)simCombo.SelectedItem).Name == "Assetto Corsa EVO", "Box zeigt die erkannte Sim");
                 evoList.ManualVehicleId = "vw_golf_gti"; Pump();
@@ -375,51 +358,63 @@ namespace UiTest
                 PumpFor(80);
                 plugin.Settings.FrequencyMinHz = 20; plugin.Settings.FrequencyMaxHz = 80;
                 main.SelectedIndex = 0; Pump();
-                for (var i = 0; i < 3; i++) { inner.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, "en-page1-" + i + ".png")); }
+                for (var i = 0; i < 3; i++) { inner.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, "en-tab" + i + ".png")); }
                 inner.SelectedIndex = 0; Pump();
-                // Hinweis steht rechts neben den Auswahlfeldern und nie über der Tabelle, auch bei schmalem Fenster
+                // Spaltenköpfe stehen genau über den Spalten und nichts ragt heraus, auch bei schmalem Fenster
                 var fullWidth = window.Width;
-                foreach (var width in new[] { fullWidth, 900 })
+                foreach (var width in new[] { fullWidth, 916 })
                 {
                     window.Width = width; Pump();
-                    var hint = FindVisualChildren<TextBlock>(control).First(b => b.IsVisible && b.Text == Loc.T("UI_Vehicles_AssignmentHint"));
-                    var selection = FindVisualChildren<ComboBox>(control).First(c => ReferenceEquals(c.ItemsSource, control.ManualChoices));
-                    var nameHead = FindVisualChildren<Button>(control).First(b => b.IsVisible && Equals(b.Tag, "Name"));
-                    var left = hint.TranslatePoint(new Point(0, 0), selection).X - selection.ActualWidth;
-                    var below = nameHead.TranslatePoint(new Point(0, 0), hint).Y - hint.ActualHeight;
-                    sim(left >= 10 && left < 60 && below >= 0 && hint.TranslatePoint(new Point(hint.ActualWidth, 0), control).X <= control.ActualWidth, "Hinweis neben der Auswahl bei Breite " + width + ": links " + left.ToString("0") + ", unten " + below.ToString("0"));
-                    if (width != fullWidth) { Save(window, control, Path.Combine(outDir, "en-page1-narrow.png")); }
+                    var row = tableRow(control.VehicleRows[1]);
+                    var headX = new[] { "Id", "Name", "Engine", "IdleRpm", "MaxRpm", "CarClass" }.Select(x => head(x).TranslatePoint(new Point(0, 0), control).X).ToList();
+                    var cellX = FindVisualChildren<Control>(row).Where(c => c is TextBox || c is ComboBox).OrderBy(c => Grid.GetColumn(c)).Select(c => c.TranslatePoint(new Point(0, 0), control).X - c.Margin.Left).ToList();
+                    var rowEnd = row.TranslatePoint(new Point(row.ActualWidth, 0), control).X;
+                    sim(headX.Count == cellX.Count && headX.Zip(cellX, (a, b) => Math.Abs(a - b)).All(d => d <= 1) && rowEnd < control.ActualWidth - 16, "Spalten passen bei Breite " + width + ", Rand " + (control.ActualWidth - rowEnd).ToString("0"));
+                    var lastTab = (TabItem)main.Items[main.Items.Count - 1];
+                    sim(lastTab.TranslatePoint(new Point(lastTab.ActualWidth, 0), control).X <= control.ActualWidth - 15, "Reiter passen bei Breite " + width);
                 }
                 window.Width = fullWidth; Pump();
                 for (var i = 0; i < main.Items.Count; i++)
                 {
                     main.SelectedIndex = i; Pump();
-                    var versions = FindVisualChildren<TextBlock>(control).Where(b => b.IsVisible && b.Text == "v" + User.CarDataPlugin.CarData.Version).ToList();
-                    var right = versions.Count == 1 ? control.ActualWidth - versions[0].TranslatePoint(new Point(versions[0].ActualWidth, 0), control).X : -1;
-                    sim(versions.Count == 1 && right >= 0 && right < 40, "Version rechts oben auf Seite " + (i + 1) + ", Abstand " + right);
+                    var versions = FindVisualChildren<TextBlock>(control).Count(b => b.IsVisible && b.Text == User.CarDataPlugin.CarData.Version);
+                    sim(versions == (i == AboutTab ? 2 : 1), "Version auf Reiter " + (i + 1));
                 }
+                // Statuskarte
+                sim(control.ActiveCarText == plugin.Current.VehicleName && control.ActiveEngineText == plugin.Current.EngineName && control.SimulationText == "Assetto Corsa EVO" && !control.IsSimRunning, "Statuskarte: " + control.ActiveCarText + " | " + control.ActiveEngineText + " | " + control.ActiveClassText);
+                sim(control.ActiveDetailText.Contains("Idle") && !control.ActiveDetailText.Contains("{"), "Statuszeile: " + control.ActiveDetailText);
+                var link = FindVisualChildren<TextBlock>(control).SelectMany(b => b.Inlines.OfType<System.Windows.Documents.Hyperlink>()).Single();
+                sim(link.NavigateUri.AbsoluteUri == "https://github.com/TheLarsOfUs69/car-data-and-effects", "Projektlink");
                 foreach (var script in new[] { FormulaGenerator.BuildGainScript(), FormulaGenerator.BuildFrequencyScript() })
                 {
                     sim(script.Contains("\"Car Data & Effects\" " + User.CarDataPlugin.CarData.Version + " on ") && !script.Contains("%%"), "Version im Kopf der Formel");
                 }
-                Func<bool> propsVisible = () => FindVisualChildren<TextBox>(control).Any(b => b.IsVisible && b.IsReadOnly && b.Text.Contains("CarData.ActiveCylinders"));
-                main.SelectedIndex = 1; Pump(); Save(window, control, Path.Combine(outDir, "en-page2.png"));
-                sim(!propsVisible(), "Seite 2 ohne Properties");
-                main.SelectedIndex = 2; Pump(); Save(window, control, Path.Combine(outDir, "en-page3.png"));
-                sim(main.Items.Count == 3 && Equals(((TabItem)main.SelectedItem).Header, "Current Data") && propsVisible(), "Seite 3 zeigt die Properties");
+                Func<bool> propsVisible = () => FindVisualChildren<TextBox>(control).Any(b => b.IsVisible && b.IsReadOnly && b.Text == "CarData.ActiveCylinders");
+                main.SelectedIndex = EffectsTab; Pump(); Save(window, control, Path.Combine(outDir, "en-tab3.png"));
+                sim(!propsVisible(), "Effekte ohne Properties");
+                main.SelectedIndex = DataTab; Pump(); Save(window, control, Path.Combine(outDir, "en-tab4.png"));
+                sim(main.Items.Count == 6 && Equals(((TabItem)main.SelectedItem).Header, "Current Data") && propsVisible(), "Aktuelle Daten zeigen die Properties");
                 // Jede in CarData.cs angemeldete Property muss auf Seite 3 stehen und umgekehrt
                 var root = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
                 while (root != null && !File.Exists(Path.Combine(root.FullName, @"src\CarData\CarData.cs"))) { root = root.Parent; }
                 var attached = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root.FullName, @"src\CarData\CarData.cs")), "AttachDelegate\\(\"(\\w+)\"").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).OrderBy(n => n).ToList();
-                var shown = control.ActivePropertiesText.Split('\n').Where(l => l.StartsWith("CarData.")).Select(l => l.Substring(8).Split(' ')[0].Trim()).OrderBy(n => n).ToList();
+                var propertyRows = control.PropertyGroupsLeft.Concat(control.PropertyGroupsRight).SelectMany(g => g.Items).ToList();
+                var shown = propertyRows.Select(r => r.Key).OrderBy(n => n).ToList();
                 sim(attached.Count == 26 && attached.SequenceEqual(shown), "Seite 3 zeigt alle " + attached.Count + " Properties, abweichend: " + string.Join(", ", attached.Except(shown).Concat(shown.Except(attached))));
-                sim(plugin.Current.ClassGain == plugin.Current.ClassGainPercent / 100 && control.ActivePropertiesText.Contains("CarData.ActiveClassGain"), "Klassen-Gain als Faktor: " + plugin.Current.ClassGain);
+                sim(plugin.Current.ClassGain == plugin.Current.ClassGainPercent / 100 && propertyRows.First(r => r.Key == "ActiveClassGain").Value == plugin.Current.ClassGain.ToString(System.Globalization.CultureInfo.InvariantCulture), "Klassen-Gain als Faktor: " + plugin.Current.ClassGain);
                 activate("de-DE");
                 typeof(User.CarDataPlugin.CarData).GetMethod("Loc_LanguageChanged", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(plugin, new object[] { null, EventArgs.Empty });
-                main.SelectedIndex = 0; inner.SelectedIndex = 0; Pump();
-                Save(window, control, Path.Combine(outDir, "de-page1-0.png"));
-                main.SelectedIndex = 2; Pump(); Save(window, control, Path.Combine(outDir, "de-page3.png"));
-                sim(Equals(((TabItem)main.SelectedItem).Header, "Aktuelle Daten"), "Seite 3 auf Deutsch");
+                main.SelectedIndex = DataTab; Pump();
+                sim(Equals(((TabItem)main.SelectedItem).Header, "Aktuelle Daten"), "Aktuelle Daten auf Deutsch");
+                // Bilder zum Ansehen: Deutsch schmal, hell, weitere Akzentfarbe
+                foreach (var look in new[] { Tuple.Create("de-narrow", true, "#119EDA", 916.0), Tuple.Create("de-light", false, "#41B1E1", fullWidth) })
+                {
+                    UseTheme(app.Resources, look.Item2, look.Item3);
+                    window.Width = look.Item4;
+                    for (var i = 0; i < main.Items.Count; i++) { main.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, look.Item1 + "-tab" + i + ".png")); }
+                }
+                UseTheme(app.Resources, true, "#119EDA");
+                window.Width = fullWidth;
                 main.SelectedIndex = 0; Pump();
             }
             Console.WriteLine("UI-Interaktionsfehler: " + uiFailures);
@@ -436,7 +431,7 @@ namespace UiTest
             var gain = FormulaGenerator.BuildGainScript();
             var freq = FormulaGenerator.BuildFrequencyScript();
             Console.WriteLine("Gain-Skript: " + gain.Length + " Zeichen; Frequenz-Skript: " + freq.Length + " Zeichen");
-            Console.WriteLine("Aktive Daten:\n" + control.ActivePropertiesText);
+            Console.WriteLine("Aktive Daten:\n" + string.Join("\n", control.PropertyGroupsLeft.Concat(control.PropertyGroupsRight).SelectMany(g => g.Items).Select(r => r.Name + " = " + r.Value)));
 
             window.Close();
 
@@ -494,16 +489,29 @@ namespace UiTest
             return FindVisualChildren<TextBlock>(popup).FirstOrDefault(t => t.Name == name);
         }
 
-        private static bool IsRedText(TextBlock t)
+        /// <summary>Farbe des Punkts vor dem Wert.</summary>
+        private static Color DotColor(TextBlock t)
         {
-            var b = t != null ? t.Foreground as SolidColorBrush : null;
-            return b != null && b.Color.R > 0xC0 && b.Color.G < 0x90 && b.Color.B < 0x90;
+            return ((SolidColorBrush)((Panel)VisualTreeHelper.GetParent(t)).Children.OfType<System.Windows.Shapes.Ellipse>().Single().Fill).Color;
         }
 
-        private static bool IsGreenText(TextBlock t)
+        private static bool IsRedText(TextBlock t) { return t != null && DotColor(t) == Color.FromRgb(0xE5, 0x53, 0x4B); }
+
+        private static bool IsGreenText(TextBlock t) { return t != null && DotColor(t) == Color.FromRgb(0x2E, 0xA0, 0x43); }
+
+        /// <summary>Hervorgehobene Tabellenzeilen: Kennzeichen gesetzt und Balken sichtbar.</summary>
+        private static List<ContentControl> ActiveRows(DependencyObject root)
         {
-            var b = t != null ? t.Foreground as SolidColorBrush : null;
-            return b != null && b.Color.G > 0xB0 && b.Color.R < 0xA0 && b.Color.B < 0xA0;
+            return FindVisualChildren<ContentControl>(root).Where(r => r.IsVisible && r.GetType() == typeof(ContentControl) && Equals(r.Tag, true)
+                && FindVisualChildren<Border>(r).Any(b => b.Name == "Bar" && b.IsVisible)).ToList();
+        }
+
+        /// <summary>Farben des SimHub-Themes: BlackBrush ist die Textfarbe, WhiteBrush der Hintergrund.</summary>
+        private static void UseTheme(ResourceDictionary r, bool dark, string accent)
+        {
+            r["BlackBrush"] = new SolidColorBrush(dark ? Colors.White : Colors.Black);
+            r["WhiteBrush"] = new SolidColorBrush(dark ? Color.FromRgb(0x25, 0x25, 0x25) : Colors.White);
+            r["AccentColorBrush"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(accent));
         }
 
         private static void Update(User.CarDataPlugin.CarData p, GameData d)
@@ -610,20 +618,20 @@ namespace UiTest
             check(popup.WindowStyle == WindowStyle.None, "Popup ohne Fensterrahmen");
             var texts = FindVisualChildren<TextBlock>(popup).Select(t => t.Text ?? "").ToList();
             check(texts.Contains("Car Data & Effects"), "Zeile 1: Car Data & Effects");
-            check(texts.Contains("New car: Neuer Wagen"), "Zeile 2: New car: Neuer Wagen (war: " + string.Join(" | ", texts) + ")");
+            check(texts.Contains("Neuer Wagen"), "Zeile 2: New car: Neuer Wagen (war: " + string.Join(" | ", texts) + ")");
             check(!texts.Any(t => t.Contains("Fehlende Daten")), "Kein 'Fehlende Daten' mehr im Popup");
             var rootBorderA = popup.FindName("RootBorder") as FrameworkElement;
             check(rootBorderA != null && rootBorderA.Cursor == Cursors.SizeAll, "Popup-Rahmen ist zum Verschieben eingerichtet");
             check(texts.Contains("Let the engine idle, then click OK"), "Zeile 5: Hinweistext mit korrekter Groß-/Kleinschreibung (war: " + string.Join(" | ", texts) + ")");
             var maxTextA = PopupText(popup, "MaxRpmText");
             var idleTextA = PopupText(popup, "IdleRpmText");
-            check(maxTextA != null && maxTextA.Text == "Max RPM detected: 7200", "Max-RPM-Zeile mit Live-Wert 7200 (war: " + (maxTextA != null ? maxTextA.Text : "-") + ")");
-            check(idleTextA != null && idleTextA.Text == "Idle RPM detected: 850", "Leerlauf-RPM-Zeile mit Live-Wert 850 (war: " + (idleTextA != null ? idleTextA.Text : "-") + ")");
+            check(maxTextA != null && maxTextA.Text == "7200", "Max-RPM-Zeile mit Live-Wert 7200 (war: " + (maxTextA != null ? maxTextA.Text : "-") + ")");
+            check(idleTextA != null && idleTextA.Text == "850", "Leerlauf-RPM-Zeile mit Live-Wert 850 (war: " + (idleTextA != null ? idleTextA.Text : "-") + ")");
             check(IsGreenText(maxTextA) && IsGreenText(idleTextA), "Plausible Werte (7200 / 850) sind grün");
             var okButtonA = PopupButton(popup, "OK");
             check(maxTextA != null && okButtonA != null && maxTextA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y < okButtonA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y
                 && idleTextA != null && idleTextA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y < okButtonA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y, "RPM-Zeilen stehen über den Buttons");
-            check(maxTextA != null && idleTextA != null && idleTextA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y > maxTextA.TransformToAncestor(popup).Transform(new Point(0, 0)).Y, "Reihenfolge: Max RPM über Leerlauf RPM");
+            check(maxTextA != null && idleTextA != null && idleTextA.TransformToAncestor(popup).Transform(new Point(0, 0)).X > maxTextA.TransformToAncestor(popup).Transform(new Point(0, 0)).X, "Reihenfolge: Max RPM links von Leerlauf RPM");
             var engineCombo = PopupCombo(popup, "EngineCombo");
             var classCombo = PopupCombo(popup, "ClassCombo");
             var okButton = PopupButton(popup, "OK");
@@ -660,7 +668,7 @@ namespace UiTest
             check(popup2 != null && popup2.CarKey == "second_car", "Popup für zweites unbekanntes Auto geöffnet");
             if (popup2 == null) { return failures; }
             var texts2 = FindVisualChildren<TextBlock>(popup2).Select(t => t.Text ?? "").ToList();
-            check(texts2.Contains("New car: Zweiter Wagen"), "Zeile 2 für zweites Auto");
+            check(texts2.Contains("Zweiter Wagen"), "Zeile 2 für zweites Auto");
             check(PopupCombo(popup2, "EngineCombo").SelectedIndex == 0 && PopupCombo(popup2, "ClassCombo").SelectedIndex == 0, "Vorbelegung wieder erste Einträge");
             SavePopup(popup2, Path.Combine(outDir, "popup-second.png"));
 
@@ -679,7 +687,7 @@ namespace UiTest
             if (popup3 != null)
             {
                 var texts3 = FindVisualChildren<TextBlock>(popup3).Select(t => t.Text ?? "").ToList();
-                check(texts3.Contains("New car: Dritter Wagen"), "Zeile 2 für drittes Auto");
+                check(texts3.Contains("Dritter Wagen"), "Zeile 2 für drittes Auto");
                 check(PopupCombo(popup3, "EngineCombo").SelectedIndex == 0 && PopupCombo(popup3, "ClassCombo").SelectedIndex == 0, "Auswahl bei neuem Popup auf erste Einträge zurückgesetzt");
             }
             check(plugin.ActiveList.Vehicles.All(v => v.Id != "second_car"), "Abgebrochenes Auto wurde nicht angelegt");
@@ -728,7 +736,7 @@ namespace UiTest
             if (popupB != null)
             {
                 var textsB = FindVisualChildren<TextBlock>(popupB).Select(t => t.Text ?? "").ToList();
-                check(textsB.Contains("New car: Auto B"), "Popup zeigt Auto B");
+                check(textsB.Contains("Auto B"), "Popup zeigt Auto B");
                 Click(PopupButton(popupB, "Cancel")); Pump();
             }
             Update(plugin, MakeData(true, "known_car", "Bekanntes Auto", "", 7000, 800));
@@ -813,38 +821,38 @@ namespace UiTest
             if (popupOff != null)
             {
                 var textsOff = FindVisualChildren<TextBlock>(popupOff).Select(t => t.Text ?? "").ToList();
-                check(textsOff.Contains("New car: Motor Aus"), "Popup-Zeile 2: New car: Motor Aus");
+                check(textsOff.Contains("Motor Aus"), "Popup-Zeile 2: New car: Motor Aus");
                 var maxOff = PopupText(popupOff, "MaxRpmText");
                 var idleOff = PopupText(popupOff, "IdleRpmText");
-                check(maxOff != null && maxOff.Text == "Max RPM detected: 7000" && IsGreenText(maxOff), "Max RPM 7000 erkannt und grün (war: " + (maxOff != null ? maxOff.Text : "-") + ")");
-                check(idleOff != null && idleOff.Text == "Idle RPM detected: 0" && IsGreenText(idleOff), "Leerlauf 0 grün bei laufendem Motor (Elektro) (war: " + (idleOff != null ? idleOff.Text : "-") + ")");
+                check(maxOff != null && maxOff.Text == "7000" && IsGreenText(maxOff), "Max RPM 7000 erkannt und grün (war: " + (maxOff != null ? maxOff.Text : "-") + ")");
+                check(idleOff != null && idleOff.Text == "0" && IsGreenText(idleOff), "Leerlauf 0 grün bei laufendem Motor (Elektro) (war: " + (idleOff != null ? idleOff.Text : "-") + ")");
                 SavePopup(popupOff, Path.Combine(outDir, "popup-ev.png"));
 
                 // Live-Update: Motor läuft -> 850 RPM grün, geänderte Max-RPM -> Text folgt
                 Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 7200, 850, true));
                 plugin.CheckForNewCar(); Pump();
-                check(maxOff != null && maxOff.Text == "Max RPM detected: 7200" && IsGreenText(maxOff), "Live-Update Max RPM 7200 grün (war: " + (maxOff != null ? maxOff.Text : "-") + ")");
-                check(idleOff != null && idleOff.Text == "Idle RPM detected: 850" && IsGreenText(idleOff), "Live-Update Leerlauf 850 grün (war: " + (idleOff != null ? idleOff.Text : "-") + ")");
+                check(maxOff != null && maxOff.Text == "7200" && IsGreenText(maxOff), "Live-Update Max RPM 7200 grün (war: " + (maxOff != null ? maxOff.Text : "-") + ")");
+                check(idleOff != null && idleOff.Text == "850" && IsGreenText(idleOff), "Live-Update Leerlauf 850 grün (war: " + (idleOff != null ? idleOff.Text : "-") + ")");
                 SavePopup(popupOff, Path.Combine(outDir, "popup-live-green.png"));
 
                 // Unplausible Werte: Max 0, Leerlauf unter 300 bzw. über 40 % -> rot
                 Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 0, 290, true));
                 plugin.CheckForNewCar(); Pump();
-                check(maxOff != null && maxOff.Text == "Max RPM detected: 0" && IsRedText(maxOff), "Max RPM 0 rot");
-                check(idleOff != null && idleOff.Text == "Idle RPM detected: 290" && IsRedText(idleOff), "Leerlauf 290 (unter 300) rot");
+                check(maxOff != null && maxOff.Text == "0" && IsRedText(maxOff), "Max RPM 0 rot");
+                check(idleOff != null && idleOff.Text == "290" && IsRedText(idleOff), "Leerlauf 290 (unter 300) rot");
                 Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 7000, 2801, true));
                 plugin.CheckForNewCar(); Pump();
-                check(idleOff != null && idleOff.Text == "Idle RPM detected: 2801" && IsRedText(idleOff), "Leerlauf 2801 (über 40 %) rot");
+                check(idleOff != null && idleOff.Text == "2801" && IsRedText(idleOff), "Leerlauf 2801 (über 40 %) rot");
                 Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 7000, 2800, true));
                 plugin.CheckForNewCar(); Pump();
-                check(idleOff != null && idleOff.Text == "Idle RPM detected: 2800" && IsGreenText(idleOff), "Leerlauf 2800 (genau 40 %) grün");
+                check(idleOff != null && idleOff.Text == "2800" && IsGreenText(idleOff), "Leerlauf 2800 (genau 40 %) grün");
 
                 // Abgewürgt: Popup und Auswahl bleiben, OK trägt den Vorschlag 770 ein
                 PopupCombo(popupOff, "EngineCombo").SelectedIndex = 1;
                 Update(plugin, MakeData(true, "engine_off_car", "Motor Aus", "", 7000, 0, true, true, false));
                 plugin.CheckForNewCar(); Pump();
                 check(ReferenceEquals(OpenPopups().FirstOrDefault(), popupOff) && PopupCombo(popupOff, "EngineCombo").SelectedIndex == 1, "Abgewürgt: Popup und Auswahl bleiben");
-                check(idleOff != null && idleOff.Text == "Idle RPM detected: 0" && IsRedText(idleOff), "Leerlauf wieder 0 rot");
+                check(idleOff != null && idleOff.Text == "0" && IsRedText(idleOff), "Leerlauf wieder 0 rot");
                 SavePopup(popupOff, Path.Combine(outDir, "popup-live-red.png"));
                 Click(PopupButton(popupOff, "OK")); Pump();
             }
@@ -861,11 +869,11 @@ namespace UiTest
             if (popupLate != null)
             {
                 var textsLate = FindVisualChildren<TextBlock>(popupLate).Select(t => t.Text ?? "").ToList();
-                check(textsLate.Contains("New car: late_car"), "Ohne CarModel: CarId als Name");
+                check(textsLate.Contains("late_car"), "Ohne CarModel: CarId als Name");
                 Update(plugin, MakeData(true, "late_car", "Nachgelieferter Name", "", 7000, 800));
                 plugin.CheckForNewCar(); Pump();
                 var textsLate2 = FindVisualChildren<TextBlock>(popupLate).Select(t => t.Text ?? "").ToList();
-                check(textsLate2.Contains("New car: Nachgelieferter Name"), "Nachgelieferter CarModel aktualisiert Zeile 2");
+                check(textsLate2.Contains("Nachgelieferter Name"), "Nachgelieferter CarModel aktualisiert Zeile 2");
                 Click(PopupButton(popupLate, "Cancel")); Pump();
             }
             check(OpenPopups().Count == 0, "Abbrechen schließt das Popup");

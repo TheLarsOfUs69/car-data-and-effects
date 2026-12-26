@@ -27,14 +27,20 @@ namespace User.CarDataPlugin
         private const uint SWP_NOACTIVATE = 0x0010;
         private const uint SWP_SHOWWINDOW = 0x0040;
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
-        private static readonly Brush PlausibleBrush = CreateFrozenBrush(Color.FromRgb(0x5C, 0xD6, 0x5C));
-        private static readonly Brush ImplausibleBrush = CreateFrozenBrush(Color.FromRgb(0xFF, 0x6B, 0x6B));
+        private static readonly Brush PlausibleBrush = CreateFrozenBrush(Color.FromRgb(0x2E, 0xA0, 0x43));
+        private static readonly Brush ImplausibleBrush = CreateFrozenBrush(Color.FromRgb(0xE5, 0x53, 0x4B));
 
         private static Brush CreateFrozenBrush(Color color)
         {
             var brush = new SolidColorBrush(color);
             brush.Freeze();
             return brush;
+        }
+
+        /// <summary>Keeps the popup readable if SimHub does not provide the brush of its theme.</summary>
+        private void UseDefaultBrush(string key, Color color)
+        {
+            if (TryFindResource(key) == null) { Resources[key] = CreateFrozenBrush(color); }
         }
 
         [DllImport("user32.dll", SetLastError = true)]
@@ -60,6 +66,9 @@ namespace User.CarDataPlugin
         public NewVehiclePopup(string carKey, string carName, IEnumerable<Choice> engines, IEnumerable<Choice> classes)
         {
             InitializeComponent();
+            UseDefaultBrush("BlackBrush", Colors.White);
+            UseDefaultBrush("WhiteBrush", Color.FromRgb(0x25, 0x25, 0x25));
+            UseDefaultBrush("AccentColorBrush", Color.FromRgb(0x11, 0x9E, 0xDA));
 
             CarKey = carKey ?? "";
             _carName = (carName ?? "").Trim();
@@ -144,29 +153,29 @@ namespace User.CarDataPlugin
             }
         }
 
-        /// <summary>Updates the second line in case the game provides the model name later.</summary>
+        /// <summary>Updates the car name in case the game provides the model name later.</summary>
         public void UpdateCarName(string carName)
         {
             var name = (carName ?? "").Trim();
             if (name.Length > 0) { _carName = name; } else { name = _carName; }
             if (name.Length == 0) { name = Loc.T("Popup_UnknownCar"); }
-            CarText.Text = Loc.F("Popup_CarLine", "name", name);
+            CarText.Text = name;
         }
 
         /// <summary>
         /// Updates the detected live values: max RPM (DataCorePlugin.GameData.MaxRpm) and
-        /// idle RPM (DataCorePlugin.GameData.Rpms). Plausible values are shown in green,
-        /// 0 or implausible values in red. An idle RPM of 0 is green while the engine is started (electric car).
+        /// idle RPM (DataCorePlugin.GameData.Rpms). Plausible values have a green dot,
+        /// 0 or implausible values a red one. An idle RPM of 0 is green while the engine is started (electric car).
         /// </summary>
         public void UpdateLiveValues(double liveMaxRpm, double liveRpms, bool engineStarted)
         {
             _lastMaxRpm = liveMaxRpm;
             _lastRpms = liveRpms;
             _lastEngineStarted = engineStarted;
-            MaxRpmText.Text = Loc.F("Popup_MaxRpm", "value", FormatRpm(liveMaxRpm));
-            MaxRpmText.Foreground = EngineModel.IsPlausibleLiveMaxRpm(liveMaxRpm) ? PlausibleBrush : ImplausibleBrush;
-            IdleRpmText.Text = Loc.F("Popup_IdleRpm", "value", FormatRpm(liveRpms));
-            IdleRpmText.Foreground = EngineModel.IsPlausibleLiveIdleRpm(liveRpms, liveMaxRpm, engineStarted) ? PlausibleBrush : ImplausibleBrush;
+            MaxRpmText.Text = FormatRpm(liveMaxRpm);
+            MaxRpmDot.Fill = EngineModel.IsPlausibleLiveMaxRpm(liveMaxRpm) ? PlausibleBrush : ImplausibleBrush;
+            IdleRpmText.Text = FormatRpm(liveRpms);
+            IdleRpmDot.Fill = EngineModel.IsPlausibleLiveIdleRpm(liveRpms, liveMaxRpm, engineStarted) ? PlausibleBrush : ImplausibleBrush;
         }
 
         private static string FormatRpm(double value)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -12,16 +13,15 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Navigation;
 using System.Windows.Threading;
 using SimHub.Plugins.Styles;
 
 namespace User.CarDataPlugin
 {
     /// <summary>
-    /// Settings UI of the plugin:
-    /// Page 1: vehicles, engine presets, classes (auto-save).
-    /// Page 2: frequency range and the effects in ShakeIt.
-    /// Page 3: current values of all properties.
+    /// Settings UI of the plugin: status card and below it the tabs vehicles, engine presets, classes,
+    /// effects in ShakeIt, current values of all properties, about. Every change is saved automatically.
     /// </summary>
     public partial class CarDataControl : UserControl, INotifyPropertyChanged
     {
@@ -41,28 +41,34 @@ namespace User.CarDataPlugin
         private SimVehicleList _displayedList;
 
         private string _liveInfoText = "";
-        private string _activeInfoText = "";
+        private string _simulationText = "";
+        private bool _isSimRunning;
+        private string _activeCarText = "";
+        private string _activeEngineText = "";
+        private string _activeClassText = "";
         private string _activeDetailText = "";
         private string _activeWarningText = "";
         private string _otherSimText = "";
-        private string _rangePreviewText = "";
         private string _rangeWarningText = "";
         private bool _appendNewVehicle;
         private string _profileText = "";
+        private string _profileWarningText = "";
         private string _groupText = "";
+        private string _groupGainText = "";
         private string _effectStatusText = "";
         private string _saveStatusText = "";
-        private string _activePropertiesText = "";
+        private string _saveErrorText = "";
 
         // Latest status messages as text factories so that they are rebuilt after a language change.
         private Func<string> _saveStatusFactory;
+        private Func<string> _saveErrorFactory;
         private Func<string> _effectStatusFactory;
 
         public event PropertyChangedEventHandler PropertyChanged;
 
         public CarData Plugin { get { return _plugin; } }
 
-        public string VersionText { get { return "v" + CarData.Version; } }
+        public string VersionText { get { return CarData.Version; } }
 
         /// <summary>
         /// Vehicle list shown on the page. Selecting another simulation only changes the display;
@@ -84,6 +90,9 @@ namespace User.CarDataPlugin
         public ObservableCollection<Choice> LayoutChoices { get; private set; }
         public ObservableCollection<Choice> ManualChoices { get; private set; }
         public List<EffectRow> EffectRows { get; private set; }
+        /// <summary>All properties exposed to SimHub, in the two columns of the tab "Current Data".</summary>
+        public List<PropertyGroup> PropertyGroupsLeft { get; private set; }
+        public List<PropertyGroup> PropertyGroupsRight { get; private set; }
 
         public CarDataControl(CarData plugin)
         {
@@ -109,6 +118,18 @@ namespace User.CarDataPlugin
                 new EffectRow(EffectKind.GearShift, "Effect_Gear")
             };
 
+            PropertyGroupsLeft = new List<PropertyGroup>
+            {
+                new PropertyGroup("UI_Status_ActiveCar", "ActiveCarId", "ActiveCarName", "ActiveEngineName", "ActiveClassId", "ActiveClassName", "ActiveClassGain", "ActiveSource"),
+                new PropertyGroup("UI_Sim_Label", "GameRunning", "GameCarId", "GameCarModel", "GameCarClass", "GameMaxRpm")
+            };
+            PropertyGroupsRight = new List<PropertyGroup>
+            {
+                new PropertyGroup("UI_Col_EnginePreset", "ActiveCylinders", "ActiveLayout", "ActiveIsElectric", "ActiveIdleRpm", "ActiveMaxRpm",
+                    "ActiveRoughness", "ActiveGainIdle", "ActiveGainMaxRpm", "ActiveGainLoad", "ActiveGainOverrun"),
+                new PropertyGroup("UI_Section_FrequencyRange", "FrequencyMinHz", "FrequencyMaxHz", "EngineStartMinHz", "EngineStartMaxHz")
+            };
+
             InitializeComponent();
 
             _saveTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(450) };
@@ -125,17 +146,23 @@ namespace User.CarDataPlugin
         // ---------- Display properties ----------
 
         public string LiveInfoText { get { return _liveInfoText; } private set { SetText(ref _liveInfoText, value); } }
-        public string ActiveInfoText { get { return _activeInfoText; } private set { SetText(ref _activeInfoText, value); } }
+        public string SimulationText { get { return _simulationText; } private set { SetText(ref _simulationText, value); } }
+        public bool IsSimRunning { get { return _isSimRunning; } private set { if (_isSimRunning != value) { _isSimRunning = value; Raise(); } } }
+        public string ActiveCarText { get { return _activeCarText; } private set { SetText(ref _activeCarText, value); } }
+        public string ActiveEngineText { get { return _activeEngineText; } private set { SetText(ref _activeEngineText, value); } }
+        public string ActiveClassText { get { return _activeClassText; } private set { SetText(ref _activeClassText, value); } }
         public string ActiveDetailText { get { return _activeDetailText; } private set { SetText(ref _activeDetailText, value); } }
         public string ActiveWarningText { get { return _activeWarningText; } private set { SetText(ref _activeWarningText, value); } }
         public string OtherSimText { get { return _otherSimText; } private set { SetText(ref _otherSimText, value); } }
-        public string RangePreviewText { get { return _rangePreviewText; } private set { SetText(ref _rangePreviewText, value); } }
         public string RangeWarningText { get { return _rangeWarningText; } private set { SetText(ref _rangeWarningText, value); } }
         public string ProfileText { get { return _profileText; } private set { SetText(ref _profileText, value); } }
+        public string ProfileWarningText { get { return _profileWarningText; } private set { SetText(ref _profileWarningText, value); } }
+        public string GroupGainText { get { return _groupGainText; } private set { SetText(ref _groupGainText, value); } }
         public string GroupText { get { return _groupText; } private set { SetText(ref _groupText, value); } }
         public string EffectStatusText { get { return _effectStatusText; } private set { SetText(ref _effectStatusText, value); } }
         public string SaveStatusText { get { return _saveStatusText; } private set { SetText(ref _saveStatusText, value); } }
-        public string ActivePropertiesText { get { return _activePropertiesText; } private set { SetText(ref _activePropertiesText, value); } }
+        /// <summary>Failed saving, shown instead of the status in the accent color.</summary>
+        public string SaveErrorText { get { return _saveErrorText; } private set { SetText(ref _saveErrorText, value); } }
 
         private bool SetText(ref string field, string value, [CallerMemberName] string propertyName = null)
         {
@@ -155,7 +182,21 @@ namespace User.CarDataPlugin
         private void SetSaveStatus(Func<string> factory)
         {
             _saveStatusFactory = factory;
-            SaveStatusText = factory != null ? factory() : "";
+            _saveErrorFactory = null;
+            RefreshSaveStatus();
+        }
+
+        private void SetSaveError(Func<string> factory)
+        {
+            _saveStatusFactory = null;
+            _saveErrorFactory = factory;
+            RefreshSaveStatus();
+        }
+
+        private void RefreshSaveStatus()
+        {
+            SaveStatusText = _saveStatusFactory != null ? _saveStatusFactory() : "";
+            SaveErrorText = _saveErrorFactory != null ? _saveErrorFactory() : "";
         }
 
         private void SetEffectStatus(Func<string> factory)
@@ -455,7 +496,7 @@ namespace User.CarDataPlugin
             {
                 _pendingSave |= parts;
                 var error = ex.Message;
-                SetSaveStatus(() => Loc.F("Status_SaveFailed", "error", error));
+                SetSaveError(() => Loc.F("Status_SaveFailed", "error", error));
             }
         }
 
@@ -735,7 +776,7 @@ namespace User.CarDataPlugin
             return choice != null ? choice.Name : "";
         }
 
-        // ---------- Buttons page 1: vehicles ----------
+        // ---------- Buttons: vehicles ----------
 
         private void AddVehicle_Click(object sender, RoutedEventArgs e)
         {
@@ -751,7 +792,7 @@ namespace User.CarDataPlugin
             catch (Exception ex)
             {
                 var error = ex.Message;
-                SetSaveStatus(() => Loc.F("Status_VehicleAddFailed", "error", error));
+                SetSaveError(() => Loc.F("Status_VehicleAddFailed", "error", error));
             }
         }
 
@@ -785,11 +826,11 @@ namespace User.CarDataPlugin
             catch (Exception ex)
             {
                 var error = ex.Message;
-                SetSaveStatus(() => Loc.F("Status_VehicleRemoveFailed", "error", error));
+                SetSaveError(() => Loc.F("Status_VehicleRemoveFailed", "error", error));
             }
         }
 
-        // ---------- Buttons page 1: engines ----------
+        // ---------- Buttons: engines ----------
 
         private void AddEngine_Click(object sender, RoutedEventArgs e)
         {
@@ -802,7 +843,7 @@ namespace User.CarDataPlugin
             catch (Exception ex)
             {
                 var error = ex.Message;
-                SetSaveStatus(() => Loc.F("Status_EngineAddFailed", "error", error));
+                SetSaveError(() => Loc.F("Status_EngineAddFailed", "error", error));
             }
         }
 
@@ -839,11 +880,11 @@ namespace User.CarDataPlugin
             catch (Exception ex)
             {
                 var error = ex.Message;
-                SetSaveStatus(() => Loc.F("Status_EngineRemoveFailed", "error", error));
+                SetSaveError(() => Loc.F("Status_EngineRemoveFailed", "error", error));
             }
         }
 
-        // ---------- Buttons page 1: classes ----------
+        // ---------- Buttons: classes ----------
 
         private void AddClass_Click(object sender, RoutedEventArgs e)
         {
@@ -856,7 +897,7 @@ namespace User.CarDataPlugin
             catch (Exception ex)
             {
                 var error = ex.Message;
-                SetSaveStatus(() => Loc.F("Status_ClassAddFailed", "error", error));
+                SetSaveError(() => Loc.F("Status_ClassAddFailed", "error", error));
             }
         }
 
@@ -892,11 +933,11 @@ namespace User.CarDataPlugin
             catch (Exception ex)
             {
                 var error = ex.Message;
-                SetSaveStatus(() => Loc.F("Status_ClassRemoveFailed", "error", error));
+                SetSaveError(() => Loc.F("Status_ClassRemoveFailed", "error", error));
             }
         }
 
-        // ---------- Page 2: frequency range ----------
+        // ---------- Frequency ranges ----------
 
         private void ResetRange_Click(object sender, RoutedEventArgs e)
         {
@@ -930,12 +971,12 @@ namespace User.CarDataPlugin
             SyncEngineChoices();
             SyncClassChoices();
             SyncVehicleChoices();
-            if (_saveStatusFactory != null) { SaveStatusText = _saveStatusFactory(); }
+            RefreshSaveStatus();
             if (_effectStatusFactory != null) { EffectStatusText = _effectStatusFactory(); }
             RefreshLiveUi();
         }
 
-        // ---------- Page 2: effects in ShakeIt ----------
+        // ---------- Effects in ShakeIt ----------
 
         private void SetUpEffect_Click(object sender, RoutedEventArgs e)
         {
@@ -957,13 +998,17 @@ namespace User.CarDataPlugin
         private void RefreshEffects()
         {
             var s = _plugin.GetShakeItStatus();
-            ProfileText = s.IsAvailable ? Loc.F("Effects_Profile", "profile", s.ProfileName) : Loc.T("Effects_NoProfile");
-            GroupText = !s.IsAvailable ? "" : s.GroupName == null ? Loc.T("Effects_NoGroup")
-                : Loc.F("Effects_Group", "group", s.GroupName, "gain", _plugin.Current.ClassGainPercent.ToString("0.#", CultureInfo.CurrentCulture));
+            ProfileText = s.IsAvailable ? s.ProfileName : "–";
+            ProfileWarningText = s.IsAvailable ? "" : Loc.T("Effects_NoProfile");
+            GroupText = !s.IsAvailable ? "–" : s.GroupName ?? Loc.T("Effects_NoGroupYet");
+            GroupGainText = !s.IsAvailable || s.GroupName == null ? "–"
+                : Loc.F("Effects_GainValue", "gain", _plugin.Current.ClassGainPercent.ToString("0.#", CultureInfo.CurrentCulture));
             foreach (var row in EffectRows)
             {
                 EffectState state;
                 if (!s.Effects.TryGetValue(row.Kind, out state)) { state = EffectState.Unavailable; }
+                row.State = state;
+                row.ActionText = Loc.T(state == EffectState.Missing || state == EffectState.Unavailable ? "UI_Effects_Create" : "UI_Effects_Update");
                 row.Name = Loc.T(row.NameKey);
                 row.StateText = Loc.T("Effect_State_" + state);
                 row.WarningText = s.Similar.Contains(row.Kind) ? Loc.T("Effects_Similar") : "";
@@ -1004,26 +1049,21 @@ namespace User.CarDataPlugin
                 live = Loc.F("Live_LiveCar", "parts", string.Join(" · ", parts), "game", s.SimulationName.Length > 0 ? "  [" + s.SimulationName + "]" : "");
             }
             LiveInfoText = live;
+            SimulationText = s.SimulationName.Length > 0 ? s.SimulationName : "–";
+            IsSimRunning = s.GameRunning;
             OtherSimText = ReferenceEquals(_displayedList, _plugin.ActiveList)
                 ? "" : Loc.F("Status_OtherSim", "shown", _displayedList.Name, "active", s.SimulationName);
 
             // Active vehicle / engine / class
-            var vname = !string.IsNullOrWhiteSpace(s.ActiveVehicleName) ? s.ActiveVehicleName.Trim()
+            ActiveCarText = !string.IsNullOrWhiteSpace(s.ActiveVehicleName) ? s.ActiveVehicleName.Trim()
                 : (!string.IsNullOrWhiteSpace(s.ActiveVehicleId) ? s.ActiveVehicleId.Trim() : Loc.T("Live_NoName"));
-            var vidPart = (!string.IsNullOrWhiteSpace(s.ActiveVehicleId) && !EngineModel.SameKey(s.ActiveVehicleId, s.ActiveVehicleName))
-                ? Loc.F("Live_VehicleIdPart", "id", s.ActiveVehicleId) : "";
-            ActiveInfoText = Loc.F("Status_ActiveVehicle",
-                "vehicle", vname,
-                "idPart", vidPart,
-                "engine", s.ActiveEngineName,
-                "className", s.ActiveClassName,
-                "gain", s.ActiveClassGainPercent.ToString("0.#", inv));
+            ActiveEngineText = s.ActiveEngineName;
+            // Without a class, the name already contains the gain.
+            ActiveClassText = !s.HasClass ? s.ActiveClassName
+                : Loc.F("Class_ChoiceName", "name", s.ActiveClassName, "gain", s.ActiveClassGainPercent.ToString("0.#", inv));
 
             ActiveDetailText = Loc.F("Status_ActiveDetail",
                 "source", s.ActiveSource,
-                "cyl", s.ActiveCylinders,
-                "layout", s.ActiveLayout,
-                "rough", s.ActiveRoughness.ToString("0.##", inv),
                 "idle", s.ActiveIdleRpm.ToString("N0", inv),
                 "maxRpm", s.ActiveMaxRpm.ToString("N0", inv),
                 "rangeMin", s.FrequencyMinHz.ToString("0.#", inv),
@@ -1032,11 +1072,6 @@ namespace User.CarDataPlugin
             ActiveWarningText = s.HasEnginePreset ? "" : Loc.T("Status_WarnNoEngine");
 
             // Frequency ranges
-            RangePreviewText = Loc.F("Status_RangePreview",
-                "min", s.FrequencyMinHz.ToString("0.#", inv),
-                "max", s.FrequencyMaxHz.ToString("0.#", inv),
-                "startMin", s.EngineStartMinHz.ToString("0.#", inv),
-                "startMax", s.EngineStartMaxHz.ToString("0.#", inv));
             RangeWarningText = string.Join(Environment.NewLine, new[]
             {
                 RangeWarning("Effect_Engine", s.FrequencyMinHz, s.FrequencyMaxHz),
@@ -1045,37 +1080,41 @@ namespace User.CarDataPlugin
 
             RefreshEffects();
 
-            // All properties exposed to SimHub: vehicle, engine and gains, frequency range, live state of the sim
-            ActivePropertiesText = string.Join(Environment.NewLine,
-                PropertyLine("ActiveCarId", s.ActiveVehicleId),
-                PropertyLine("ActiveCarName", s.ActiveVehicleName),
-                PropertyLine("ActiveEngineName", s.ActiveEngineName),
-                PropertyLine("ActiveClassId", s.ActiveClassId),
-                PropertyLine("ActiveClassName", s.ActiveClassName),
-                PropertyLine("ActiveSource", s.ActiveSource),
-                "",
-                PropertyLine("ActiveCylinders", s.ActiveCylinders),
-                PropertyLine("ActiveLayout", s.ActiveLayout),
-                PropertyLine("ActiveIsElectric", s.ActiveIsElectric),
-                PropertyLine("ActiveIdleRpm", s.ActiveIdleRpm),
-                PropertyLine("ActiveMaxRpm", s.ActiveMaxRpm),
-                PropertyLine("ActiveRoughness", s.ActiveRoughness),
-                PropertyLine("ActiveGainIdle", s.ActiveGainIdle),
-                PropertyLine("ActiveGainMaxRpm", s.ActiveGainMaxRpm),
-                PropertyLine("ActiveGainLoad", s.ActiveGainLoad),
-                PropertyLine("ActiveGainOverrun", s.ActiveGainOverrun),
-                PropertyLine("ActiveClassGain", s.ActiveClassGain),
-                "",
-                PropertyLine("FrequencyMinHz", s.FrequencyMinHz),
-                PropertyLine("FrequencyMaxHz", s.FrequencyMaxHz),
-                PropertyLine("EngineStartMinHz", s.EngineStartMinHz),
-                PropertyLine("EngineStartMaxHz", s.EngineStartMaxHz),
-                "",
-                PropertyLine("GameRunning", s.GameRunning),
-                PropertyLine("GameCarId", s.LiveCarId),
-                PropertyLine("GameCarModel", s.LiveCarModel),
-                PropertyLine("GameCarClass", s.LiveGameClass),
-                PropertyLine("GameMaxRpm", s.LiveMaxRpm));
+            // All properties exposed to SimHub
+            var values = new Dictionary<string, object>
+            {
+                { "ActiveCarId", s.ActiveVehicleId },
+                { "ActiveCarName", s.ActiveVehicleName },
+                { "ActiveEngineName", s.ActiveEngineName },
+                { "ActiveClassId", s.ActiveClassId },
+                { "ActiveClassName", s.ActiveClassName },
+                { "ActiveClassGain", s.ActiveClassGain },
+                { "ActiveSource", s.ActiveSource },
+                { "ActiveCylinders", s.ActiveCylinders },
+                { "ActiveLayout", s.ActiveLayout },
+                { "ActiveIsElectric", s.ActiveIsElectric },
+                { "ActiveIdleRpm", s.ActiveIdleRpm },
+                { "ActiveMaxRpm", s.ActiveMaxRpm },
+                { "ActiveRoughness", s.ActiveRoughness },
+                { "ActiveGainIdle", s.ActiveGainIdle },
+                { "ActiveGainMaxRpm", s.ActiveGainMaxRpm },
+                { "ActiveGainLoad", s.ActiveGainLoad },
+                { "ActiveGainOverrun", s.ActiveGainOverrun },
+                { "FrequencyMinHz", s.FrequencyMinHz },
+                { "FrequencyMaxHz", s.FrequencyMaxHz },
+                { "EngineStartMinHz", s.EngineStartMinHz },
+                { "EngineStartMaxHz", s.EngineStartMaxHz },
+                { "GameRunning", s.GameRunning },
+                { "GameCarId", s.LiveCarId },
+                { "GameCarModel", s.LiveCarModel },
+                { "GameCarClass", s.LiveGameClass },
+                { "GameMaxRpm", s.LiveMaxRpm }
+            };
+            foreach (var group in PropertyGroupsLeft.Concat(PropertyGroupsRight))
+            {
+                group.Title = Loc.T(group.TitleKey);
+                foreach (var row in group.Items) { row.Value = Convert.ToString(values[row.Key], CultureInfo.InvariantCulture); }
+            }
         }
 
         private static string RangeWarning(string effectKey, double min, double max)
@@ -1087,9 +1126,13 @@ namespace User.CarDataPlugin
                 "max", max.ToString("0.#", CultureInfo.InvariantCulture));
         }
 
-        private static string PropertyLine(string name, object value)
+        // ---------- About ----------
+
+        private void Project_RequestNavigate(object sender, RequestNavigateEventArgs e)
         {
-            return ("CarData." + name).PadRight(34) + Convert.ToString(value, CultureInfo.InvariantCulture);
+            e.Handled = true;
+            try { Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); }
+            catch (Exception ex) { CarData.LogWarn("The project page could not be opened: " + ex.Message); }
         }
     }
 
@@ -1119,11 +1162,13 @@ namespace User.CarDataPlugin
         }
     }
 
-    /// <summary>One effect on page 2: button, state and whether a click would change anything.</summary>
+    /// <summary>One effect on the tab "Effects": button, state and whether a click would change anything.</summary>
     public sealed class EffectRow : ObservableModel
     {
         private string _name = "";
+        private EffectState _state;
         private string _stateText = "";
+        private string _actionText = "";
         private string _warningText = "";
         private bool _canSetUp;
 
@@ -1136,9 +1181,40 @@ namespace User.CarDataPlugin
         public EffectKind Kind { get; }
         public string NameKey { get; }
         public string Name { get { return _name; } set { Set(ref _name, value); } }
+        public EffectState State { get { return _state; } set { Set(ref _state, value); } }
+        /// <summary>Text of the button: create or update.</summary>
+        public string ActionText { get { return _actionText; } set { Set(ref _actionText, value); } }
         public string StateText { get { return _stateText; } set { Set(ref _stateText, value); } }
         public string WarningText { get { return _warningText; } set { Set(ref _warningText, value); } }
         public bool CanSetUp { get { return _canSetUp; } set { Set(ref _canSetUp, value); } }
+    }
+
+    /// <summary>Property of the plugin with its current value.</summary>
+    public sealed class PropertyRow : ObservableModel
+    {
+        private string _value = "";
+
+        public PropertyRow(string key) { Key = key; }
+
+        public string Key { get; }
+        public string Name { get { return "CarData." + Key; } }
+        public string Value { get { return _value; } set { Set(ref _value, value); } }
+    }
+
+    /// <summary>Properties that belong together, with a heading.</summary>
+    public sealed class PropertyGroup : ObservableModel
+    {
+        private string _title = "";
+
+        public PropertyGroup(string titleKey, params string[] properties)
+        {
+            TitleKey = titleKey;
+            Items = properties.Select(x => new PropertyRow(x)).ToList();
+        }
+
+        public string TitleKey { get; }
+        public string Title { get { return _title; } set { Set(ref _title, value); } }
+        public List<PropertyRow> Items { get; }
     }
 
     /// <summary>Item for the UI's drop-down lists (Id = stored value, Name = display).</summary>

@@ -135,9 +135,6 @@
   </data>
 
   <!-- Tabs and sections -->
-  <data name="UI_Tab_VehiclesEnginesClasses" xml:space="preserve">
-    <value>Cars, Engines &amp; Classes</value>
-  </data>
   <data name="UI_Tab_Vehicles" xml:space="preserve">
     <value>Cars</value>
   </data>
@@ -153,14 +150,14 @@
   <data name="UI_Tab_CurrentData" xml:space="preserve">
     <value>Current Data</value>
   </data>
-  <data name="UI_Section_Status" xml:space="preserve">
-    <value>Status &amp; Assignment</value>
+  <data name="UI_Tab_About" xml:space="preserve">
+    <value>About</value>
   </data>
   <data name="UI_Section_FrequencyRange" xml:space="preserve">
-    <value>Frequency Ranges (Hz)</value>
+    <value>Frequency Ranges</value>
   </data>
   <data name="UI_Section_Effects" xml:space="preserve">
-    <value>Effects in ShakeIt</value>
+    <value>Effects In ShakeIt</value>
   </data>
   <data name="UI_Section_Setup" xml:space="preserve">
     <value>Setup</value>
@@ -169,12 +166,15 @@
     <value>SimHub Properties</value>
   </data>
 
-  <!-- Page 1: status and assignment -->
+  <!-- Status and assignment -->
   <data name="UI_Status_ManualVehicle" xml:space="preserve">
-    <value>Car selection:</value>
+    <value>Car Selection</value>
   </data>
   <data name="UI_Status_ManualVehicle_Tooltip" xml:space="preserve">
     <value>“automatic” detects the car of the sim. Any other selection always applies. Applies only to the displayed simulation.</value>
+  </data>
+  <data name="UI_Status_ActiveCar" xml:space="preserve">
+    <value>Active Car</value>
   </data>
   <data name="Status_OtherSim" xml:space="preserve">
     <value>The list of {shown} is displayed. {active} is active: car and effect still follow the simulation selected in SimHub.</value>
@@ -183,13 +183,13 @@
     <value>Shows the simulation selected in SimHub. Another selection only changes the displayed list, not the active car.</value>
   </data>
   <data name="UI_Sim_Label" xml:space="preserve">
-    <value>Simulation:</value>
+    <value>Simulation</value>
   </data>
   <data name="UI_Status_AutoSaveHint" xml:space="preserve">
     <value>Every change is saved automatically and takes effect immediately in the ShakeIt formulas.</value>
   </data>
 
-  <!-- Page 1: vehicles -->
+  <!-- Vehicles -->
   <data name="UI_Vehicles_AddButton" xml:space="preserve">
     <value>+ Car</value>
   </data>
@@ -201,7 +201,10 @@
   </data>
   <data name="UI_Vehicles_AssignmentHint" xml:space="preserve">
     <value>If a car has been selected manually, that car always applies. Otherwise the car of the running sim is detected by ID or name (case and special characters do not matter), or else the default car in the first row is used. Adjust it once for every simulation.
-A new, unknown car is detected automatically: a popup asks for the required data right in the sim.</value>
+A new, unknown car is detected automatically: a popup asks for the required data right in the sim.
+
+If idle is 0, 11% of the maximum RPM is used automatically, or 0 for electric. If max RPM is 0, the value from the sim applies, otherwise 7000 RPM (electric 16000). If max RPM is not at least 100 RPM above idle, it is raised to idle + 1000 RPM.
+The highlighted row marks the car whose data is currently being used.</value>
   </data>
   <data name="UI_Vehicles_Col_Id" xml:space="preserve">
     <value>Car ID</value>
@@ -242,12 +245,8 @@ A new, unknown car is detected automatically: a popup asks for the required data
   <data name="UI_Button_Remove" xml:space="preserve">
     <value>Remove</value>
   </data>
-  <data name="UI_Vehicles_RpmHint" xml:space="preserve">
-    <value>If idle is 0, 11% of the maximum RPM is used automatically, or 0 for electric. If max RPM is 0, the value from the sim applies, otherwise 7000 RPM (electric 16000). If max RPM is not at least 100 RPM above idle, it is raised to idle + 1000 RPM.
-The red frame marks the car whose data is currently being used.</value>
-  </data>
 
-  <!-- Page 1: engine presets -->
+  <!-- Engine presets -->
   <data name="UI_Engines_AddButton" xml:space="preserve">
     <value>+ Engine Preset</value>
   </data>
@@ -256,7 +255,11 @@ The red frame marks the car whose data is currently being used.</value>
   </data>
   <data name="UI_Engines_Hint" xml:space="preserve">
     <value>A preset describes the layout and the number of cylinders. These determine the firing frequency and the engine roughness.
-Cars refer to a preset by its ID or name – when an ID is renamed, the cars are updated automatically.</value>
+Cars refer to a preset by its ID or name – when an ID is renamed, the cars are updated automatically.
+
+Live tuning: changes to the preset of the active car take effect immediately. Enter applies the input, arrow up/down changes the value step by step.
+
+Engine roughness is always calculated automatically from the layout and the number of cylinders: engines with few cylinders and boxers run rougher, engines with many cylinders and W engines run smoother. The “Roughness” column reduces or amplifies this value (0–2, default 1). Layout E sets the cylinders to 0; 0 cylinders sets the layout to E. When changing from E to another layout, 4 cylinders are entered.</value>
   </data>
   <data name="UI_Col_Id" xml:space="preserve">
     <value>ID</value>
@@ -303,14 +306,8 @@ Cars refer to a preset by its ID or name – when an ID is renamed, the cars are
   <data name="UI_Engines_Col_GainOverrun_Tooltip" xml:space="preserve">
     <value>Additional strength on overrun, i.e. without throttle while the car is rolling (0–100). Default 20. No effect for electric.</value>
   </data>
-  <data name="UI_Engines_TuningHint" xml:space="preserve">
-    <value>Live tuning: changes to the preset of the active car take effect immediately. Enter applies the input, arrow up/down changes the value step by step.</value>
-  </data>
-  <data name="UI_Engines_FooterHint" xml:space="preserve">
-    <value>Engine roughness is always calculated automatically from the layout and the number of cylinders: engines with few cylinders and boxers run rougher, engines with many cylinders and W engines run smoother. The “Roughness” column reduces or amplifies this value (0–2, default 1). Layout E sets the cylinders to 0; 0 cylinders sets the layout to E. When changing from E to another layout, 4 cylinders are entered.</value>
-  </data>
 
-  <!-- Page 1: vehicle classes -->
+  <!-- Vehicle classes -->
   <data name="UI_Classes_AddButton" xml:space="preserve">
     <value>+ Class</value>
   </data>
@@ -319,7 +316,10 @@ Cars refer to a preset by its ID or name – when an ID is renamed, the cars are
   </data>
   <data name="UI_Classes_Hint" xml:space="preserve">
     <value>The car class is selected only on the car (it is not taken from the sim).
-Its gain is the final multiplier for all effects in the ShakeIt group of the plugin: 100% = unchanged, 80% = reduced to 80%, 0% = effects off, maximum 200%. Without a class, a gain of 50% applies.</value>
+Its gain is the final multiplier for all effects in the ShakeIt group of the plugin: 100% = unchanged, 80% = reduced to 80%, 0% = effects off, maximum 200%. Without a class, a gain of 50% applies.
+
+The plugin sets the gain of its ShakeIt group to the gain of the active car's class. The group is created on the “Effects” tab.
+If a class is deleted, the affected cars lose their class assignment and run at 50%.</value>
   </data>
   <data name="UI_Classes_Col_Gain" xml:space="preserve">
     <value>Gain (%)</value>
@@ -327,26 +327,23 @@ Its gain is the final multiplier for all effects in the ShakeIt group of the plu
   <data name="UI_Classes_Col_Gain_Tooltip" xml:space="preserve">
     <value>Final multiplier of the effects in the ShakeIt group in percent (0–200).</value>
   </data>
-  <data name="UI_Classes_FooterHint" xml:space="preserve">
-    <value>The plugin sets the gain of its ShakeIt group to the gain of the active car's class. The group is created on the “Effects” page.
-If a class is deleted, the affected cars lose their class assignment and run at 50%.</value>
-  </data>
 
-  <!-- Page 2: frequency range -->
+  <!-- Frequency range -->
   <data name="UI_Range_Hint" xml:space="preserve">
-    <value>Engine Vibration: the real firing frequency is mapped logarithmically to the range. You can set 10–120 Hz with at least 2 Hz between the lower and upper limit.</value>
-  </data>
-  <data name="UI_Range_StartHint" xml:space="preserve">
-    <value>Engine Start: the tone rises from the lower limit as the starter spins up and dips with every compression stroke, deeper and slower with fewer cylinders.</value>
+    <value>Engine Vibration: the real firing frequency is mapped logarithmically to the range. You can set 10–120 Hz with at least 2 Hz between the lower and upper limit.
+
+Engine Start: the tone rises from the lower limit as the starter spins up and dips with every compression stroke, deeper and slower with fewer cylinders.
+
+Changes take effect immediately. Inputs are applied when leaving the field and saved automatically.</value>
   </data>
   <data name="UI_Range_MinLabel" xml:space="preserve">
-    <value>Lower limit:</value>
+    <value>Lower Limit</value>
   </data>
   <data name="UI_Range_Hz" xml:space="preserve">
     <value>Hz</value>
   </data>
   <data name="UI_Range_MaxLabel" xml:space="preserve">
-    <value>Upper limit:</value>
+    <value>Upper Limit</value>
   </data>
   <data name="UI_Range_ResetButton" xml:space="preserve">
     <value>Reset to 20–80 Hz</value>
@@ -354,17 +351,28 @@ If a class is deleted, the affected cars lose their class assignment and run at 
   <data name="UI_Range_ResetStartButton" xml:space="preserve">
     <value>Reset to 30–70 Hz</value>
   </data>
-  <data name="UI_Range_LiveHint" xml:space="preserve">
-    <value>Changes take effect immediately. Inputs are applied when leaving the field and saved automatically.</value>
+  <data name="UI_Effects_Hint" xml:space="preserve">
+    <value>Each button creates its effect in the current ShakeIt profile. All effects are placed in one group, and the plugin sets the gain of this group to the class gain of the active car.
+
+Your own effects in the profile are never changed. Before every change, the plugin saves a copy of the profile.</value>
+  </data>
+  <data name="UI_Effects_Profile" xml:space="preserve">
+    <value>ShakeIt Profile</value>
+  </data>
+  <data name="UI_Effects_Group" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="UI_Effects_ClassGain" xml:space="preserve">
+    <value>Class Gain</value>
+  </data>
+  <data name="UI_Effects_Create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="UI_Effects_Update" xml:space="preserve">
+    <value>Update</value>
   </data>
 
-  <!-- Page 2: effects and setup -->
-  <data name="UI_Effects_Hint1" xml:space="preserve">
-    <value>Each button creates its effect in the current ShakeIt profile. All effects are placed in one group, and the plugin sets the gain of this group to the class gain of the active car.</value>
-  </data>
-  <data name="UI_Effects_Hint2" xml:space="preserve">
-    <value>Your own effects in the profile are never changed. Before every change, the plugin saves a copy of the profile.</value>
-  </data>
+  <!-- Effects and setup -->
   <data name="Effect_Engine" xml:space="preserve">
     <value>Engine Vibration</value>
   </data>
@@ -404,17 +412,14 @@ If a class is deleted, the affected cars lose their class assignment and run at 
   <data name="Effects_Similar" xml:space="preserve">
     <value>A similar effect of your own is active in the profile. Keep only one of them switched on, otherwise both vibrate.</value>
   </data>
-  <data name="Effects_Profile" xml:space="preserve">
-    <value>ShakeIt profile: {profile}</value>
-  </data>
   <data name="Effects_NoProfile" xml:space="preserve">
     <value>ShakeIt Bass Shakers is disabled or has no profile.</value>
   </data>
-  <data name="Effects_Group" xml:space="preserve">
-    <value>Group “{group}”: gain {gain}% (class gain of the active car)</value>
+  <data name="Effects_NoGroupYet" xml:space="preserve">
+    <value>Created with the first effect</value>
   </data>
-  <data name="Effects_NoGroup" xml:space="preserve">
-    <value>The group for the class gain is created together with the first effect.</value>
+  <data name="Effects_GainValue" xml:space="preserve">
+    <value>{gain}%</value>
   </data>
   <data name="Status_EffectCreated" xml:space="preserve">
     <value>{effect} created in the profile “{profile}”.</value>
@@ -426,50 +431,56 @@ If a class is deleted, the affected cars lose their class assignment and run at 
     <value>{effect} could not be set up: {error}</value>
   </data>
   <data name="UI_Setup_Step1" xml:space="preserve">
-    <value>1. In ShakeIt Bass Shakers, select the profile you use for your sim. Its name is shown above.</value>
+    <value>In ShakeIt Bass Shakers, select the profile you use for your sim. Its name is shown below.</value>
   </data>
   <data name="UI_Setup_Step2" xml:space="preserve">
-    <value>2. Click the effects you want to use. If your profile already contains similar effects, switch those off.</value>
+    <value>Create the effects you want to use. If your profile already contains similar effects, switch those off.</value>
   </data>
   <data name="UI_Setup_Step3" xml:space="preserve">
-    <value>3. Set the volume of every effect in ShakeIt on the effect itself. The plugin controls the gain of the group and resets changes made there.</value>
+    <value>Set the volume of every effect in ShakeIt on the effect itself. The plugin controls the gain of the group and resets changes made there.</value>
   </data>
   <data name="UI_Setup_Step4" xml:space="preserve">
-    <value>4. Drag other effects that should follow the class gain into the group.</value>
+    <value>Drag other effects that should follow the class gain into the group.</value>
   </data>
   <data name="UI_Setup_Step5" xml:space="preserve">
-    <value>5. Check the outputs of the new effects in ShakeIt. If you mute your effects with a button, assign this button to the new group as well.</value>
+    <value>Check the outputs of the new effects in ShakeIt. If you mute your effects with a button, assign this button to the new group as well.</value>
   </data>
   <data name="UI_Setup_Note" xml:space="preserve">
-    <value>Note: The active car is determined in this order: manual selection, detected sim car, default car. When it changes, the effects adapt automatically.</value>
+    <value>The active car is determined in this order: manual selection, detected sim car, default car. When it changes, the effects adapt automatically.</value>
   </data>
 
-  <!-- Page 2: diagnostics -->
+  <!-- Diagnostics -->
   <data name="UI_Data_PropertiesHint" xml:space="preserve">
     <value>These properties can also be used directly in other effects and dashboards. All values are fully computed.</value>
   </data>
+  <data name="UI_About_Text" xml:space="preserve">
+    <value>Manages car and engine data for every simulation and creates realistic effects in ShakeIt Bass Shakers that match the active car.</value>
+  </data>
+  <data name="UI_About_Version" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="UI_About_Developer" xml:space="preserve">
+    <value>Developer</value>
+  </data>
+  <data name="UI_About_Project" xml:space="preserve">
+    <value>Project</value>
+  </data>
 
   <!-- Popup for new sim cars -->
-  <data name="Popup_CarLine" xml:space="preserve">
-    <value>New car: {name}</value>
-  </data>
   <data name="Popup_UnknownCar" xml:space="preserve">
     <value>unknown car</value>
+  </data>
+  <data name="Popup_NewCar" xml:space="preserve">
+    <value>New Car</value>
   </data>
   <data name="Popup_Hint" xml:space="preserve">
     <value>Let the engine idle, then click OK</value>
   </data>
   <data name="Popup_MaxRpm" xml:space="preserve">
-    <value>Max RPM detected: {value}</value>
+    <value>Max RPM Detected</value>
   </data>
   <data name="Popup_IdleRpm" xml:space="preserve">
-    <value>Idle RPM detected: {value}</value>
-  </data>
-  <data name="Popup_MaxRpm_Initial" xml:space="preserve">
-    <value>Max RPM detected: 0</value>
-  </data>
-  <data name="Popup_IdleRpm_Initial" xml:space="preserve">
-    <value>Idle RPM detected: 0</value>
+    <value>Idle RPM Detected</value>
   </data>
 
   <!-- Drop-down lists, generated names and sources -->
@@ -483,7 +494,7 @@ If a class is deleted, the affected cars lose their class assignment and run at 
     <value>Unnamed class</value>
   </data>
   <data name="Class_ChoiceName" xml:space="preserve">
-    <value>{name} · Gain {gain}%</value>
+    <value>{name} · {gain}%</value>
   </data>
   <data name="Engine_FallbackName" xml:space="preserve">
     <value>Default engine (inline 5-cylinder)</value>
@@ -580,10 +591,10 @@ If a class is deleted, the affected cars lose their class assignment and run at 
 
   <!-- Status and save messages -->
   <data name="Status_AutoSaveActive" xml:space="preserve">
-    <value>Auto-save active.</value>
+    <value>Auto-save active</value>
   </data>
   <data name="Status_SavedAt" xml:space="preserve">
-    <value>Saved automatically at {time}.</value>
+    <value>Saved at {time}</value>
   </data>
   <data name="Status_SaveFailed" xml:space="preserve">
     <value>Saving failed: {error}</value>
@@ -688,20 +699,11 @@ If a class is deleted, the affected cars lose their class assignment and run at 
   <data name="Live_NoName" xml:space="preserve">
     <value>(no name)</value>
   </data>
-  <data name="Live_VehicleIdPart" xml:space="preserve">
-    <value> (ID: {id})</value>
-  </data>
-  <data name="Status_ActiveVehicle" xml:space="preserve">
-    <value>Active: {vehicle}{idPart} → {engine} → {className} (Gain {gain}%)</value>
-  </data>
   <data name="Status_ActiveDetail" xml:space="preserve">
-    <value>Source: {source} · Cylinders {cyl} · Layout {layout} · Roughness {rough} · Idle {idle} RPM · Max {maxRpm} RPM · Range {rangeMin}–{rangeMax} Hz</value>
+    <value>{source} · Idle {idle} RPM · Max {maxRpm} RPM · Engine Vibration {rangeMin}–{rangeMax} Hz</value>
   </data>
   <data name="Status_WarnNoEngine" xml:space="preserve">
     <value>No valid engine is assigned to the car – until one is selected, the default engine (inline 5-cylinder) applies.</value>
-  </data>
-  <data name="Status_RangePreview" xml:space="preserve">
-    <value>Effective: Engine Vibration {min}–{max} Hz · Engine Start {startMin}–{startMax} Hz</value>
   </data>
   <data name="Status_RangeWarning" xml:space="preserve">
     <value>Note: {effect} is outside the recommended shaker range of 20–80 Hz. The formula still limits the output to {min}–{max} Hz.</value>

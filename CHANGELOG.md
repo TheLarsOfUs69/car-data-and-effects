@@ -8,6 +8,28 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.0] - 2026-12-26
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- Status card on all tabs: simulation with a dot (green while the sim is running), active car, engine, class with its gain,
+  and whether everything is saved.
+- Tab "About" with description, version, developer and project link.
+
+### Changed
+
+- New look based on the common styleguide of the SimHub plugins. It follows the theme and the accent color of SimHub.
+- One tab bar with "Cars", "Engine Presets", "Car Classes", "Effects", "Current Data" and "About".
+- The active car, its engine preset and its class are marked with a tint and a bar in the accent color instead of a red frame.
+- The remove button of a row only appears while the mouse is over the row.
+- Longer explanations are behind the info symbol of each section. Warnings stay visible.
+- "Effects": one row per effect with a colored dot, its state and a button "Create" or "Update".
+- "Current Data": the properties are grouped, names and values can still be selected and copied.
+- The popup for new cars has the same look. A green or red dot shows whether a detected value is plausible.
+- The class lists show "Road · 50%" instead of "Road · Gain 50%".
+
 ## [0.6.5] - 2026-12-25
 
 **ShakeIt formulas:** no change, nothing to update.

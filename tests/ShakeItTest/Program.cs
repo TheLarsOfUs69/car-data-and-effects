@@ -367,17 +367,21 @@ namespace ShakeItTest
 
             // Seite "Effects": Klick auf die Buttons
             Loc.Initialize(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Languages"));
-            var control = new CarDataControl(plugin) { Background = Brushes.DimGray, Foreground = Brushes.White };
-            var window = new Window { Content = control, Width = 1220, Height = 900, Left = 20, Top = 20 };
+            var control = new CarDataControl(plugin);
+            control.Resources["BlackBrush"] = Brushes.White;
+            control.Resources["WhiteBrush"] = new SolidColorBrush(Color.FromRgb(0x25, 0x25, 0x25));
+            control.Resources["AccentColorBrush"] = new SolidColorBrush(Color.FromRgb(0x11, 0x9E, 0xDA));
+            control.SetResourceReference(Control.BackgroundProperty, "WhiteBrush");
+            var window = new Window { Content = control, Width = 1220, Height = 1000, Left = 20, Top = 20 };
             window.Show();
-            ((TabControl)control.FindName("MainTabs")).SelectedIndex = 1;
+            ((TabControl)control.FindName("MainTabs")).SelectedIndex = 3;
             Pump();
             var buttons = Children<Button>(control).Where(x => x.IsVisible && x.DataContext is EffectRow).ToList();
             Check(buttons.Count == 6 && buttons.Select(x => x.IsEnabled).SequenceEqual(new[] { true, true, true, true, true, false }), "Sechs Buttons, eingerichteter Effekt gesperrt");
             Save(control, "effects-before.png");
             foreach (var b in buttons.Take(5)) { b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump(); Console.WriteLine("    " + control.EffectStatusText); }
             Check(buttons.All(x => !x.IsEnabled) && FindGroup(s).EffectsContainers.Count == 6, "Klicks legen die Effekte an, danach sind alle Buttons gesperrt");
-            Check(control.ProfileText.Contains("Test: Profil") && control.GroupText.Contains("85") && Directory.GetFiles(Path.Combine(plugin.GetStorageDirectory(), "CarData.ProfileBackups"), "*.siprofile").Length == 5, "Profil, Gruppe und Sicherungen: " + control.GroupText);
+            Check(control.ProfileText.Contains("Test: Profil") && control.GroupText.Contains("Class Gain") && control.GroupGainText.Contains("85") && Directory.GetFiles(Path.Combine(plugin.GetStorageDirectory(), "CarData.ProfileBackups"), "*.siprofile").Length == 5, "Profil, Gruppe und Sicherungen: " + control.GroupText);
             Save(control, "effects-after.png");
             s.CurrentProfile.EffectsContainers.Add(new GearEffectContainer { IsEnabled = true });
             control.Dispatcher.Invoke(() => typeof(CarDataControl).GetMethod("RefreshEffects", Any).Invoke(control, null)); Pump();

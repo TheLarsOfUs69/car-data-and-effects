@@ -12,7 +12,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <SimHubPath Condition="'$(SimHubPath)' == ''">C:\Program Files (x86)\SimHub</SimHubPath>
     <CopyToSimHub Condition="'$(CopyToSimHub)' == ''">false</CopyToSimHub>
-    <Version>0.6.5</Version>
+    <Version>0.7.0</Version>
     <AssemblyTitle>Car Data &amp; Effects</AssemblyTitle>
     <Product>Car Data &amp; Effects</Product>
     <Description>Engine/vehicle data manager and ShakeIt effects for SimHub</Description>

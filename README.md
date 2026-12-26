@@ -3,11 +3,12 @@
 SimHub plugin (`User.CarData.dll`) that manages car and engine data, exposes it fully computed as individual
 properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shakers**.
 
-- **Page 1 – Cars, Engines & Classes:** maintain cars (ID, name, engine, idle, max RPM, car class),
+- **Cars, Engine Presets, Car Classes:** maintain cars (ID, name, engine, idle, max RPM, car class),
   engine presets and car classes. Everything is saved automatically.
-- **Page 2 - Effects:** set the frequency range (default 20-80 Hz) and create engine vibration, engine start, fuel pump,
+- **Effects:** set the frequency range (default 20-80 Hz) and create engine vibration, engine start, fuel pump,
   road vibration, curbs and gear shift in ShakeIt with one click each.
-- **Page 3 – Current Data:** live values of all SimHub properties of the plugin.
+- **Current Data:** live values of all SimHub properties of the plugin.
+- **About:** description, version, developer and project link.
 
 ---
 
@@ -25,19 +26,19 @@ properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shak
 
 4. Open **Car Data & Effects** in the SimHub sidebar.
 
-The UI follows the SimHub language (see [Languages](#languages)) and works in both the dark and the light SimHub theme
-(texts inherit the theme's text color; hints are slightly dimmed, warnings use the accent color).
+The UI follows the SimHub language (see [Languages](#languages)) as well as its theme (dark or light) and accent color.
 
 ---
 
 ## Usage
 
-### Page 1: Cars, Engines & Classes
+The **status card** is visible on all tabs. It shows the simulation selected in SimHub (green dot = the sim is running; the
+tooltip shows the live state), the active car, its engine and its class with the gain. Below it are the source (e.g. "Sim car
+detected", "Default car"), idle, max RPM and the frequency range. On the right is the state of the automatic saving.
 
-**Status & Assignment** (top):
+Longer explanations are behind the info symbol next to the heading of each section.
 
-- Shows the active car, the engine, the class with its gain, the source (e.g. "Sim car detected",
-  "Default car") and the live state of the simulation selected in SimHub.
+### Cars, Engine Presets, Car Classes
 
 **Cars:**
 
@@ -54,8 +55,8 @@ The UI follows the SimHub language (see [Languages](#languages)) and works in bo
   car is selected manually and the sim car was not detected. It starts with inline 6-cylinder, idle 900, max RPM 7000
   and class track and should be adjusted once per simulation. Its ID and name are fixed, and it cannot be removed.
 - Columns: car ID, car name, engine (drop-down list with the preset names), idle, max RPM, car class
-  (drop-down list), remove (trash icon). A red frame marks the row of the active car; on the other two tabs it
-  marks the engine preset and the class of that car.
+  (drop-down list), remove (trash icon, only while the mouse is over the row). A tint and a bar in the accent color mark the
+  row of the active car; on the other two tabs they mark the engine preset and the class of that car.
 - **Sorting:** a click on a column header sorts the table in ascending order, another click in descending order. Cars
   with the same value are always ordered by name A-Z, and cars without an engine or class are last. After the start of
   SimHub, the table is sorted by name. Rows do not move while editing; a car added with the button is at the end until
@@ -106,18 +107,19 @@ Renaming an ID automatically updates the references in cars, default cars and ma
 engine or class clears the affected references, deleting a car clears the manual selection.
 Engine presets and car classes are shared by all simulations, so renaming and deleting them affects all lists.
 
-### Page 2: Effects
+### Effects
 
 - **Frequency ranges:** lower and upper limit in Hz for engine vibration (default 20–80 Hz) and engine start (default
   30–70 Hz). Both are adjustable from 10 to 120 Hz with a distance of at least 2 Hz; inputs are clamped so that these rules
-  always hold. A note appears outside the recommended shaker range of 20–80 Hz. The buttons restore the defaults.
-- **Effects in ShakeIt:** shows the current ShakeIt profile, the class gain group and one button per effect with its state.
-  A button is only active if a click would change something.
+  always hold. A note appears outside the recommended shaker range of 20–80 Hz. The buttons next to the fields restore the defaults.
+- **Effects in ShakeIt:** shows the current ShakeIt profile, the class gain group and one row per effect with its state and a
+  button "Create" or "Update". The dot is green if the effect is set up, red if it needs attention, gray if it is missing or
+  switched off. A button is only active if a click would change something.
 
-### Page 3: Current Data
+### Current Data
 
 - **SimHub Properties:** the current values of all `CarData.*` properties. They can be used directly
-  in other effects and dashboards.
+  in other effects and dashboards. Names and values can be selected and copied.
 
 ---
 
@@ -156,18 +158,18 @@ It has no border and can be moved with the left mouse button by dragging the tit
 (the cursor shows a move arrow there):
 
 1. Title **Car Data & Effects**
-2. **New car: &lt;CarModel&gt;**
+2. **New Car:** the `CarModel`
 3. Selection of the engine preset (the first item is preselected)
 4. Selection of the car class (the first item is preselected)
-5. Hint **Let the engine idle, then click OK**
-6. **Max RPM detected: &lt;value&gt;** – live value from `DataCorePlugin.GameData.MaxRpm` (green if plausible,
-   &gt; 500 RPM; red for 0 or an implausible value)
-7. **Idle RPM detected: &lt;value&gt;** – live value from `DataCorePlugin.GameData.Rpms` (green if plausible:
+5. **Max RPM Detected:** live value from `DataCorePlugin.GameData.MaxRpm` (green dot if plausible,
+   &gt; 500 RPM; red dot for 0 or an implausible value)
+6. **Idle RPM Detected:** live value from `DataCorePlugin.GameData.Rpms` (green dot if plausible:
    at least 300 RPM and at most 40% of the maximum RPM, or 0 RPM while the engine is running, as with an electric car;
-   red for 0 with the engine off or an implausible value)
+   red dot for 0 with the engine off or an implausible value)
+7. Hint **Let the engine idle, then click OK**
 8. Buttons **OK** and **Cancel**
 
-The two RPM lines are updated every second while the popup is open (e.g. red with the engine off, green as soon as
+The two RPM values are updated every second while the popup is open (e.g. red with the engine off, green as soon as
 the engine is idling).
 
 - **OK** adds the car and saves it immediately: ID = `CarId` (otherwise `CarModel`, made unique if necessary),
@@ -197,7 +199,7 @@ the engine is idling).
 
 ## Effects in ShakeIt
 
-The buttons on page 2 work in the current profile of **ShakeIt Bass Shakers**:
+The buttons on the tab "Effects" work in the current profile of **ShakeIt Bass Shakers**:
 
 | Effect | Created as | Volume | Output |
 | --- | --- | --- | --- |
@@ -356,7 +358,7 @@ Installed language files that differ from the project are only replaced with `to
 
 ### Versions
 
-The version is set only in `src\CarData\CarData.csproj`. It is shown on the first plugin page, in the SimHub log and in the
+The version is set only in `src\CarData\CarData.csproj`. It is shown on all tabs, in the SimHub log and in the
 header of copied formulas. The changes of every version are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ### Folders
@@ -380,7 +382,8 @@ header of copied formulas. The changes of every version are listed in [CHANGELOG
 | `Localization\User.CarData.resx`, `Localization\User.CarData.de-DE.resx` | English and German language files (embedded templates) |
 | `FormulaGenerator.cs` | loads the formula templates, sets version and timestamp, compares formulas |
 | `ShakeItEffects.cs` | sets up the effects in ShakeIt and controls the gain of their group |
-| `CarDataControl.xaml(.cs)` | WPF UI, auto-save |
+| `CarDataControl.xaml(.cs)` | settings page, auto-save |
+| `Style\*` | look of the settings page and the popup, copied from the styleguide (see `AGENTS.md`) |
 | `NewVehiclePopup.xaml(.cs)` | topmost popup for newly detected, unknown sim cars |
 | `Templates\*.js` | ES5 formulas of the effects (`gain-formula.js` and `frequency-formula.js` belong to the engine vibration) |
 | `Resources\ev-icon.png` | plugin icon |
