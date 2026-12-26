@@ -251,8 +251,8 @@ namespace UiTest
                 golf.CarClass = "formula"; Pump(); tune(marked() == "formula", "Hervorhebung wandert zur neuen Klasse: " + marked());
                 golf.CarClass = golfClass; Pump();
                 // Klassen nach Gain sortiert, Fokus und Auswahl bleiben erhalten
-                Func<string> classRows = () => string.Join(" ", FindVisualChildren<TextBox>(control).Where(b => b.IsVisible && b.DataContext is CarClass && Grid.GetColumn(b) == 2).Select(b => ((CarClass)b.DataContext).Id));
-                Func<CarClass, TextBox> gainBox = cl => FindVisualChildren<TextBox>(control).First(b => b.IsVisible && ReferenceEquals(b.DataContext, cl) && Grid.GetColumn(b) == 2);
+                Func<string> classRows = () => string.Join(" ", FindVisualChildren<TextBox>(control).Where(b => b.IsVisible && b.DataContext is CarClass && b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path == "Gain").Select(b => ((CarClass)b.DataContext).Id));
+                Func<CarClass, TextBox> gainBox = cl => FindVisualChildren<TextBox>(control).First(b => b.IsVisible && ReferenceEquals(b.DataContext, cl) && b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path == "Gain");
                 var roadClass = plugin.Classes.First(x => x.Id == "road"); var trackClass = plugin.Classes.First(x => x.Id == "track");
                 tune(classRows() == "road track race formula", "Klassen am Anfang: " + classRows());
                 foreach (var cl in new[] { roadClass, trackClass })
@@ -324,6 +324,25 @@ namespace UiTest
                     if (!v.IsDefault) { Save(window, control, Path.Combine(outDir, "row-hover.png")); }
                     tableRow(v).SetValue(hoverKey, false); Pump();
                 }
+                // Mit der Maus wird in allen Tabellen nur das letzte Feld schmaler, genau um den Platz des Papierkorbs
+                foreach (var table in new[] { Tuple.Create(0, (object)control.VehicleRows[2]), Tuple.Create(1, (object)plugin.Engines[3]), Tuple.Create(2, (object)plugin.Classes[1]), Tuple.Create(0, (object)control.VehicleRows[0]) })
+                {
+                    main.SelectedIndex = table.Item1; Pump();
+                    var tr = FindVisualChildren<ContentControl>(control).First(r => r.IsVisible && r.GetType() == typeof(ContentControl) && r.Tag is bool && ReferenceEquals(r.DataContext, table.Item2));
+                    Func<List<Rect>> fields = () => FindVisualChildren<Control>(tr).Where(c => c.IsVisible && (c is TextBox || c is ComboBox)).Select(c => new Rect(c.TranslatePoint(new Point(0, 0), tr), c.RenderSize)).OrderBy(r => r.X).ToList();
+                    tr.SetValue(hoverKey, false); Pump(); var plain = fields();
+                    tr.SetValue(hoverKey, true); Pump(); var hover = fields();
+                    var bin = FindVisualChildren<Button>(tr).Where(b => b.IsVisible).Select(b => b.TranslatePoint(new Point(0, 0), tr).X).ToList();
+                    var fixedRow = table.Item2 is Vehicle && ((Vehicle)table.Item2).IsDefault;
+                    var last = plain.Count - 1; var shrink = plain[last].Width - hover[last].Width;
+                    var gap = tr.ActualWidth - plain[last].Right;
+                    sim(plain.Take(last).SequenceEqual(hover.Take(last)) && plain[last].X == hover[last].X && gap <= 8 && Math.Abs(shrink - (fixedRow ? 0 : 30)) < 1 && (fixedRow ? bin.Count == 0 : bin.Count == 1 && bin[0] >= hover[last].Right),
+                        "Letztes Feld auf Reiter " + (table.Item1 + 1) + (fixedRow ? " (Default Car)" : "") + ": Rand " + gap.ToString("0.#") + ", mit Maus schmaler um " + shrink.ToString("0.#"));
+                    if (!fixedRow) { Save(window, control, Path.Combine(outDir, "row-hover-tab" + table.Item1 + ".png")); }
+                    tr.SetValue(hoverKey, false); Pump();
+                }
+                main.SelectedIndex = 0; Pump();
+
                 var simCombo = FindVisualChildren<ComboBox>(control).First(c => ReferenceEquals(c.ItemsSource, plugin.SimLists));
                 sim(((SimVehicleList)simCombo.SelectedItem).Name == "Assetto Corsa EVO", "Box zeigt die erkannte Sim");
                 evoList.ManualVehicleId = "vw_golf_gti"; Pump();
@@ -367,7 +386,7 @@ namespace UiTest
                     window.Width = width; Pump();
                     var row = tableRow(control.VehicleRows[1]);
                     var headX = new[] { "Id", "Name", "Engine", "IdleRpm", "MaxRpm", "CarClass" }.Select(x => head(x).TranslatePoint(new Point(0, 0), control).X).ToList();
-                    var cellX = FindVisualChildren<Control>(row).Where(c => c is TextBox || c is ComboBox).OrderBy(c => Grid.GetColumn(c)).Select(c => c.TranslatePoint(new Point(0, 0), control).X - c.Margin.Left).ToList();
+                    var cellX = FindVisualChildren<Control>(row).Where(c => c is TextBox || c is ComboBox).Select(c => c.TranslatePoint(new Point(0, 0), control).X - c.Margin.Left).OrderBy(x => x).ToList();
                     var rowEnd = row.TranslatePoint(new Point(row.ActualWidth, 0), control).X;
                     sim(headX.Count == cellX.Count && headX.Zip(cellX, (a, b) => Math.Abs(a - b)).All(d => d <= 1) && rowEnd < control.ActualWidth - 16, "Spalten passen bei Breite " + width + ", Rand " + (control.ActualWidth - rowEnd).ToString("0"));
                     var lastTab = (TabItem)main.Items[main.Items.Count - 1];

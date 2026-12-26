@@ -554,12 +554,12 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- Remove, in the last column: only while the mouse is over the row -->
+    <!-- Remove: docked on the right in a DockPanel with the last field. Only while the mouse is over the row; meanwhile the field is 30 narrower. -->
     <Style TargetType="Button" x:Key="RowRemove" BasedOn="{StaticResource RowButton}">
         <Setter Property="Content" Value="&#xE74D;" />
-        <Setter Property="HorizontalAlignment" Value="Center" />
-        <Setter Property="Margin" Value="0" />
-        <Setter Property="Visibility" Value="Hidden" />
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Margin" Value="2,0,4,0" />
+        <Setter Property="Visibility" Value="Collapsed" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ContentControl}}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
         </Style.Triggers>

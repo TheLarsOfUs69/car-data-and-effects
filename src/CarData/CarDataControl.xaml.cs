@@ -709,10 +709,16 @@ namespace User.CarDataPlugin
             if (!_plugin.SortClasses() || cls == null) { return; }
 
             UpdateLayout();
-            var target = FindField(this, cls, focused.GetType(), Grid.GetColumn(focused));
+            var target = FindField(this, cls, focused.GetType(), FieldColumn(focused));
             if (target == null || target.IsKeyboardFocusWithin) { return; }
             target.Focus();
             if (box != null) { ((TextBox)target).Select(start, length); }
+        }
+
+        /// <summary>Column of a field; the last one is in a DockPanel together with the remove button.</summary>
+        private static int FieldColumn(Control field)
+        {
+            return Grid.GetColumn(field.Parent as DockPanel ?? (UIElement)field);
         }
 
         private static Control FindField(DependencyObject parent, object dataContext, Type type, int column)
@@ -721,7 +727,7 @@ namespace User.CarDataPlugin
             {
                 var child = VisualTreeHelper.GetChild(parent, i);
                 var control = child as Control;
-                if (control != null && control.GetType() == type && ReferenceEquals(control.DataContext, dataContext) && Grid.GetColumn(control) == column) { return control; }
+                if (control != null && control.GetType() == type && ReferenceEquals(control.DataContext, dataContext) && FieldColumn(control) == column) { return control; }
                 var found = FindField(child, dataContext, type, column);
                 if (found != null) { return found; }
             }

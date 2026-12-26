@@ -8,6 +8,15 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.1] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- Tables: the empty space at the right end of the rows is gone. The last field reaches the end of the row and only gets narrower
+  while the mouse is over the row, to make room for the remove button. This is the same in all three tables.
+
 ## [0.7.0] - 2026-12-26
 
 **ShakeIt formulas:** no change, nothing to update.

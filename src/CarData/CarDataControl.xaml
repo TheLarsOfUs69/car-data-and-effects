@@ -34,7 +34,7 @@
             <!-- The default car cannot be removed -->
             <Style x:Key="VehicleRemove" TargetType="Button" BasedOn="{StaticResource RowRemove}">
                 <Style.Triggers>
-                    <DataTrigger Binding="{Binding IsDefault}" Value="True"><Setter Property="Visibility" Value="Hidden" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsDefault}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                 </Style.Triggers>
             </Style>
 
@@ -139,7 +139,7 @@
                             <Grid Margin="8,16,4,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="3*" MinWidth="120" /><ColumnDefinition Width="4*" MinWidth="150" /><ColumnDefinition Width="170" />
-                                    <ColumnDefinition Width="70" /><ColumnDefinition Width="80" /><ColumnDefinition Width="150" /><ColumnDefinition Width="34" />
+                                    <ColumnDefinition Width="70" /><ColumnDefinition Width="80" /><ColumnDefinition Width="180" />
                                 </Grid.ColumnDefinitions>
                                 <Button Grid.Column="0" Style="{StaticResource SortHead}" Tag="Id" CommandParameter="{Binding SortMarks[Id]}" Click="SortVehicles_Click"
                                         Content="{loc:Loc UI_Vehicles_Col_Id}" ToolTip="{loc:Loc UI_Vehicles_Col_Id_Tooltip}" />
@@ -163,7 +163,7 @@
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="3*" MinWidth="120" /><ColumnDefinition Width="4*" MinWidth="150" /><ColumnDefinition Width="170" />
-                                                        <ColumnDefinition Width="70" /><ColumnDefinition Width="80" /><ColumnDefinition Width="150" /><ColumnDefinition Width="34" />
+                                                        <ColumnDefinition Width="70" /><ColumnDefinition Width="80" /><ColumnDefinition Width="180" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}"
                                                              Visibility="{Binding IsRegular, Converter={StaticResource BoolToVis}}" />
@@ -180,12 +180,14 @@
                                                               SelectionChanged="VehicleEngine_SelectionChanged" />
                                                     <TextBox Grid.Column="3" Style="{StaticResource CellNumber}" Text="{Binding IdleRpm, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
                                                     <TextBox Grid.Column="4" Style="{StaticResource CellNumber}" Text="{Binding MaxRpm, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
-                                                    <ComboBox Grid.Column="5" Style="{StaticResource CellCombo}"
-                                                              ItemsSource="{Binding ClassChoices, RelativeSource={RelativeSource AncestorType={x:Type loc:CarDataControl}}}"
-                                                              DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding CarClass, Mode=OneWay}"
-                                                              SelectionChanged="VehicleClass_SelectionChanged" />
-                                                    <Button Grid.Column="6" Style="{StaticResource VehicleRemove}" Click="DeleteVehicle_Click" ToolTip="{loc:Loc UI_Button_Remove}"
-                                                            AutomationProperties.Name="{loc:Loc UI_Button_Remove}" />
+                                                    <DockPanel Grid.Column="5">
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource VehicleRemove}" Click="DeleteVehicle_Click" ToolTip="{loc:Loc UI_Button_Remove}"
+                                                                AutomationProperties.Name="{loc:Loc UI_Button_Remove}" />
+                                                        <ComboBox Style="{StaticResource CellCombo}"
+                                                                  ItemsSource="{Binding ClassChoices, RelativeSource={RelativeSource AncestorType={x:Type loc:CarDataControl}}}"
+                                                                  DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding CarClass, Mode=OneWay}"
+                                                                  SelectionChanged="VehicleClass_SelectionChanged" />
+                                                    </DockPanel>
                                                 </Grid>
                                             </ContentControl>
                                             <Border Height="8" Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}" />
@@ -207,7 +209,7 @@
                             <Grid Margin="8,0,4,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="80" /><ColumnDefinition Width="*" MinWidth="120" /><ColumnDefinition Width="72" /><ColumnDefinition Width="70" /><ColumnDefinition Width="82" />
-                                    <ColumnDefinition Width="88" /><ColumnDefinition Width="100" /><ColumnDefinition Width="80" /><ColumnDefinition Width="96" /><ColumnDefinition Width="34" />
+                                    <ColumnDefinition Width="88" /><ColumnDefinition Width="100" /><ColumnDefinition Width="80" /><ColumnDefinition Width="110" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="{loc:Loc UI_Col_Id}" Style="{StaticResource Head}" />
                                 <TextBlock Grid.Column="1" Text="{loc:Loc UI_Col_Name}" Style="{StaticResource Head}" />
@@ -227,7 +229,7 @@
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="80" /><ColumnDefinition Width="*" MinWidth="120" /><ColumnDefinition Width="72" /><ColumnDefinition Width="70" /><ColumnDefinition Width="82" />
-                                                    <ColumnDefinition Width="88" /><ColumnDefinition Width="100" /><ColumnDefinition Width="80" /><ColumnDefinition Width="96" /><ColumnDefinition Width="34" />
+                                                    <ColumnDefinition Width="88" /><ColumnDefinition Width="100" /><ColumnDefinition Width="80" /><ColumnDefinition Width="110" />
                                                 </Grid.ColumnDefinitions>
                                                 <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}" />
                                                 <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
@@ -244,10 +246,12 @@
                                                          Text="{Binding GainMaxRpm, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
                                                 <TextBox Grid.Column="7" Style="{StaticResource TuningBox}" IsEnabled="{Binding IsCombustion}" ToolTip="{loc:Loc UI_Engines_Col_GainLoad_Tooltip}"
                                                          Text="{Binding GainLoad, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
-                                                <TextBox Grid.Column="8" Style="{StaticResource TuningBox}" IsEnabled="{Binding IsCombustion}" ToolTip="{loc:Loc UI_Engines_Col_GainOverrun_Tooltip}"
-                                                         Text="{Binding GainOverrun, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
-                                                <Button Grid.Column="9" Style="{StaticResource RowRemove}" Click="DeleteEngine_Click" ToolTip="{loc:Loc UI_Button_Remove}"
-                                                        AutomationProperties.Name="{loc:Loc UI_Button_Remove}" />
+                                                <DockPanel Grid.Column="8">
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource RowRemove}" Click="DeleteEngine_Click" ToolTip="{loc:Loc UI_Button_Remove}"
+                                                            AutomationProperties.Name="{loc:Loc UI_Button_Remove}" />
+                                                    <TextBox Style="{StaticResource TuningBox}" IsEnabled="{Binding IsCombustion}" ToolTip="{loc:Loc UI_Engines_Col_GainOverrun_Tooltip}"
+                                                             Text="{Binding GainOverrun, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
+                                                </DockPanel>
                                             </Grid>
                                         </ContentControl>
                                     </DataTemplate>
@@ -265,7 +269,7 @@
                         <loc:Card.Actions><Button Style="{StaticResource Accent}" Click="AddClass_Click" Content="{loc:Loc UI_Classes_AddButton}" /></loc:Card.Actions>
                         <StackPanel>
                             <Grid Margin="8,0,4,6">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="34" /></Grid.ColumnDefinitions>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="{loc:Loc UI_Col_Id}" Style="{StaticResource Head}" />
                                 <TextBlock Grid.Column="1" Text="{loc:Loc UI_Col_Name}" Style="{StaticResource Head}" />
                                 <TextBlock Grid.Column="2" Text="{loc:Loc UI_Classes_Col_Gain}" Style="{StaticResource HeadRight}" ToolTip="{loc:Loc UI_Classes_Col_Gain_Tooltip}" />
@@ -276,12 +280,14 @@
                                         <ContentControl Style="{StaticResource TableRow}" Tag="{Binding IsActive}"
                                                         ToolTip="{loc:Loc UI_Classes_Active_Tooltip}" ToolTipService.IsEnabled="{Binding IsActive}">
                                             <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="34" /></Grid.ColumnDefinitions>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /></Grid.ColumnDefinitions>
                                                 <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}" />
                                                 <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
-                                                <TextBox Grid.Column="2" Style="{StaticResource TuningBox}" Text="{Binding Gain, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
-                                                <Button Grid.Column="3" Style="{StaticResource RowRemove}" Click="DeleteClass_Click" ToolTip="{loc:Loc UI_Button_Remove}"
-                                                        AutomationProperties.Name="{loc:Loc UI_Button_Remove}" />
+                                                <DockPanel Grid.Column="2">
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource RowRemove}" Click="DeleteClass_Click" ToolTip="{loc:Loc UI_Button_Remove}"
+                                                            AutomationProperties.Name="{loc:Loc UI_Button_Remove}" />
+                                                    <TextBox Style="{StaticResource TuningBox}" Text="{Binding Gain, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
+                                                </DockPanel>
                                             </Grid>
                                         </ContentControl>
                                     </DataTemplate>
