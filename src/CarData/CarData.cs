@@ -121,6 +121,15 @@ namespace User.CarDataPlugin
         /// <summary>Most recently resolved data of the active vehicle.</summary>
         public ActiveEngineData Current { get { return _active; } }
 
+        /// <summary>Looks for new releases on GitHub; nothing is downloaded or changed without a click.</summary>
+        public UpdateService Updates { get; internal set; } = new UpdateService(new UpdateSource
+        {
+            Repository = "TheLarsOfUs69/car-data-and-effects",
+            PluginFile = "User.CarData.dll",
+            Installed = typeof(CarData).Assembly.GetName().Version,
+            Log = LogInfo
+        });
+
         // ---------- Lifecycle ----------
 
         public void Init(PluginManager pluginManager)
@@ -150,6 +159,7 @@ namespace User.CarDataPlugin
 
                 _initialized = true;
                 StartCarWatch();
+                Updates.Start();
 
                 if (missing != DataPart.None)
                 {
@@ -262,6 +272,7 @@ namespace User.CarDataPlugin
             try
             {
                 _initialized = false;
+                Updates.Dispose();
                 Loc.LanguageChanged -= Loc_LanguageChanged;
                 if (_carWatchTimer != null) { _carWatchTimer.Stop(); }
                 ClosePopupSilently();

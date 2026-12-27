@@ -8,7 +8,8 @@ properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shak
 - **Effects:** set the frequency range (default 20-80 Hz) and create engine vibration, engine start, fuel pump,
   road vibration, curb rumble and gear shift in ShakeIt with one click each.
 - **Current Data:** live values of all SimHub properties of the plugin.
-- **About:** description, version, developer, project link and the release notes of all versions.
+- **About:** description, version, developer, project link, license and the release notes of all versions.
+- **Updates:** the plugin shows when a new version is available and installs it with a click.
 
 ---
 
@@ -318,6 +319,25 @@ Stored via `ReadCommonSettings` / `SaveCommonSettings` in `C:\Program Files (x86
 
 ---
 
+## Updates
+
+The dot behind the version at the top shows the result of the last check:
+
+| Dot | Meaning |
+| --- | --- |
+| green | the plugin is up to date |
+| red, **Update available** | a click shows the release notes of all newer versions; **OK** downloads the update |
+| yellow, **Update check failed** | a click checks again; the reason is in the tooltip |
+
+- The plugin asks GitHub when SimHub starts and then once a day (every hour while it fails). It only sends its name and version. Without a click,
+  nothing is downloaded or changed.
+- The download is only accepted if its checksum matches the one of GitHub and the ZIP contains the expected version. After a last message, the plugin
+  replaces its DLL and restarts SimHub, also while a sim is running.
+- The previous DLL stays as `User.CarData.dll.previous` in the SimHub folder. To go back, close SimHub and rename it.
+- The language files are updated at the next start, see [Languages](#languages).
+
+---
+
 ## Languages
 
 The visible texts of the UI and the popup are stored as SimHub-compliant `.resx` language files in
@@ -386,7 +406,7 @@ header of copied formulas. The changes of every version are listed in [CHANGELOG
 | Folder | Content |
 | --- | --- |
 | `src\CarData` | source code of the plugin |
-| `tests\LogicTest` | storage, assignment, popup rules, languages |
+| `tests\LogicTest` | storage, assignment, popup rules, languages, updates with an imitated GitHub |
 | `tests\FormulaTest` | all formulas, including a comparison with the tuned originals in `reference` |
 | `tests\ShakeItTest` | setting up the effects with the real ShakeIt classes, including an in-memory copy of the installed profiles |
 | `tests\UiTest` | settings page and popup, with screenshots in `tests\UiTest\bin\shots` |
@@ -407,3 +427,10 @@ header of copied formulas. The changes of every version are listed in [CHANGELOG
 | `NewVehiclePopup.xaml(.cs)` | topmost popup for newly detected, unknown sim cars |
 | `Templates\*.js` | ES5 formulas of the effects (`gain-formula.js` and `frequency-formula.js` belong to the engine vibration) |
 | `Resources\ev-icon.png` | plugin icon |
+
+---
+
+## License
+
+Free for noncommercial use under the [PolyForm Strict License 1.0.0](LICENSE.md), plus an additional permission for streams and videos. Changing,
+redistributing and selling the plugin are not allowed. The source code is public so that everyone can see what the plugin does.

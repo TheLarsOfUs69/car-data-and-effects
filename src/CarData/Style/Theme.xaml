@@ -77,6 +77,7 @@
                                 <TextBlock Style="{StaticResource Icon}" Text="{TemplateBinding Icon}" FontSize="16" Foreground="{DynamicResource AccentColorBrush}" Margin="0,1,10,0" />
                                 <TextBlock Text="{TemplateBinding Header}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <TextBlock x:Name="Note" Text="{TemplateBinding Note}" FontSize="11" Opacity="0.5" Margin="8,3,0,0" VerticalAlignment="Center" />
+                                <ContentPresenter Content="{TemplateBinding Extra}" VerticalAlignment="Center" />
                                 <TextBlock x:Name="Info" Style="{DynamicResource Info}" HorizontalAlignment="Left" ToolTip="{TemplateBinding Info}" />
                             </DockPanel>
                             <ContentPresenter x:Name="Body" />
@@ -142,6 +143,40 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+    <!-- Dot and text behind the version, see UpdateMark.cs -->
+    <Style TargetType="loc:UpdateMark">
+        <Setter Property="Foreground" Value="#E5534B" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="8,3,0,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="loc:UpdateMark">
+                    <StackPanel x:Name="Root" Orientation="Horizontal" Background="Transparent">
+                        <Ellipse x:Name="Dot" Width="8" Height="8" Margin="0,1,0,0" Fill="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="Text" Text="{TemplateBinding Content}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Text" Property="TextDecorations" Value="Underline" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Text" Property="TextDecorations" Value="Underline" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Root" Property="Opacity" Value="0.4" /></Trigger>
+                        <Trigger Property="State" Value="Current"><Setter TargetName="Text" Property="Visibility" Value="Collapsed" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="State" Value="Unknown"><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+            <Trigger Property="State" Value="Current">
+                <Setter Property="Foreground" Value="#2EA043" />
+                <Setter Property="Cursor" Value="Arrow" />
+                <Setter Property="Focusable" Value="False" />
+            </Trigger>
+            <Trigger Property="State" Value="Failed"><Setter Property="Foreground" Value="#D29922" /></Trigger>
+        </Style.Triggers>
     </Style>
     <Style TargetType="Button" x:Key="IconButton" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Padding" Value="8,6" />

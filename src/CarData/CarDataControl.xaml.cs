@@ -225,6 +225,54 @@ namespace User.CarDataPlugin
             EffectStatusText = factory != null ? factory() : "";
         }
 
+        // ---------- Update ----------
+
+        public UpdateState UpdateState { get { return _plugin.Updates.State; } }
+        public string UpdateText { get { return Loc.T(UpdateState == UpdateState.Failed ? "UI_Update_CheckFailed" : "UI_Update_Available"); } }
+        public string UpdateHint
+        {
+            get
+            {
+                switch (UpdateState)
+                {
+                    case UpdateState.Available: return Loc.T("UI_Update_AvailableHint");
+                    case UpdateState.Failed: return Loc.F("UI_Update_CheckFailedHint", "error", _plugin.Updates.Error);
+                    default: return Loc.T("UI_Update_Current");
+                }
+            }
+        }
+        public bool CanUpdate { get { return !_plugin.Updates.IsChecking; } }
+
+        private void RefreshUpdate()
+        {
+            Raise(nameof(UpdateState));
+            Raise(nameof(UpdateText));
+            Raise(nameof(UpdateHint));
+            Raise(nameof(CanUpdate));
+        }
+
+        private async void Update_Click(object sender, RoutedEventArgs e)
+        {
+            var updates = _plugin.Updates;
+            if (updates.State == UpdateState.Failed)
+            {
+                var check = updates.CheckAsync();
+                RefreshUpdate();
+                await check;
+                RefreshUpdate();
+            }
+            else if (updates.State == UpdateState.Available)
+            {
+                FlushSave();
+                UpdateFlow.Run(this, updates, new UpdateTexts
+                {
+                    Title = Loc.T("UI_Update_Title"), Offer = Loc.T("UI_Update_Offer"), Downloading = Loc.T("UI_Update_Downloading"), DownloadFailed = Loc.T("UI_Update_DownloadFailed"),
+                    ReadyTitle = Loc.T("UI_Update_ReadyTitle"), Ready = Loc.T("UI_Update_Ready"), InstallFailed = Loc.T("UI_Update_InstallFailed"), RestartFailed = Loc.T("UI_Update_RestartFailed"),
+                    Ok = Loc.T("UI_Update_Ok"), Cancel = Loc.T("UI_Update_Cancel")
+                }, AppDomain.CurrentDomain.BaseDirectory);
+            }
+        }
+
         // ---------- Loading / unloading the UI ----------
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -1046,6 +1094,7 @@ namespace User.CarDataPlugin
         private void RefreshLiveUi()
         {
             if (_plugin == null) { return; }
+            RefreshUpdate();
 
             UiState s;
             try { s = _plugin.GetUiState(); }

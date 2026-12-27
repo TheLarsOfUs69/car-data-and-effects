@@ -12,7 +12,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <SimHubPath Condition="'$(SimHubPath)' == ''">C:\Program Files (x86)\SimHub</SimHubPath>
     <CopyToSimHub Condition="'$(CopyToSimHub)' == ''">false</CopyToSimHub>
-    <Version>0.7.11</Version>
+    <Version>0.8.0</Version>
     <AssemblyTitle>Car Data &amp; Effects</AssemblyTitle>
     <Product>Car Data &amp; Effects</Product>
     <Description>Engine/vehicle data manager and ShakeIt effects for SimHub</Description>
@@ -59,6 +59,8 @@
 
   <ItemGroup>
     <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Net.Http" />
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
 
@@ -84,6 +86,12 @@
       <WithCulture>false</WithCulture>
       <Type>Non-Resx</Type>
     </EmbeddedResource>
+  </ItemGroup>
+
+  <!-- The tests also check internal parts -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="LogicTest" />
+    <InternalsVisibleTo Include="UiTest" />
   </ItemGroup>
 
   <Target Name="CopyToSimHub" AfterTargets="Build" Condition="'$(CopyToSimHub)' == 'true'">

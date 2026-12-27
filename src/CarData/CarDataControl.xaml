@@ -112,6 +112,10 @@
     <DockPanel Margin="16,14,0,0">
         <!-- Status card, visible on all tabs -->
         <loc:Card DockPanel.Dock="Top" Icon="&#xE804;" Header="Car Data &amp; Effects" Note="{Binding VersionText, Mode=OneTime}" Margin="0,0,16,12">
+            <loc:Card.Extra>
+                <loc:UpdateMark State="{Binding UpdateState, Mode=OneWay}" Content="{Binding UpdateText, Mode=OneWay}" ToolTip="{Binding UpdateHint, Mode=OneWay}"
+                                IsEnabled="{Binding CanUpdate, Mode=OneWay}" Click="Update_Click" />
+            </loc:Card.Extra>
             <loc:Card.Actions>
                 <Grid MaxWidth="520" Margin="16,0,0,0" ToolTip="{loc:Loc UI_Status_AutoSaveHint}">
                     <TextBlock Text="{Binding SaveStatusText}" Style="{StaticResource Small}" TextWrapping="Wrap" />
@@ -471,7 +475,7 @@
                             <TextBlock Text="{loc:Loc UI_About_Text}" TextWrapping="Wrap" Margin="0,0,0,14" />
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition Height="26" /><RowDefinition Height="26" /><RowDefinition Height="26" /></Grid.RowDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="26" /><RowDefinition Height="26" /><RowDefinition Height="26" /><RowDefinition MinHeight="26" /></Grid.RowDefinitions>
                                 <TextBlock Text="{loc:Loc UI_About_Version}" Opacity="0.7" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1" Text="{Binding VersionText, Mode=OneTime}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <TextBlock Grid.Row="1" Text="{loc:Loc UI_About_Developer}" Opacity="0.7" VerticalAlignment="Center" />
@@ -480,6 +484,11 @@
                                 <TextBlock Grid.Row="2" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center">
                                     <Hyperlink NavigateUri="https://github.com/TheLarsOfUs69/car-data-and-effects" RequestNavigate="Project_RequestNavigate"
                                                Foreground="{DynamicResource AccentColorBrush}" TextDecorations="{x:Null}">github.com/TheLarsOfUs69/car-data-and-effects</Hyperlink>
+                                </TextBlock>
+                                <TextBlock Grid.Row="3" Text="{loc:Loc UI_About_License}" Opacity="0.7" Margin="0,5,0,0" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5,0,0">
+                                    <Hyperlink NavigateUri="https://github.com/TheLarsOfUs69/car-data-and-effects/blob/main/LICENSE.md" RequestNavigate="Project_RequestNavigate"
+                                               Foreground="{DynamicResource AccentColorBrush}" TextDecorations="{x:Null}"><Run Text="{loc:Loc UI_About_LicenseText}" /></Hyperlink>
                                 </TextBlock>
                             </Grid>
                         </StackPanel>

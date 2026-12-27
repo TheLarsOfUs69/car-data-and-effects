@@ -8,6 +8,16 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.8.0] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- **Updates with a click:** a dot behind the version shows whether the plugin is up to date (green), an update is available (red) or the check has
+  failed (yellow). A click on "Update available" shows what is new, downloads the update, installs it and restarts SimHub. The previous version is kept.
+- The plugin is now public and has a license: free for noncommercial use, see "About".
+
 ## [0.7.11] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

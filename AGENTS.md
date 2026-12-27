@@ -24,6 +24,9 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 - No new version for changes that affect only notes, tools, tests or `data`.
 - Add a section to `CHANGELOG.md` (English, shown on the tab "About", so write it for users) that also states whether the formulas have to be updated in ShakeIt.
 - When the user approves the upload: commit, push, then run `tools\release.ps1`. Never change a published version or tag.
+- The repository is **public** (since 0.8.0), also its history and `data`: no private data in files, pictures or commit messages. License: PolyForm Strict.
+- Installed versions update themselves from the releases: never change the form of the tag (`v1.2.3`), the name of the DLL or its place in the ZIP;
+  exactly one ZIP per release.
 - Short commands of the user: `los` = implement, test and install; `los+` = additionally upload, always with a release;
   `los++` = `los+` and also add the change to the styleguide.
 
@@ -39,7 +42,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 
 ## Styleguide
 
-- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.6.0**. `src\CarData\Style` contains the unchanged copies of its
+- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.7.0**. `src\CarData\Style` contains the unchanged copies of its
   `components` (only the namespace differs); own styles are in `CarDataControl.xaml`.
 - Check the pictures of the UI test after every change of the look: dark, light, narrow, English and German.
 - Deliberate deviations: no main switch in the status card, it shows the state of saving instead; the active simulation has no game controller in

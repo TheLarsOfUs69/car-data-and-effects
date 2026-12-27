@@ -1,5 +1,6 @@
 # Publishes the committed and pushed state as a GitHub release: runs all tests, creates the tag v<version> and
-# uploads a ZIP with the plugin. The language files are embedded in it, so that unpacking never overwrites edited ones. The version comes from CarData.csproj, the notes from CHANGELOG.md.
+# uploads a ZIP with the plugin. Installed versions update themselves with it: never change the form of the tag, the name of the DLL or its place
+# in the ZIP, and never add a second ZIP. The language files are embedded in it, so that unpacking never overwrites edited ones. The version comes from CarData.csproj, the notes from CHANGELOG.md.
 param([string]$SimHubPath = 'C:\Program Files (x86)\SimHub')
 
 $ErrorActionPreference = 'Stop'
@@ -29,6 +30,8 @@ $out = "$root\bin\release"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory "$out\files" | Out-Null
 Copy-Item "$root\src\CarData\bin\Release\User.CarData.dll" "$out\files"
+# With the name of the plugin, as the ZIP is extracted into the SimHub folder
+Copy-Item "$root\LICENSE.md" "$out\files\User.CarData.LICENSE.txt"
 $built = (Get-Item "$out\files\User.CarData.dll").VersionInfo.ProductVersion
 if ($built -notlike "$version*") { throw "The built DLL has version $built instead of $version." }
 $zip = "$out\car-data-and-effects-$version.zip"

@@ -490,6 +490,57 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
   <data name="UI_About_Project" xml:space="preserve">
     <value>Projekt</value>
   </data>
+  <data name="UI_About_License" xml:space="preserve">
+    <value>Lizenz</value>
+  </data>
+  <data name="UI_About_LicenseText" xml:space="preserve">
+    <value>Kostenlos für nichtkommerzielle Nutzung; Ändern, Weitergeben und Verkaufen sind nicht erlaubt</value>
+  </data>
+  <data name="UI_Update_Available" xml:space="preserve">
+    <value>Update verfügbar</value>
+  </data>
+  <data name="UI_Update_AvailableHint" xml:space="preserve">
+    <value>Klicken, um die Neuerungen zu sehen und das Update zu installieren.</value>
+  </data>
+  <data name="UI_Update_Current" xml:space="preserve">
+    <value>Das Plugin ist aktuell.</value>
+  </data>
+  <data name="UI_Update_CheckFailed" xml:space="preserve">
+    <value>Update-Prüfung fehlgeschlagen</value>
+  </data>
+  <data name="UI_Update_CheckFailedHint" xml:space="preserve">
+    <value>Klicken, um erneut zu prüfen. {error}</value>
+  </data>
+  <data name="UI_Update_Title" xml:space="preserve">
+    <value>Neue Version</value>
+  </data>
+  <data name="UI_Update_Offer" xml:space="preserve">
+    <value>Version {new} ist verfügbar. Installiert ist Version {old}.</value>
+  </data>
+  <data name="UI_Update_Downloading" xml:space="preserve">
+    <value>Wird geladen</value>
+  </data>
+  <data name="UI_Update_DownloadFailed" xml:space="preserve">
+    <value>Das Update konnte nicht geladen werden. Es wurde nichts geändert. {error}</value>
+  </data>
+  <data name="UI_Update_ReadyTitle" xml:space="preserve">
+    <value>Update installieren</value>
+  </data>
+  <data name="UI_Update_Ready" xml:space="preserve">
+    <value>Version {new} wurde geladen. Sie wird jetzt installiert, anschließend startet SimHub neu.</value>
+  </data>
+  <data name="UI_Update_InstallFailed" xml:space="preserve">
+    <value>Das Update konnte nicht installiert werden, die bisherige Version ist weiterhin vorhanden. {error}</value>
+  </data>
+  <data name="UI_Update_RestartFailed" xml:space="preserve">
+    <value>Version {new} ist installiert. SimHub konnte nicht automatisch neu gestartet werden, bitte starte es selbst neu.</value>
+  </data>
+  <data name="UI_Update_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="UI_Update_Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
   <data name="UI_Section_ReleaseNotes" xml:space="preserve">
     <value>Versionshinweise</value>
   </data>

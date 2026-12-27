@@ -490,6 +490,57 @@ If the switch is off, the class gain applies. Your values are kept.</value>
   <data name="UI_About_Project" xml:space="preserve">
     <value>Project</value>
   </data>
+  <data name="UI_About_License" xml:space="preserve">
+    <value>License</value>
+  </data>
+  <data name="UI_About_LicenseText" xml:space="preserve">
+    <value>Free for noncommercial use; changing, redistributing and selling are not allowed</value>
+  </data>
+  <data name="UI_Update_Available" xml:space="preserve">
+    <value>Update available</value>
+  </data>
+  <data name="UI_Update_AvailableHint" xml:space="preserve">
+    <value>Click to see what is new and to install the update.</value>
+  </data>
+  <data name="UI_Update_Current" xml:space="preserve">
+    <value>The plugin is up to date.</value>
+  </data>
+  <data name="UI_Update_CheckFailed" xml:space="preserve">
+    <value>Update check failed</value>
+  </data>
+  <data name="UI_Update_CheckFailedHint" xml:space="preserve">
+    <value>Click to check again. {error}</value>
+  </data>
+  <data name="UI_Update_Title" xml:space="preserve">
+    <value>New Version</value>
+  </data>
+  <data name="UI_Update_Offer" xml:space="preserve">
+    <value>Version {new} is available. Version {old} is installed.</value>
+  </data>
+  <data name="UI_Update_Downloading" xml:space="preserve">
+    <value>Downloading</value>
+  </data>
+  <data name="UI_Update_DownloadFailed" xml:space="preserve">
+    <value>The update could not be downloaded. Nothing was changed. {error}</value>
+  </data>
+  <data name="UI_Update_ReadyTitle" xml:space="preserve">
+    <value>Install Update</value>
+  </data>
+  <data name="UI_Update_Ready" xml:space="preserve">
+    <value>Version {new} has been downloaded. It will now be installed, then SimHub restarts.</value>
+  </data>
+  <data name="UI_Update_InstallFailed" xml:space="preserve">
+    <value>The update could not be installed, the previous version is still in place. {error}</value>
+  </data>
+  <data name="UI_Update_RestartFailed" xml:space="preserve">
+    <value>Version {new} is installed. SimHub could not be restarted automatically, please restart it yourself.</value>
+  </data>
+  <data name="UI_Update_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="UI_Update_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
   <data name="UI_Section_ReleaseNotes" xml:space="preserve">
     <value>Release Notes</value>
   </data>
