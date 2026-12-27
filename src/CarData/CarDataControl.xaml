@@ -171,7 +171,7 @@
             <!-- ==================== Cars ==================== -->
             <TabItem Header="{loc:Loc UI_Tab_Vehicles}" Tag="&#xE804;">
                 <ScrollViewer Style="{StaticResource Page}">
-                    <loc:Card Icon="&#xE804;" Header="{loc:Loc UI_Tab_Vehicles}" Info="{loc:Loc UI_Vehicles_AssignmentHint}" Margin="0,0,0,12" VerticalAlignment="Top">
+                    <loc:Card Icon="&#xE804;" Header="{loc:Loc UI_Tab_Vehicles}" Info="{loc:Loc UI_Vehicles_AssignmentHint}" VerticalAlignment="Top">
                         <loc:Card.Actions>
                             <Button Style="{StaticResource Accent}" Click="AddVehicle_Click" Content="{loc:Loc UI_Vehicles_AddButton}" IsEnabled="{Binding DisplayedList.HasSimulation}" />
                         </loc:Card.Actions>
@@ -191,13 +191,9 @@
                             </WrapPanel>
                             <TextBlock Text="{Binding OtherSimText}" Style="{StaticResource Warn}" Margin="0,10,0,0" />
 
-                            <loc:WideTable MinTableWidth="782" Margin="0,16,0,0">
+                            <loc:WideTable Columns="120*3,150*4,170,70,80,180" Margin="0,16,0,0">
                                 <StackPanel>
-                                    <Grid Margin="8,0,4,6">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="3*" MinWidth="120" /><ColumnDefinition Width="4*" MinWidth="150" /><ColumnDefinition Width="170" />
-                                            <ColumnDefinition Width="70" /><ColumnDefinition Width="80" /><ColumnDefinition Width="180" />
-                                        </Grid.ColumnDefinitions>
+                                    <loc:TableCells Margin="8,0,4,6">
                                         <Button Grid.Column="0" Style="{StaticResource SortHead}" Tag="Id" CommandParameter="{Binding SortMarks[Id]}" Click="SortVehicles_Click"
                                                 Content="{loc:Loc UI_Vehicles_Col_Id}" ToolTip="{loc:Loc UI_Vehicles_Col_Id_Tooltip}" />
                                         <Button Grid.Column="1" Style="{StaticResource SortHead}" Tag="Name" CommandParameter="{Binding SortMarks[Name]}" Click="SortVehicles_Click"
@@ -210,18 +206,14 @@
                                                 Content="{loc:Loc UI_Vehicles_Col_MaxRpm}" ToolTip="{loc:Loc UI_Vehicles_Col_MaxRpm_Tooltip}" />
                                         <Button Grid.Column="5" Style="{StaticResource SortHead}" Tag="CarClass" CommandParameter="{Binding SortMarks[CarClass]}" Click="SortVehicles_Click"
                                                 Content="{loc:Loc UI_Vehicles_Col_Class}" ToolTip="{loc:Loc UI_Vehicles_Sort_Tooltip}" />
-                                    </Grid>
+                                    </loc:TableCells>
                                     <ItemsControl ItemsSource="{Binding VehicleRows}" Focusable="False">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <StackPanel>
                                                     <ContentControl Style="{StaticResource TableRow}" Tag="{Binding IsActive}"
                                                                     ToolTip="{loc:Loc UI_Vehicles_Active_Tooltip}" ToolTipService.IsEnabled="{Binding IsActive}">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="3*" MinWidth="120" /><ColumnDefinition Width="4*" MinWidth="150" /><ColumnDefinition Width="170" />
-                                                                <ColumnDefinition Width="70" /><ColumnDefinition Width="80" /><ColumnDefinition Width="180" />
-                                                            </Grid.ColumnDefinitions>
+                                                        <loc:TableCells>
                                                             <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}"
                                                                      Visibility="{Binding IsRegular, Converter={StaticResource BoolToVis}}" />
                                                             <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
@@ -245,7 +237,7 @@
                                                                           DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding CarClass, Mode=OneWay}"
                                                                           SelectionChanged="VehicleClass_SelectionChanged" />
                                                             </DockPanel>
-                                                        </Grid>
+                                                        </loc:TableCells>
                                                     </ContentControl>
                                                     <Border Height="8" Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}" />
                                                 </StackPanel>
@@ -262,16 +254,12 @@
             <!-- ==================== Engine presets ==================== -->
             <TabItem Header="{loc:Loc UI_Tab_Engines}" Tag="&#xEC4A;">
                 <ScrollViewer Style="{StaticResource Page}">
-                    <loc:Card Icon="&#xEC4A;" Header="{loc:Loc UI_Tab_Engines}" Info="{loc:Loc UI_Engines_Hint}" Margin="0,0,0,12" VerticalAlignment="Top">
+                    <loc:Card Icon="&#xEC4A;" Header="{loc:Loc UI_Tab_Engines}" Info="{loc:Loc UI_Engines_Hint}" VerticalAlignment="Top">
                         <loc:Card.Actions><Button Style="{StaticResource Accent}" Click="AddEngine_Click" Content="{loc:Loc UI_Engines_AddButton}" /></loc:Card.Actions>
                         <StackPanel>
-                            <loc:WideTable MinTableWidth="814">
+                            <loc:WideTable Columns="80,120*,72,70,82,88,100,80,110">
                                 <StackPanel>
-                                    <Grid Margin="8,0,4,6">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="80" /><ColumnDefinition Width="*" MinWidth="120" /><ColumnDefinition Width="72" /><ColumnDefinition Width="70" /><ColumnDefinition Width="82" />
-                                            <ColumnDefinition Width="88" /><ColumnDefinition Width="100" /><ColumnDefinition Width="80" /><ColumnDefinition Width="110" />
-                                        </Grid.ColumnDefinitions>
+                                    <loc:TableCells Margin="8,0,4,6">
                                         <TextBlock Text="{loc:Loc UI_Col_Id}" Style="{StaticResource Head}" />
                                         <TextBlock Grid.Column="1" Text="{loc:Loc UI_Col_Name}" Style="{StaticResource Head}" />
                                         <TextBlock Grid.Column="2" Text="{loc:Loc UI_Engines_Col_Cylinders}" Style="{StaticResource HeadRight}" ToolTip="{loc:Loc UI_Engines_Col_Cylinders_Tooltip}" />
@@ -281,17 +269,13 @@
                                         <TextBlock Grid.Column="6" Text="{loc:Loc UI_Engines_Col_GainMaxRpm}" Style="{StaticResource HeadRight}" ToolTip="{loc:Loc UI_Engines_Col_GainMaxRpm_Tooltip}" />
                                         <TextBlock Grid.Column="7" Text="{loc:Loc UI_Engines_Col_GainLoad}" Style="{StaticResource HeadRight}" ToolTip="{loc:Loc UI_Engines_Col_GainLoad_Tooltip}" />
                                         <TextBlock Grid.Column="8" Text="{loc:Loc UI_Engines_Col_GainOverrun}" Style="{StaticResource HeadRight}" ToolTip="{loc:Loc UI_Engines_Col_GainOverrun_Tooltip}" />
-                                    </Grid>
+                                    </loc:TableCells>
                                     <ItemsControl ItemsSource="{Binding Plugin.Engines}" Focusable="False">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <ContentControl Style="{StaticResource TableRow}" Tag="{Binding IsActive}"
                                                                 ToolTip="{loc:Loc UI_Engines_Active_Tooltip}" ToolTipService.IsEnabled="{Binding IsActive}">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="80" /><ColumnDefinition Width="*" MinWidth="120" /><ColumnDefinition Width="72" /><ColumnDefinition Width="70" /><ColumnDefinition Width="82" />
-                                                            <ColumnDefinition Width="88" /><ColumnDefinition Width="100" /><ColumnDefinition Width="80" /><ColumnDefinition Width="110" />
-                                                        </Grid.ColumnDefinitions>
+                                                    <loc:TableCells>
                                                         <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}" />
                                                         <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
                                                         <TextBox Grid.Column="2" Style="{StaticResource CellNumber}" loc:NumberInput.Minimum="1" Text="{Binding Cylinders, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
@@ -313,7 +297,7 @@
                                                             <TextBox Style="{StaticResource CellNumber}" IsEnabled="{Binding IsCombustion}" ToolTip="{loc:Loc UI_Engines_Col_GainOverrun_Tooltip}"
                                                                      Text="{Binding GainOverrun, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
                                                         </DockPanel>
-                                                    </Grid>
+                                                    </loc:TableCells>
                                                 </ContentControl>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -328,24 +312,22 @@
             <!-- ==================== Car classes ==================== -->
             <TabItem Header="{loc:Loc UI_Tab_Classes}" Tag="&#xE8EC;">
                 <ScrollViewer Style="{StaticResource Page}">
-                    <loc:Card Icon="&#xE8EC;" Header="{loc:Loc UI_Tab_Classes}" Info="{loc:Loc UI_Classes_Hint}" Margin="0,0,0,12" VerticalAlignment="Top">
+                    <loc:Card Icon="&#xE8EC;" Header="{loc:Loc UI_Tab_Classes}" Info="{loc:Loc UI_Classes_Hint}" VerticalAlignment="Top">
                         <loc:Card.Actions><Button Style="{StaticResource Accent}" Click="AddClass_Click" Content="{loc:Loc UI_Classes_AddButton}" /></loc:Card.Actions>
                         <StackPanel>
-                            <loc:WideTable MinTableWidth="462">
+                            <loc:WideTable Columns="180,160*,110">
                                 <StackPanel>
-                                    <Grid Margin="8,0,4,6">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /></Grid.ColumnDefinitions>
+                                    <loc:TableCells Margin="8,0,4,6">
                                         <TextBlock Text="{loc:Loc UI_Col_Id}" Style="{StaticResource Head}" />
                                         <TextBlock Grid.Column="1" Text="{loc:Loc UI_Col_Name}" Style="{StaticResource Head}" />
                                         <TextBlock Grid.Column="2" Text="{loc:Loc UI_Classes_Col_Gain}" Style="{StaticResource HeadRight}" ToolTip="{loc:Loc UI_Classes_Col_Gain_Tooltip}" />
-                                    </Grid>
+                                    </loc:TableCells>
                                     <ItemsControl ItemsSource="{Binding Plugin.Classes}" Focusable="False">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <ContentControl Style="{StaticResource TableRow}" Tag="{Binding IsActive}"
                                                                 ToolTip="{loc:Loc UI_Classes_Active_Tooltip}" ToolTipService.IsEnabled="{Binding IsActive}">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="*" /><ColumnDefinition Width="110" /></Grid.ColumnDefinitions>
+                                                    <loc:TableCells>
                                                         <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}" />
                                                         <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
                                                         <DockPanel Grid.Column="2">
@@ -353,7 +335,7 @@
                                                                     AutomationProperties.Name="{loc:Loc UI_Button_Remove}" />
                                                             <TextBox Style="{StaticResource CellNumber}" Text="{Binding Gain, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
                                                         </DockPanel>
-                                                    </Grid>
+                                                    </loc:TableCells>
                                                 </ContentControl>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -368,7 +350,7 @@
             <!-- ==================== Effects ==================== -->
             <TabItem Header="{loc:Loc UI_Tab_Effects}" Tag="&#xE9D9;">
                 <ScrollViewer Style="{StaticResource Page}">
-                    <StackPanel Margin="0,0,0,12">
+                    <StackPanel>
                         <loc:Card Icon="&#xE8FD;" Header="{loc:Loc UI_Section_Setup}" Info="{loc:Loc UI_Setup_Note}"
                                   IsCollapsible="True" IsExpanded="{Binding Plugin.Settings.SetupExpanded}">
                             <Grid>
@@ -469,7 +451,7 @@
             <!-- ==================== Current data ==================== -->
             <TabItem Header="{loc:Loc UI_Tab_CurrentData}" Tag="&#xE9D2;">
                 <ScrollViewer Style="{StaticResource Page}">
-                    <loc:Card Icon="&#xE9D2;" Header="{loc:Loc UI_Section_CurrentData}" Info="{loc:Loc UI_Data_PropertiesHint}" Margin="0,0,0,12" VerticalAlignment="Top">
+                    <loc:Card Icon="&#xE9D2;" Header="{loc:Loc UI_Section_CurrentData}" Info="{loc:Loc UI_Data_PropertiesHint}" VerticalAlignment="Top">
                         <loc:ColumnsPanel>
                             <ItemsControl ItemsSource="{Binding PropertyGroupsLeft}" ItemTemplate="{StaticResource PropertyGroup}" Focusable="False" />
                             <ItemsControl ItemsSource="{Binding PropertyGroupsRight}" ItemTemplate="{StaticResource PropertyGroup}" Focusable="False" />
@@ -481,7 +463,7 @@
             <!-- ==================== About ==================== -->
             <TabItem Header="{loc:Loc UI_Tab_About}" Tag="&#xE946;">
                 <ScrollViewer Style="{StaticResource Page}">
-                    <StackPanel Margin="0,0,0,12">
+                    <StackPanel>
                     <loc:Card Icon="&#xE946;" Header="{loc:Loc UI_Tab_About}">
                         <StackPanel>
                             <TextBlock Text="{loc:Loc UI_About_Text}" TextWrapping="Wrap" Margin="0,0,0,14" />

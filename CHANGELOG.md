@@ -8,6 +8,19 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.8.2] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- **Tables:** every column is at least as wide as its longest entry, so names are no longer cut off.
+- The horizontal scroll bar is below the card, like the vertical one beside it. The table is no longer visible below it.
+
+### Fixed
+
+- In a narrow window, the fields of rows with a long name were slightly shifted to the right.
+
 ## [0.8.1] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

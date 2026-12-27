@@ -295,7 +295,9 @@
         <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
     </Style>
 
-    <!-- Content of a tab: the scroll bar has its own space at the edge, so that nothing moves when it appears -->
+    <!-- Content of a tab: the scroll bars are outside of the cards, each with a distance of 4. The one on the right has its own space, so that nothing
+         moves when it appears. The one at the bottom belongs to a WideTable; it is directly below the content if this is shorter than the page.
+         The page has a distance of 8 to the bottom of the window, so its content needs no margin there. -->
     <Style TargetType="ScrollViewer" x:Key="Page">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
@@ -303,11 +305,20 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollViewer">
-                    <Grid>
-                        <ScrollContentPresenter Margin="0,0,16,0" CanContentScroll="{TemplateBinding CanContentScroll}" />
-                        <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Margin="0,0,5,8" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
-                                   Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
-                    </Grid>
+                    <DockPanel x:Name="Root" Margin="0,0,0,8">
+                        <loc:SideBar x:Name="PART_SideBar" DockPanel.Dock="Bottom" Margin="0,4,16,0" />
+                        <Grid>
+                            <ScrollContentPresenter Margin="0,0,16,0" CanContentScroll="{TemplateBinding CanContentScroll}" />
+                            <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Margin="0,0,5,0" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                        </Grid>
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger SourceName="PART_SideBar" Property="Visibility" Value="Visible">
+                            <Setter TargetName="Root" Property="Margin" Value="0,0,0,5" />
+                            <Setter TargetName="Root" Property="VerticalAlignment" Value="Top" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -605,7 +616,7 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
-    <!-- Table: column titles in a Grid with the margin 8,0,4,6, below it one TableRow per entry with the same columns -->
+    <!-- Table: in a WideTable, column titles in a TableCells with the margin 8,0,4,6, below it one TableRow with a TableCells per entry -->
     <Style TargetType="TextBlock" x:Key="Head">
         <Setter Property="FontSize" Value="11" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -646,25 +657,14 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- Titles and rows of a table: can be scrolled sideways if the window is too narrow for all columns -->
+    <!-- Titles and rows of a table, see WideTable.cs. Its scroll bar is the one of the page. -->
     <Style TargetType="loc:WideTable">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="loc:WideTable">
-                    <Grid>
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <ScrollContentPresenter CanContentScroll="{TemplateBinding CanContentScroll}" />
-                        <Grid x:Name="PART_Bar" Grid.Row="1" Height="15" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}">
-                            <!-- Only while the bar covers a row -->
-                            <Border x:Name="PART_Back" CornerRadius="4" Background="{DynamicResource WhiteBrush}" Opacity="0" />
-                            <ScrollBar x:Name="PART_HorizontalScrollBar" Orientation="Horizontal" VerticalAlignment="Center" Maximum="{TemplateBinding ScrollableWidth}" ViewportSize="{TemplateBinding ViewportWidth}"
-                                       Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
-                        </Grid>
-                    </Grid>
-                </ControlTemplate>
+                <ControlTemplate TargetType="loc:WideTable"><ScrollContentPresenter CanContentScroll="{TemplateBinding CanContentScroll}" /></ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
