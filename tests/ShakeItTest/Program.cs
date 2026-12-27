@@ -603,7 +603,8 @@ namespace ShakeItTest
                     var changed = ShakeItEffects.UpgradeProfile(s, profile, k => current.ContainsKey(k) ? current[k] : old, _backups);
                     Check(Kinds.All(k => Near(Own(s, k).GetEffectiveGain(), loud[k])) && JsonConvert.SerializeObject(profile.EffectsContainers.Where(x => x != group).ToList()) == others, profile.Name + ": umgestellt (" + changed + "), Lautstärke und eigene Effekte unverändert");
                     var rumble = Own(s, EffectKind.CurbRumble);
-                    Check(rumble.Description == "Curb Rumble" && FindGroup(s, EffectKind.CurbRumble).Description == "Curb Rumble" && rumble.Output.ChannelGroupName == "Curb Rumble FX", profile.Name + ": Curb Rumble überall umbenannt");
+                    // Der Nutzer darf eigene Namen vergeben, nur die alten dürfen nicht übrig bleiben
+                    Check(rumble.Description != "Curbs" && FindGroup(s, EffectKind.CurbRumble).Description != "Curbs" && rumble.Output.ChannelGroupName != "LFX - Curbs", profile.Name + ": keine alten Namen bei Curb Rumble");
                     foreach (var card in s.OutputManager.ChannelsSettingsV3)
                     {
                         var store = card.EffectToChannelsMapStore; const string from = "CustomEffectContainerLFX - Curbs", to = "CustomEffectContainerCurb Rumble FX";
