@@ -8,6 +8,19 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.11] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- "About": release notes of all versions. The installed version is open, a click on another one shows its notes.
+
+### Changed
+
+- The ZIP of a release contains only the DLL. The plugin creates and updates its language files itself, so that unpacking the ZIP no longer
+  overwrites texts you have edited.
+
 ## [0.7.10] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

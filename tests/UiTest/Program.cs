@@ -398,7 +398,7 @@ namespace UiTest
                 {
                     main.SelectedIndex = i; Pump();
                     var versions = FindVisualChildren<TextBlock>(control).Count(b => b.IsVisible && b.Text == User.CarDataPlugin.CarData.Version);
-                    sim(versions == (i == AboutTab ? 2 : 1), "Version auf Reiter " + (i + 1));
+                    sim(versions == (i == AboutTab ? 3 : 1), "Version auf Reiter " + (i + 1));
                 }
                 // Statuskarte
                 sim(control.ActiveCarText == plugin.Current.VehicleName && control.ActiveEngineText == plugin.Current.EngineName && control.SimulationText == "Assetto Corsa EVO" && !control.IsSimRunning, "Statuskarte: " + control.ActiveCarText + " | " + control.ActiveEngineText + " | " + control.ActiveClassText);
@@ -517,6 +517,16 @@ namespace UiTest
                 main.SelectedIndex = AboutTab; Pump();
                 var link = FindVisualChildren<TextBlock>(control).SelectMany(b => b.Inlines.OfType<System.Windows.Documents.Hyperlink>()).Single();
                 sim(link.NavigateUri.AbsoluteUri == "https://github.com/TheLarsOfUs69/car-data-and-effects", "Projektlink");
+                var folds = FindVisualChildren<Expander>(control).Where(e => e.IsVisible).ToList();
+                Func<string> noteText = () => string.Join("\n", FindVisualChildren<TextBlock>(control).Where(b => b.IsVisible && b.DataContext is ReleaseNoteLine).Select(b => new System.Windows.Documents.TextRange(b.ContentStart, b.ContentEnd).Text));
+                sim(folds.Count == control.ReleaseNotes.Count && folds[0].IsExpanded && folds.Count(e => e.IsExpanded) == 1 && noteText().Contains("ShakeIt formulas:") && !noteText().Contains("**") && !noteText().Contains("`"), "Versionshinweise: " + folds.Count + " Versionen, nur die installierte offen");
+                sim(FindVisualChildren<TextBlock>(control).Count(b => b.IsVisible && b.Text == "Installed") == 1, "Installierte Version gekennzeichnet");
+                Save(window, control, Path.Combine(outDir, "en-tab5.png"));
+                var closedText = noteText(); var foldHead = FindVisualChildren<System.Windows.Controls.Primitives.ToggleButton>(folds[1]).First();
+                foldHead.IsChecked = true; Pump();
+                sim(folds[1].IsExpanded && control.ReleaseNotes[1].IsExpanded && noteText().Length > closedText.Length, "Klick öffnet eine ältere Version");
+                folds[1].BringIntoView(); Pump(); Save(window, control, Path.Combine(outDir, "about-notes-open.png"));
+                foldHead.IsChecked = false; Pump(); sim(noteText() == closedText, "Zweiter Klick schließt sie");
                 foreach (var script in new[] { FormulaGenerator.BuildGainScript(), FormulaGenerator.BuildFrequencyScript() })
                 {
                     sim(script.Contains("\"Car Data & Effects\" " + User.CarDataPlugin.CarData.Version + " on ") && !script.Contains("%%"), "Version im Kopf der Formel");

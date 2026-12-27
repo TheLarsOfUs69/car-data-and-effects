@@ -8,14 +8,14 @@ properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shak
 - **Effects:** set the frequency range (default 20-80 Hz) and create engine vibration, engine start, fuel pump,
   road vibration, curb rumble and gear shift in ShakeIt with one click each.
 - **Current Data:** live values of all SimHub properties of the plugin.
-- **About:** description, version, developer and project link.
+- **About:** description, version, developer, project link and the release notes of all versions.
 
 ---
 
 ## Installation and Activation
 
 1. Close SimHub.
-2. Copy `User.CarData.dll` from `src\CarData\bin\Release\` to `C:\Program Files (x86)\SimHub\`
+2. Copy `User.CarData.dll` from the ZIP of the release (or from `src\CarData\bin\Release\` after a build) to `C:\Program Files (x86)\SimHub\`
    (or build directly with `-p:CopyToSimHub=true`, see [Build](#build)).
 3. Start SimHub. On first load, SimHub may ask about new plugins – enable **Car Data & Effects**.
    Alternatively, add this to `PluginsData\PluginsActivation.json`:
@@ -332,7 +332,8 @@ The visible texts of the UI and the popup are stored as SimHub-compliant `.resx`
 The English and German files are embedded in the plugin and written to `Languages\` on startup if they are missing.
 After an update of the plugin, they are updated as well at the next start, unless you have edited them: edited files are
 never overwritten. For this, the plugin remembers the checksums of its files in `PluginsData\Common\CarData.Languages.txt`.
-To get the current file back, delete the edited one and restart SimHub. To edit a file, only change the text between `<value>`
+To get the current file back, delete the edited one and restart SimHub. When updating from 0.7.9 or earlier, delete both files once,
+as the plugin cannot know whether they have been edited. To edit a file, only change the text between `<value>`
 and `</value>`; line breaks are shown as entered. Leave keys (`name="..."`) and placeholders (`{name}`, `{count}`, …)
 unchanged. Restart SimHub after changing a file.
 

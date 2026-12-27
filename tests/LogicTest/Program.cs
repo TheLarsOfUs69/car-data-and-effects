@@ -84,7 +84,7 @@ namespace LogicTest
             Console.WriteLine("=== 0. Sprachen und Standardnamen ===");
             var embedded = (System.Collections.IDictionary)typeof(Loc).GetField("Embedded", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var en = (Dictionary<string, string>)embedded["en"]; var de = (Dictionary<string, string>)embedded["de-DE"];
-            Check(en.Count == 184 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
+            Check(en.Count == 186 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
             var oldWord = en.Where(x => x.Value.Replace("{vehicle}", "").IndexOf("vehicle", StringComparison.OrdinalIgnoreCase) >= 0).Select(x => x.Key).ToList();
             Check(oldWord.Count == 0, "Englische Texte sagen car statt vehicle: " + string.Join(", ", oldWord));
             Check(new[] { en, de }.All(x => x["Status_OtherSim"].Contains("{shown}") && x["Class_ChoiceName"].Contains("{gain}")), "Platzhalter unverändert");
@@ -146,6 +146,14 @@ namespace LogicTest
             File.SetAttributes(deFile, FileAttributes.Normal); Loc.Initialize(ld, state);
             Check(File.ReadAllText(deFile) == deNew, "Beim nächsten Start nachgeholt");
             Loc.Initialize(null); activate("de-DE");
+
+            Console.WriteLine("=== 0b3. Versionshinweise ===");
+            var notes = ReleaseNote.Load(typeof(CarData).Assembly, "CHANGELOG.md", CarData.Version);
+            Check(notes.Count >= 19 && notes[0].Version == CarData.Version && notes[0].IsInstalled && notes[0].IsExpanded && notes.Count(n => n.IsInstalled || n.IsExpanded) == 1, "Installierte Version steht oben und ist offen: " + notes[0].Version + ", " + notes.Count + " Versionen");
+            Check(notes.Select(n => new Version(n.Version)).SequenceEqual(notes.Select(n => new Version(n.Version)).Distinct().OrderByDescending(v => v)), "Absteigend, keine Version doppelt");
+            Check(notes.All(n => n.Date.StartsWith("2026-") && n.Lines.Any(l => l.Kind == ReleaseNoteKind.Item) && n.Lines.Any(l => l.Text.StartsWith("**ShakeIt formulas:**")) && n.Lines.All(l => l.Text.Trim().Length > 0 && !l.Text.StartsWith("#"))), "Jede Version mit Datum, Hinweis zu den Formeln und Punkten");
+            var sample = ReleaseNote.Parse("# T\n- x\n\n## [2.0] - D (E)\n\nA\nB\n\n### H\n- I\n  J\n- K\n\n## [1.0]\n- L", "1.0");
+            Check(sample.Count == 2 && sample[0].Date == "D (E)" && string.Join("|", sample[0].Lines.Select(l => l.Kind + ":" + l.Text)) == "Text:A B|Head:H|Item:I J|Item:K" && sample[1].IsExpanded && sample[1].Date == "", "Mehrzeilige Einträge werden zusammengefasst");
 
             Console.WriteLine("=== 0c. Simulationen ===");
             foreach (var n in new[] { new[] { "AssettoCorsaEVO", "Assetto Corsa EVO" }, new[] { "LMU", "Le Mans Ultimate" }, new[] { "IRacing", "iRacing" }, new[] { "AssettoCorsaRally", "Assetto Corsa Rally" }, new[] { "Automobilista2", "Automobilista 2" }, new[] { "F12024", "F1 2024" }, new[] { "VXT", "VXT" }, new[] { "AcesOfThunder", "Aces Of Thunder" } })

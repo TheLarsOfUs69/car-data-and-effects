@@ -71,6 +71,19 @@ namespace User.CarDataPlugin
 
         public string VersionText { get { return CarData.Version; } }
 
+        /// <summary>All versions of the embedded changelog, the newest first.</summary>
+        public IList<ReleaseNote> ReleaseNotes { get; } = LoadReleaseNotes();
+
+        private static IList<ReleaseNote> LoadReleaseNotes()
+        {
+            try { return ReleaseNote.Load(typeof(CarDataControl).Assembly, "CHANGELOG.md", CarData.Version); }
+            catch (Exception ex)
+            {
+                CarData.LogWarn("The release notes could not be read: " + ex.Message);
+                return new ReleaseNote[0];
+            }
+        }
+
         /// <summary>
         /// Vehicle list shown on the page. Selecting another simulation only changes the display;
         /// properties, effect and popup keep using the plugin's active list.

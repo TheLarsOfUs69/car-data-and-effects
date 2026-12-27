@@ -490,6 +490,12 @@ If the switch is off, the class gain applies. Your values are kept.</value>
   <data name="UI_About_Project" xml:space="preserve">
     <value>Project</value>
   </data>
+  <data name="UI_Section_ReleaseNotes" xml:space="preserve">
+    <value>Release Notes</value>
+  </data>
+  <data name="UI_Notes_Installed" xml:space="preserve">
+    <value>Installed</value>
+  </data>
 
   <!-- Popup for new sim cars -->
   <data name="Popup_UnknownCar" xml:space="preserve">

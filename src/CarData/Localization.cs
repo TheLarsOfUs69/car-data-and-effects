@@ -230,7 +230,8 @@ namespace User.CarDataPlugin
                     {
                         if (exists && current != last)
                         {
-                            CarData.LogInfo("Language file " + name + " was edited or comes from an earlier version and is kept; missing texts come from the plugin");
+                            // SimHub already asks for texts before the plugin is initialized; the state file is not known then.
+                            if (stateFile != null) { CarData.LogInfo("Language file " + name + " was edited or comes from an earlier version and is kept; missing texts come from the plugin"); }
                             continue;
                         }
                         if (exists) { outdated.Add(name); }

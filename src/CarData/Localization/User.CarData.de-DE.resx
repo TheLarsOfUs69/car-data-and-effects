@@ -490,6 +490,12 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
   <data name="UI_About_Project" xml:space="preserve">
     <value>Projekt</value>
   </data>
+  <data name="UI_Section_ReleaseNotes" xml:space="preserve">
+    <value>Versionshinweise</value>
+  </data>
+  <data name="UI_Notes_Installed" xml:space="preserve">
+    <value>Installiert</value>
+  </data>
 
   <!-- Popup for new sim cars -->
   <data name="Popup_UnknownCar" xml:space="preserve">

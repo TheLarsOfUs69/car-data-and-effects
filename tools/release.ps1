@@ -1,5 +1,5 @@
 # Publishes the committed and pushed state as a GitHub release: runs all tests, creates the tag v<version> and
-# uploads a ZIP with the plugin and the language files. The version comes from CarData.csproj, the notes from CHANGELOG.md.
+# uploads a ZIP with the plugin. The language files are embedded in it, so that unpacking never overwrites edited ones. The version comes from CarData.csproj, the notes from CHANGELOG.md.
 param([string]$SimHubPath = 'C:\Program Files (x86)\SimHub')
 
 $ErrorActionPreference = 'Stop'
@@ -25,12 +25,10 @@ if (-not $section.Success) { throw "CHANGELOG.md has no section for $version." }
 powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\test.ps1" -SimHubPath $SimHubPath
 if ($LASTEXITCODE) { throw 'Tests failed. Nothing was released.' }
 
-# ZIP with the folder structure of SimHub
 $out = "$root\bin\release"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-New-Item -ItemType Directory "$out\files\Languages" | Out-Null
+New-Item -ItemType Directory "$out\files" | Out-Null
 Copy-Item "$root\src\CarData\bin\Release\User.CarData.dll" "$out\files"
-Copy-Item "$root\src\CarData\Localization\User.CarData*.resx" "$out\files\Languages"
 $built = (Get-Item "$out\files\User.CarData.dll").VersionInfo.ProductVersion
 if ($built -notlike "$version*") { throw "The built DLL has version $built instead of $version." }
 $zip = "$out\car-data-and-effects-$version.zip"

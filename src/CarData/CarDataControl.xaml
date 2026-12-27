@@ -465,7 +465,8 @@
             <!-- ==================== About ==================== -->
             <TabItem Header="{loc:Loc UI_Tab_About}" Tag="&#xE946;">
                 <ScrollViewer Style="{StaticResource Page}">
-                    <loc:Card Icon="&#xE946;" Header="{loc:Loc UI_Tab_About}" Margin="0,0,0,12" VerticalAlignment="Top">
+                    <StackPanel Margin="0,0,0,12">
+                    <loc:Card Icon="&#xE946;" Header="{loc:Loc UI_Tab_About}">
                         <StackPanel>
                             <TextBlock Text="{loc:Loc UI_About_Text}" TextWrapping="Wrap" Margin="0,0,0,14" />
                             <Grid>
@@ -483,6 +484,31 @@
                             </Grid>
                         </StackPanel>
                     </loc:Card>
+
+                    <!-- The changelog of the plugin, always in English -->
+                    <loc:Card Icon="&#xE81C;" Header="{loc:Loc UI_Section_ReleaseNotes}" Margin="0,12,0,0">
+                        <ItemsControl ItemsSource="{Binding ReleaseNotes, Mode=OneTime}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Expander Style="{StaticResource FoldRow}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}" AutomationProperties.Name="{Binding Version, Mode=OneTime}">
+                                        <Expander.Header>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Version, Mode=OneTime}" FontWeight="SemiBold" MinWidth="56" />
+                                                <TextBlock Text="{Binding Date, Mode=OneTime}" Style="{StaticResource Small}" />
+                                                <TextBlock x:Name="Installed" Text="{loc:Loc UI_Notes_Installed}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentColorBrush}"
+                                                           VerticalAlignment="Center" Margin="14,0,0,0" Visibility="Collapsed" />
+                                            </StackPanel>
+                                        </Expander.Header>
+                                        <ItemsControl ItemsSource="{Binding Lines, Mode=OneTime}" Focusable="False" />
+                                    </Expander>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsInstalled, Mode=OneTime}" Value="True"><Setter TargetName="Installed" Property="Visibility" Value="Visible" /></DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </loc:Card>
+                    </StackPanel>
                 </ScrollViewer>
             </TabItem>
         </TabControl>
