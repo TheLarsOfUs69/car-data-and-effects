@@ -8,6 +8,18 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.8.1] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- **Tables in a narrow window:** if not all columns fit, the table can be scrolled sideways with a bar at its bottom or with Shift + mouse wheel.
+
+### Fixed
+
+- Long tab names are no longer cut off in a narrow window: tabs with a short name leave their space to the longer ones.
+
 ## [0.8.0] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

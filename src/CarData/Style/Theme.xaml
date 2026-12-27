@@ -210,7 +210,7 @@
         </Setter>
     </Style>
 
-    <!-- Tabs: one bar; the active tab covers its whole height -->
+    <!-- Tabs: one bar; the active tab covers its whole height. The hidden text reserves the width of the active one, so that nothing moves with a click. -->
     <Style TargetType="TabItem">
         <Setter Property="Foreground" Value="{DynamicResource BlackBrush}" />
         <Setter Property="FontSize" Value="13.5" />
@@ -221,10 +221,13 @@
                     <Grid Background="Transparent">
                         <Border x:Name="Fill" CornerRadius="10" Background="{DynamicResource AccentColorBrush}" Opacity="0" />
                         <Border x:Name="Shine" CornerRadius="10" Background="{StaticResource Sheen}" Opacity="0" />
-                        <StackPanel x:Name="Text" Orientation="Horizontal" HorizontalAlignment="Center" Margin="8,12" Opacity="0.75">
+                        <DockPanel x:Name="Text" HorizontalAlignment="Center" Margin="6,12" Opacity="0.75">
                             <TextBlock x:Name="Symbol" Style="{StaticResource Icon}" Text="{TemplateBinding Tag}" FontSize="15" Margin="0,1,10,0" Foreground="{DynamicResource AccentColorBrush}" />
-                            <TextBlock x:Name="Caption" Text="{TemplateBinding Header}" VerticalAlignment="Center" />
-                        </StackPanel>
+                            <Grid VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding Header}" FontWeight="SemiBold" Visibility="Hidden" />
+                                <TextBlock x:Name="Caption" Text="{TemplateBinding Header}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </DockPanel>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fill" Property="Opacity" Value="0.12" /></Trigger>
@@ -250,7 +253,7 @@
                             <Border CornerRadius="10" Background="{DynamicResource BlackBrush}" Opacity="0.012" />
                             <Border CornerRadius="10" Background="{DynamicResource AccentColorBrush}" Opacity="0.03" />
                             <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource AccentColorBrush}" Opacity="0.22" />
-                            <UniformGrid Rows="1" IsItemsHost="True" />
+                            <loc:TabBar IsItemsHost="True" />
                         </Grid>
                         <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
                     </DockPanel>
@@ -643,6 +646,28 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- Titles and rows of a table: can be scrolled sideways if the window is too narrow for all columns -->
+    <Style TargetType="loc:WideTable">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="loc:WideTable">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <ScrollContentPresenter CanContentScroll="{TemplateBinding CanContentScroll}" />
+                        <Grid x:Name="PART_Bar" Grid.Row="1" Height="15" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}">
+                            <!-- Only while the bar covers a row -->
+                            <Border x:Name="PART_Back" CornerRadius="4" Background="{DynamicResource WhiteBrush}" Opacity="0" />
+                            <ScrollBar x:Name="PART_HorizontalScrollBar" Orientation="Horizontal" VerticalAlignment="Center" Maximum="{TemplateBinding ScrollableWidth}" ViewportSize="{TemplateBinding ViewportWidth}"
+                                       Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <!-- Row: Tag="True" marks the active one -->
     <Style TargetType="ContentControl" x:Key="TableRow">
         <Setter Property="Focusable" Value="False" />
@@ -829,6 +854,34 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Height" Value="7" />
+                <Setter Property="MinHeight" Value="7" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollBar">
+                            <Grid>
+                                <Border CornerRadius="3" Background="{DynamicResource BlackBrush}" Opacity="0.06" />
+                                <Track x:Name="PART_Track">
+                                    <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource Invisible}" Command="ScrollBar.PageLeftCommand" /></Track.DecreaseRepeatButton>
+                                    <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource Invisible}" Command="ScrollBar.PageRightCommand" /></Track.IncreaseRepeatButton>
+                                    <Track.Thumb>
+                                        <Thumb>
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb"><Border CornerRadius="3" Background="{DynamicResource AccentColorBrush}" Opacity="0.7" /></ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+                                    </Track.Thumb>
+                                </Track>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- Progress -->

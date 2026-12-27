@@ -394,6 +394,7 @@ namespace UiTest
                     sim(lastTab.TranslatePoint(new Point(lastTab.ActualWidth, 0), control).X <= control.ActualWidth - 15, "Reiter passen bei Breite " + width);
                 }
                 window.Width = fullWidth; Pump();
+                CheckNarrow(window, control, main, outDir, sim);
                 for (var i = 0; i < main.Items.Count; i++)
                 {
                     main.SelectedIndex = i; Pump();
@@ -555,6 +556,12 @@ namespace UiTest
                     window.Width = look.Item4;
                     for (var i = 0; i < main.Items.Count; i++) { main.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, look.Item1 + "-tab" + i + ".png")); }
                     main.SelectedIndex = EffectsTab; Pump(); overrideBox("road").BringIntoView(); Pump(); Save(window, control, Path.Combine(outDir, look.Item1 + "-override.png"));
+                }
+                foreach (var look in new[] { Tuple.Create("de-small", true, "#119EDA"), Tuple.Create("de-small-light", false, "#D9600F") })
+                {
+                    UseTheme(app.Resources, look.Item2, look.Item3);
+                    window.Width = 700;
+                    for (var i = 0; i < 3; i++) { main.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, look.Item1 + "-tab" + i + ".png")); }
                 }
                 UseTheme(app.Resources, true, "#119EDA");
                 window.Width = fullWidth;
@@ -1156,6 +1163,83 @@ namespace UiTest
             timer.Tick += delegate { timer.Stop(); frame.Continue = false; };
             timer.Start();
             Dispatcher.PushFrame(frame);
+        }
+
+        /// <summary>Tabs and tables in windows of different widths.</summary>
+        private static void CheckNarrow(Window window, CarDataControl control, TabControl main, string folder, Action<bool, string> check)
+        {
+            double fullWidth = window.Width, fullHeight = window.Height;
+            var tabs = main.Items.Cast<TabItem>().ToList();
+            Func<TabItem, double> text = t => ((FrameworkElement)t.Template.FindName("Text", t)).ActualWidth;
+            Func<string> widths = () => string.Join(" ", tabs.Select(t => t.ActualWidth.ToString("0")));
+            var natural = tabs.Select(text).ToList();
+            check(tabs.All(t => Math.Abs(t.ActualWidth - tabs[0].ActualWidth) <= 1), "wide window: equal tabs " + widths());
+            foreach (var width in new[] { 916.0, 860, 800, 760 })
+            {
+                window.Width = width; Pump();
+                check(tabs.Select(text).Zip(natural, (a, b) => a >= b - 1).All(x => x), "no tab is cut off at " + width + ": " + widths());
+                var before = widths();
+                main.SelectedIndex = 1; Pump();
+                check(widths() == before, "a click does not change the widths at " + width);
+                main.SelectedIndex = 0; Pump();
+            }
+            check(tabs[1].ActualWidth > tabs[0].ActualWidth + 20, "narrow window: width follows the text");
+            window.Width = 560; Pump();
+            var last = tabs.Last();
+            check(tabs.All(t => text(t) <= t.ActualWidth) && last.TranslatePoint(new Point(last.ActualWidth, 0), control).X <= control.ActualWidth - 15 && text(last) >= natural.Last() - 1, "very narrow: only long texts are shortened " + widths());
+            check(TabBar.Distribute(new[] { 50.0, 0, 100 }, 300).SequenceEqual(new[] { 150.0, 0, 150 }) && TabBar.Distribute(new[] { 50.0, 100, 90 }, 270).SequenceEqual(new[] { 60.0, 110, 100 })
+                && TabBar.Distribute(new[] { 50.0, 100, 90 }, 190).SequenceEqual(new[] { 50.0, 70, 70 }), "distribution of the widths");
+
+            for (var i = 0; i < 3; i++)
+            {
+                main.SelectedIndex = i;
+                window.Width = fullWidth; Pump();
+                var table = FindVisualChildren<WideTable>(control).Single(t => t.IsVisible);
+                var bar = (FrameworkElement)table.Template.FindName("PART_Bar", table);
+                check(!bar.IsVisible && table.ScrollableWidth == 0 && Math.Abs(((FrameworkElement)table.Content).ActualWidth - table.ActualWidth) <= 1, "table " + i + ": no bar while everything fits");
+                window.Width = i == 2 ? 480 : 700; Pump();
+                check(bar.IsVisible && table.ScrollableWidth > 10 && Math.Abs(table.ExtentWidth - table.MinTableWidth) <= 1, "table " + i + ": bar in a narrow window, hidden " + table.ScrollableWidth.ToString("0"));
+                // The last field of a row ends inside of the row, so MinTableWidth fits the columns
+                var row = FindVisualChildren<ContentControl>(table).First(c => c.IsVisible && c.Style == control.FindResource("TableRow"));
+                var fields = FindVisualChildren<Control>(row).Where(c => c.IsVisible && (c is TextBox || c is ComboBox)).ToList();
+                Func<Control, double> right = c => c.TranslatePoint(new Point(c.ActualWidth, 0), row).X;
+                var lastField = fields.OrderBy(right).Last();
+                check(right(lastField) <= row.ActualWidth - 3 && right(lastField) >= row.ActualWidth - 10, "table " + i + ": columns fill the row, end " + right(lastField).ToString("0") + " of " + row.ActualWidth.ToString("0"));
+                Save(window, control, Path.Combine(folder, "scroll-left-tab" + i + ".png"));
+
+                // Dragging the bar uses this command
+                System.Windows.Controls.Primitives.ScrollBar.ScrollToHorizontalOffsetCommand.Execute(20.0, FindVisualChildren<System.Windows.Controls.Primitives.ScrollBar>(bar).Single()); Pump();
+                check(Math.Abs(table.HorizontalOffset - Math.Min(20, table.ScrollableWidth)) < 0.01, "table " + i + ": the bar scrolls");
+                lastField.BringIntoView(); Pump();
+                check(lastField.TranslatePoint(new Point(lastField.ActualWidth, 0), table).X <= table.ActualWidth + 1, "table " + i + ": a hidden field comes into view");
+                table.ScrollToRightEnd(); Pump();
+                Save(window, control, Path.Combine(folder, "scroll-right-tab" + i + ".png"));
+
+                // The normal wheel reaches the page
+                var reached = false;
+                MouseWheelEventHandler wheel = (s, e) => { reached = true; e.Handled = true; };
+                ((UIElement)table.Parent).MouseWheel += wheel;
+                row.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120) { RoutedEvent = UIElement.MouseWheelEvent });
+                ((UIElement)table.Parent).MouseWheel -= wheel;
+                check(reached, "table " + i + ": the mouse wheel still scrolls the page");
+
+                // Low window: the bar stays visible at the bottom of the page and returns to the end of the table
+                window.Height = i == 2 ? 400 : 520; Pump();
+                DependencyObject parent = table;
+                do { parent = VisualTreeHelper.GetParent(parent); } while (!(parent is ScrollViewer));
+                var page = (ScrollViewer)parent;
+                Func<double> barEnd = () => bar.TranslatePoint(new Point(0, bar.ActualHeight), page).Y;
+                page.ScrollToTop(); Pump();
+                check(barEnd() <= page.ViewportHeight + 0.5 || table.BarShift == 0 && page.ScrollableHeight < 1 || table.TranslatePoint(new Point(0, 64), page).Y > page.ViewportHeight - 19, "table " + i + ": bar visible in a low window, " + barEnd().ToString("0") + " of " + page.ViewportHeight.ToString("0") + ", shift " + table.BarShift.ToString("0"));
+                if (i < 2) { check(table.BarShift > 0, "table " + i + ": bar is above the end of the table"); }
+                Save(window, control, Path.Combine(folder, "scroll-low-tab" + i + ".png"));
+                page.ScrollToBottom(); Pump();
+                check(table.BarShift == 0, "table " + i + ": bar at the end of the table");
+                page.ScrollToTop();
+                window.Height = fullHeight; window.Width = fullWidth; Pump();
+                check(!bar.IsVisible && table.HorizontalOffset == 0, "table " + i + ": wide again, nothing stays scrolled");
+            }
+            main.SelectedIndex = 0; Pump();
         }
 
         /// <summary>Mark behind the version and the popups, from the check to the restart, with an imitated GitHub.</summary>
