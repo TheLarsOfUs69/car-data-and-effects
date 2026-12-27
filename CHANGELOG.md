@@ -8,6 +8,17 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.10] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- The language files in the folder `Languages` are updated together with the plugin; replacing the DLL is enough. Files you have edited are
+  kept, and texts missing in them now come from the plugin in the same language instead of English.
+- If you replace only the DLL of an earlier version and have not edited the language files, delete `User.CarData.resx` and
+  `User.CarData.de-DE.resx` once: the plugin cannot know whether files from 0.7.9 or earlier have been edited.
+
 ## [0.7.9] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

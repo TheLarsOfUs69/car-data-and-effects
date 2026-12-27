@@ -31,7 +31,8 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 
 - Every text change goes into both `User.CarData.resx` (English, default) and `User.CarData.de-DE.resx` (German).
   Keep the user's line breaks. The number of texts is checked in `tests\LogicTest\Program.cs`.
-- Missing or empty texts fall back to the English file. The plugin follows the SimHub language; there is no own selection.
+- The plugin updates its installed language files itself as long as nobody has edited them (checksums in `CarData.Languages.txt`). Missing or
+  empty texts come from the DLL in the same language, else from English. The plugin follows the SimHub language; there is no own selection.
 - Code comments, logs, error messages, formula comments and the README are always English.
 - English texts say "car", never "vehicle"; the German ones say "Fahrzeug". File names, JSON fields and names in the code keep "Vehicle".
 - Say "Simulation" or "Sim" in the UI, not "Spiel" or "game".

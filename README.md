@@ -330,15 +330,16 @@ The visible texts of the UI and the popup are stored as SimHub-compliant `.resx`
 | `User.CarData.<culture code>.resx` | further languages (e.g. `User.CarData.fr-FR.resx`) |
 
 The English and German files are embedded in the plugin and written to `Languages\` on startup if they are missing.
-Existing files are never overwritten – your own changes are kept. To edit them, only change the text between `<value>`
+After an update of the plugin, they are updated as well at the next start, unless you have edited them: edited files are
+never overwritten. For this, the plugin remembers the checksums of its files in `PluginsData\Common\CarData.Languages.txt`.
+To get the current file back, delete the edited one and restart SimHub. To edit a file, only change the text between `<value>`
 and `</value>`; line breaks are shown as entered. Leave keys (`name="..."`) and placeholders (`{name}`, `{count}`, …)
 unchanged. Restart SimHub after changing a file.
 
 - The plugin always follows the language set in SimHub; there is no separate selection. A change is picked up within
   one second.
-- If the language is not available or a single text is missing or empty, the text from the English file applies, and if it
-  is missing there as well, the built-in English text. If a whole file is invalid, the built-in texts of that language
-  apply and a warning is logged.
+- If a single text is missing or empty (e.g. a new text in an edited file) or a whole file is invalid, the built-in text of
+  that language applies. If the plugin does not contain the language, the English file applies, then the built-in English text.
 - The standard names of the predefined engine presets and car classes follow the language as long as they have not
   been changed. Names you have chosen yourself and car names are never translated.
 - Log messages, formula comments, source code comments and this README are always in English.
@@ -372,7 +373,7 @@ Run in PowerShell from the project folder, e.g. `powershell -ExecutionPolicy Byp
 | `tools\release.ps1` | publishes the pushed state as a GitHub release with tag and ZIP |
 | `tools\update-data.ps1` | copies the current cars, engines, classes and settings from SimHub to `data` |
 
-Installed language files that differ from the project are only replaced with `tools\install.ps1 -UpdateLanguages`.
+The plugin updates its language files itself. `tools\install.ps1 -UpdateLanguages` also replaces edited ones, after a backup.
 
 ### Versions
 

@@ -129,7 +129,8 @@ namespace User.CarDataPlugin
             {
                 if (pluginManager != null) { PluginManager = pluginManager; }
                 // As usual for SimHub, language files live in the "Languages" folder of the SimHub installation.
-                Loc.Initialize(GetLanguagesDirectory());
+                var storage = GetStorageDirectory();
+                Loc.Initialize(GetLanguagesDirectory(), storage.Length > 0 ? Path.Combine(storage, "CarData.Languages.txt") : null);
                 Loc.LanguageChanged -= Loc_LanguageChanged;
                 Loc.LanguageChanged += Loc_LanguageChanged;
                 DataPart missing;
@@ -1326,7 +1327,7 @@ namespace User.CarDataPlugin
 
         // ---------- Logging (always English) ----------
 
-        private static void LogInfo(string message)
+        internal static void LogInfo(string message)
         {
             try { SimHub.Logging.Current.Info("CarData: " + message); } catch { }
         }

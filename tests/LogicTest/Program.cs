@@ -111,12 +111,40 @@ namespace LogicTest
             File.WriteAllText(Path.Combine(ld, "User.CarData.de-DE.resx"), "<root>" + entry("Common_Ok", "Jawohl") + entry("UI_Tab_Vehicles", "") + "</root>");
             Loc.Initialize(ld); activate("de-DE");
             Check(Loc.T("Common_Ok") == "Jawohl", "Vorhandener deutscher Text");
-            Check(Loc.T("UI_Tab_Vehicles") == "EN-V", "Leerer deutscher Text -> englische Datei: " + Loc.T("UI_Tab_Vehicles"));
-            Check(Loc.T("UI_Tab_Engines") == "EN-E", "Fehlender deutscher Text -> englische Datei: " + Loc.T("UI_Tab_Engines"));
+            Check(Loc.T("UI_Tab_Vehicles") == "Fahrzeuge", "Leerer deutscher Text -> eingebautes Deutsch: " + Loc.T("UI_Tab_Vehicles"));
+            Check(Loc.T("UI_Tab_Engines") == de["UI_Tab_Engines"], "Fehlender deutscher Text -> eingebautes Deutsch: " + Loc.T("UI_Tab_Engines"));
+            File.WriteAllText(Path.Combine(ld, "User.CarData.fr-FR.resx"), "<root>" + entry("Common_Ok", "Oui") + "</root>");
+            Loc.Initialize(ld); activate("fr-FR");
+            Check(Loc.T("Common_Ok") == "Oui" && Loc.T("UI_Tab_Vehicles") == "EN-V", "Weitere Sprache: fehlender Text -> englische Datei: " + Loc.T("UI_Tab_Vehicles"));
             Check(Loc.T("UI_Tab_Classes") == "Car Classes", "Auch in der englischen Datei leer -> eingebautes Englisch: " + Loc.T("UI_Tab_Classes"));
             File.WriteAllText(Path.Combine(ld, "User.CarData.de-DE.resx"), "<root><data");
             Loc.Initialize(ld); activate("de-DE");
             Check(Loc.T("UI_Tab_Vehicles") == "Fahrzeuge", "Beschädigte deutsche Datei -> eingebautes Deutsch: " + Loc.T("UI_Tab_Vehicles"));
+
+            Console.WriteLine("=== 0b2. Sprachdateien aktualisieren ===");
+            Directory.Delete(ld, true);
+            var enFile = Path.Combine(ld, "User.CarData.resx"); var deFile = Path.Combine(ld, "User.CarData.de-DE.resx"); var state = Path.Combine(ld, "state.txt");
+            Loc.Initialize(ld, state); activate("de-DE");
+            var deNew = File.ReadAllText(deFile);
+            Check(File.Exists(enFile) && File.ReadAllLines(state).Length == 2 && Directory.GetFiles(ld).Length == 3, "Fehlende Dateien angelegt und gemerkt");
+            // Frühere Fassung nachstellen: Datei und Merker stammen vom Plugin, ein Text ist alt, einer fehlt noch
+            var hashOf = typeof(Loc).GetMethod("Hash", BindingFlags.Static | BindingFlags.NonPublic);
+            var oldText = "<root>" + entry("UI_Tab_Vehicles", "Alt") + "</root>";
+            Action<string> supply = text => { File.WriteAllText(deFile, text); File.WriteAllText(state, (string)hashOf.Invoke(null, new object[] { File.ReadAllBytes(deFile) }) + " User.CarData.de-DE.resx\r\n"); };
+            supply(oldText); Loc.Initialize(ld, state); activate("de-DE");
+            Check(File.ReadAllText(deFile) == deNew && Loc.T("UI_Tab_Vehicles") == "Fahrzeuge" && Directory.GetFiles(ld).Length == 3, "Unveränderte Datei wird mit dem Plugin aktualisiert");
+            supply(oldText); File.WriteAllText(deFile, oldText.Replace("Alt", "Autos")); var edited = File.ReadAllText(deFile);
+            for (var i = 0; i < 2; i++) { Loc.Initialize(ld, state); activate("de-DE"); }
+            Check(File.ReadAllText(deFile) == edited && Loc.T("UI_Tab_Vehicles") == "Autos" && Loc.T("UI_Tab_Engines") == de["UI_Tab_Engines"], "Von Hand geänderte Datei bleibt, neue Texte auf Deutsch aus dem Plugin");
+            File.Delete(state); File.WriteAllText(deFile, oldText); Loc.Initialize(ld, state);
+            Check(File.ReadAllText(deFile) == oldText, "Ohne Merker (bis 0.7.9) wird eine abweichende Datei nicht überschrieben");
+            supply(deNew.Replace("\r\n", "\n")); File.Delete(state); Loc.Initialize(ld, state);
+            Check(File.ReadAllLines(state).Length == 2, "Gleiche Datei mit anderen Zeilenenden zählt als unverändert");
+            supply(oldText); File.SetAttributes(deFile, FileAttributes.ReadOnly);
+            Loc.Initialize(ld, state); activate("de-DE");
+            Check(File.ReadAllText(deFile) == oldText && Loc.T("UI_Tab_Vehicles") == "Fahrzeuge" && !File.Exists(deFile + ".tmp"), "Nicht beschreibbar: neue Texte aus dem Plugin");
+            File.SetAttributes(deFile, FileAttributes.Normal); Loc.Initialize(ld, state);
+            Check(File.ReadAllText(deFile) == deNew, "Beim nächsten Start nachgeholt");
             Loc.Initialize(null); activate("de-DE");
 
             Console.WriteLine("=== 0c. Simulationen ===");

@@ -1,6 +1,6 @@
 # Installs the built plugin into SimHub and restarts SimHub. Run tools\test.ps1 first.
-# Installed language files that differ from the project are only replaced with -UpdateLanguages,
-# as they may contain your own changes; the replaced files are kept in the folder "backup".
+# The plugin updates its language files itself, unless they have been edited by hand. -UpdateLanguages also replaces
+# edited files; they are kept in the folder "backup".
 param(
     [string]$SimHubPath = 'C:\Program Files (x86)\SimHub',
     [switch]$UpdateLanguages
@@ -29,19 +29,17 @@ if ($simHub) {
 Copy-Item "$bin\User.CarData.dll", "$bin\User.CarData.pdb" $SimHubPath -Force
 Write-Host 'Plugin installed.'
 
-foreach ($file in Get-ChildItem "$root\src\CarData\Localization" -Filter 'User.CarData*.resx') {
-    $target = "$SimHubPath\Languages\$($file.Name)"
-    if ((Test-Path $target) -and (Get-FileHash $target).Hash -ne (Get-FileHash $file.FullName).Hash) {
-        if (-not $UpdateLanguages) {
-            Write-Warning "$($file.Name) differs from the project and was not replaced. Use -UpdateLanguages to replace it."
-            continue
+if ($UpdateLanguages) {
+    foreach ($file in Get-ChildItem "$root\src\CarData\Localization" -Filter 'User.CarData*.resx') {
+        $target = "$SimHubPath\Languages\$($file.Name)"
+        if ((Test-Path $target) -and (Get-FileHash $target).Hash -ne (Get-FileHash $file.FullName).Hash) {
+            $backup = "$root\backup\languages-$(Get-Date -Format yyyyMMdd-HHmmss)"
+            New-Item -ItemType Directory $backup -Force | Out-Null
+            Copy-Item $target $backup
+            Write-Host "Previous $($file.Name) saved in $backup"
         }
-        $backup = "$root\backup\languages-$(Get-Date -Format yyyyMMdd-HHmmss)"
-        New-Item -ItemType Directory $backup -Force | Out-Null
-        Copy-Item $target $backup
-        Write-Host "Previous $($file.Name) saved in $backup"
+        Copy-Item $file.FullName $target -Force
     }
-    Copy-Item $file.FullName $target -Force
 }
 
 Start-Process "$SimHubPath\SimHubWPF.exe" -WorkingDirectory $SimHubPath

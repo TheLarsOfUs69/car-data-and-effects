@@ -5,6 +5,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Data;
 using System.Windows.Markup;
@@ -18,9 +20,9 @@ namespace User.CarDataPlugin
     ///   User.CarData.resx          = default language (English, culture "en")
     ///   User.CarData.de-DE.resx    = German
     ///   User.CarData.&lt;code&gt;.resx = further languages
-    /// Missing files are created from the templates embedded in the plugin; existing files are
-    /// never overwritten automatically. The language always follows the one set in SimHub;
-    /// if it is not available or a single text is missing or empty, the English text applies.
+    /// Missing files are created from the templates embedded in the plugin. Existing files are updated with the plugin
+    /// as long as nobody has edited them; edited files are never overwritten. The language always follows the one set
+    /// in SimHub. A missing or empty text comes from the template of the same language, else from English.
     /// </summary>
     public static class Loc
     {
@@ -63,8 +65,11 @@ namespace User.CarDataPlugin
             }
         }
 
-        /// <summary>Sets the language folder (default: "Languages" next to the program) and loads the files.</summary>
-        public static void Initialize(string languageDirectory)
+        /// <summary>
+        /// Sets the language folder (default: "Languages" next to the program), updates the files in it and loads them.
+        /// The state file remembers which version of a file the plugin has supplied; without it, existing files are never updated.
+        /// </summary>
+        public static void Initialize(string languageDirectory, string stateFile = null)
         {
             lock (Sync)
             {
@@ -72,8 +77,7 @@ namespace User.CarDataPlugin
                     ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Languages")
                     : languageDirectory;
                 LoadEmbeddedLocked();
-                ExtractMissingTemplatesLocked(directory);
-                LoadExternalLocked(directory);
+                LoadExternalLocked(directory, UpdateFilesLocked(directory, stateFile));
             }
             Activate(GetSimHubLanguageCode());
         }
@@ -92,9 +96,9 @@ namespace User.CarDataPlugin
             {
                 var code = ResolveLanguageLocked(simHubCode);
                 var texts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                // The embedded template only replaces a file that is missing or invalid as a whole;
-                // single missing texts always come from English.
-                AddMissingTexts(texts, External.ContainsKey(code) ? External : Embedded, code);
+                // An edited file of an earlier version may lack new texts: they come from the template of the same language
+                AddMissingTexts(texts, External, code);
+                AddMissingTexts(texts, Embedded, code);
                 AddMissingTexts(texts, External, DefaultLanguageCode);
                 AddMissingTexts(texts, Embedded, DefaultLanguageCode);
                 _current = new ActiveLanguage { Code = code, SimHubCode = simHubCode ?? "", Texts = texts };
@@ -201,36 +205,112 @@ namespace User.CarDataPlugin
             }
         }
 
-        private static void ExtractMissingTemplatesLocked(string directory)
+        /// <summary>
+        /// Creates missing files and updates those that are still exactly as the plugin has supplied them.
+        /// Returns the names of outdated files that could not be written, so that the embedded texts are used instead.
+        /// </summary>
+        private static HashSet<string> UpdateFilesLocked(string directory, string stateFile)
         {
-            try
+            var outdated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var supplied = ReadState(stateFile);
+            var changed = false;
+            foreach (var template in EmbeddedTemplates())
             {
-                foreach (var template in EmbeddedTemplates())
+                var name = FileNameForCode(template.Key);
+                var path = Path.Combine(directory, name);
+                try
                 {
-                    var path = Path.Combine(directory, FileNameForCode(template.Key));
-                    if (File.Exists(path)) { continue; }
-                    Directory.CreateDirectory(directory);
-                    using (var stream = typeof(Loc).Assembly.GetManifestResourceStream(template.Value))
-                    using (var file = File.Create(path))
+                    var content = ReadTemplate(template.Value);
+                    var hash = Hash(content);
+                    string last;
+                    supplied.TryGetValue(name, out last);
+                    var exists = File.Exists(path);
+                    var current = exists ? Hash(File.ReadAllBytes(path)) : null;
+                    if (current != hash)
                     {
-                        stream.CopyTo(file);
+                        if (exists && current != last)
+                        {
+                            CarData.LogInfo("Language file " + name + " was edited or comes from an earlier version and is kept; missing texts come from the plugin");
+                            continue;
+                        }
+                        if (exists) { outdated.Add(name); }
+                        WriteFile(path, content);
+                        outdated.Remove(name);
+                        if (exists) { CarData.LogInfo("Language file " + name + " updated"); }
                     }
+                    if (last != hash) { supplied[name] = hash; changed = true; }
+                }
+                catch (Exception ex)
+                {
+                    // No write access or similar: the embedded texts still work.
+                    CarData.LogWarn("Language file " + name + " could not be written: " + ex.Message);
                 }
             }
-            catch
+            if (changed) { WriteState(stateFile, supplied); }
+            return outdated;
+        }
+
+        private static byte[] ReadTemplate(string resourceName)
+        {
+            using (var stream = typeof(Loc).Assembly.GetManifestResourceStream(resourceName))
+            using (var memory = new MemoryStream())
             {
-                // No write access or similar: the embedded texts still work.
+                stream.CopyTo(memory);
+                return memory.ToArray();
             }
         }
 
-        private static void LoadExternalLocked(string directory)
+        /// <summary>Writes through a temporary file, so that an interruption never leaves half a file.</summary>
+        private static void WriteFile(string path, byte[] content)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var temp = path + ".tmp";
+            try
+            {
+                File.WriteAllBytes(temp, content);
+                if (File.Exists(path)) { File.Replace(temp, path, null); } else { File.Move(temp, path); }
+            }
+            finally
+            {
+                if (File.Exists(temp)) { File.Delete(temp); }
+            }
+        }
+
+        /// <summary>Checksum of a language file; line endings and the byte order mark do not count.</summary>
+        private static string Hash(byte[] content)
+        {
+            var text = Encoding.UTF8.GetString(content).TrimStart('\uFEFF').Replace("\r\n", "\n");
+            using (var sha = SHA256.Create()) { return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", ""); }
+        }
+
+        /// <summary>One line per file: checksum, space, file name.</summary>
+        private static Dictionary<string, string> ReadState(string stateFile)
+        {
+            var state = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (stateFile == null || !File.Exists(stateFile)) { return state; }
+                foreach (var parts in File.ReadAllLines(stateFile).Select(x => x.Split(new[] { ' ' }, 2)).Where(x => x.Length == 2)) { state[parts[1].Trim()] = parts[0]; }
+            }
+            catch (Exception ex) { CarData.LogWarn("State of the language files could not be read: " + ex.Message); }
+            return state;
+        }
+
+        private static void WriteState(string stateFile, Dictionary<string, string> state)
+        {
+            if (stateFile == null) { return; }
+            try { WriteFile(stateFile, Encoding.UTF8.GetBytes(string.Join("\r\n", state.Select(x => x.Value + " " + x.Key)) + "\r\n")); }
+            catch (Exception ex) { CarData.LogWarn("State of the language files could not be saved: " + ex.Message); }
+        }
+
+        private static void LoadExternalLocked(string directory, HashSet<string> outdated)
         {
             External.Clear();
             if (!Directory.Exists(directory)) { return; }
             foreach (var file in Directory.GetFiles(directory, FileBaseName + "*.resx"))
             {
                 var code = CodeFromFileName(Path.GetFileName(file));
-                if (code == null) { continue; }
+                if (code == null || outdated.Contains(Path.GetFileName(file))) { continue; }
                 try { External[code] = ParseResx(XDocument.Load(file, LoadOptions.PreserveWhitespace)); }
                 catch (Exception ex)
                 {
