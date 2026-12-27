@@ -368,9 +368,6 @@ Your own effects in the profile are never changed. Before every change, the plug
   <data name="UI_Effects_Group" xml:space="preserve">
     <value>Group</value>
   </data>
-  <data name="UI_Effects_ClassGain" xml:space="preserve">
-    <value>Class Gain</value>
-  </data>
   <data name="UI_Effects_Create" xml:space="preserve">
     <value>Create</value>
   </data>
@@ -429,9 +426,6 @@ Your own effects in the profile are never changed. Before every change, the plug
   </data>
   <data name="Effects_NoGroupYet" xml:space="preserve">
     <value>Created with the first effect</value>
-  </data>
-  <data name="Effects_GainValue" xml:space="preserve">
-    <value>{gain}%</value>
   </data>
   <data name="Status_EffectCreated" xml:space="preserve">
     <value>{effect} created in the profile “{profile}”.</value>

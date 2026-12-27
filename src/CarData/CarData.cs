@@ -50,6 +50,7 @@ namespace User.CarDataPlugin
         private bool _resolutionDirty = true;
         private DataPart _dirtyParts = DataPart.None;
         private bool _propertiesAttached;
+        private bool _oldGroupsRenamed;
         private ImageSource _pictureIcon;
 
         // Live information from the game (updated in DataUpdate)
@@ -400,6 +401,26 @@ namespace User.CarDataPlugin
             }
             try { ShakeItEffects.ApplyClassGain(ShakeItEffects.GetSettings(PluginManager), _active.ClassGainPercent); }
             catch (Exception ex) { LogErrorThrottled("Class gain in ShakeIt: " + ex.Message); }
+            RenameOldGroups();
+        }
+
+        /// <summary>Once per start, as soon as ShakeIt is loaded. After an error, the next attempt is at the next start.</summary>
+        private void RenameOldGroups()
+        {
+            if (_oldGroupsRenamed) { return; }
+            try
+            {
+                var settings = ShakeItEffects.GetSettings(PluginManager);
+                if (settings == null) { return; }
+                _oldGroupsRenamed = true;
+                var count = ShakeItEffects.RenameOldGroups(settings, ProfileBackupDirectory);
+                if (count > 0) { LogInfo("Group in ShakeIt renamed to \"" + ShakeItEffects.GroupName + "\" in " + count + " profile(s)"); }
+            }
+            catch (Exception ex)
+            {
+                _oldGroupsRenamed = true;
+                LogWarn("The group in ShakeIt could not be renamed: " + ex.Message);
+            }
         }
 
         // ---------- Loading / saving ----------

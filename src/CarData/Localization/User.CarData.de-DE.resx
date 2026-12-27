@@ -368,9 +368,6 @@ Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speich
   <data name="UI_Effects_Group" xml:space="preserve">
     <value>Gruppe</value>
   </data>
-  <data name="UI_Effects_ClassGain" xml:space="preserve">
-    <value>Klassen-Gain</value>
-  </data>
   <data name="UI_Effects_Create" xml:space="preserve">
     <value>Anlegen</value>
   </data>
@@ -429,9 +426,6 @@ Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speich
   </data>
   <data name="Effects_NoGroupYet" xml:space="preserve">
     <value>Entsteht mit dem ersten Effekt</value>
-  </data>
-  <data name="Effects_GainValue" xml:space="preserve">
-    <value>{gain} %</value>
   </data>
   <data name="Status_EffectCreated" xml:space="preserve">
     <value>{effect} im Profil „{profile}“ angelegt.</value>

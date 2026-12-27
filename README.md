@@ -218,11 +218,12 @@ The buttons on the tab "Effects" work in the current profile of **ShakeIt Bass S
 
 These are only start values, everything can be changed in ShakeIt.
 
-- **Class gain group:** all effects are placed in the group "Car Data & Effects – Class Gain". SimHub multiplies the volume
+- **Class gain group:** all effects are placed in the group "Car Data & Effects". SimHub multiplies the volume
   of an effect by the gains of all groups around it, so the plugin only has to set the gain of this group to the class gain
   of the active car. It does so in all profiles and resets manual changes within a second.
 - The group is created with the first effect, always at the top level of the profile. The plugin finds the group and its
-  effects by their fixed IDs, so they can be renamed. A group that is moved stays where it is.
+  effects by their fixed IDs, so they can be renamed. A group that is moved stays where it is. Groups that still have the name of
+  versions up to 0.7.4 ("Car Data & Effects – Class Gain") get the new name at the start of SimHub, after a copy of the profile.
 - **Mute button:** if a button mutes your effects through a group of your own, assign it to the new group as well.
 - **Your own effects** are never changed. If a similar effect is active in the profile, the page shows a note; switch one of
   them off, otherwise both vibrate. Custom effects are only recognized by their name.

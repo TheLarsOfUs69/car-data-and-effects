@@ -62,7 +62,10 @@ namespace User.CarDataPlugin
         /// <summary>Identifies the group in every profile, also after renaming, moving or copying the profile.</summary>
         public static readonly Guid GroupId = new Guid("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10001");
 
-        public const string GroupName = "Car Data & Effects – Class Gain";
+        public const string GroupName = "Car Data & Effects";
+
+        /// <summary>Name of the group up to version 0.7.4.</summary>
+        private const string OldGroupName = "Car Data & Effects – Class Gain";
 
         private const string Mono = "Mono";
         private const string LeftRight = "Left/Right";
@@ -118,6 +121,25 @@ namespace User.CarDataPlugin
                 var group = FindGroup(profile);
                 if (group != null && Math.Abs(group.Gain - percent) > 0.001) { group.Gain = percent; }
             }
+        }
+
+        /// <summary>
+        /// Gives the groups of earlier versions their new name, in all profiles. A name given by the user is kept.
+        /// Saves a copy of every changed profile first. Returns the number of renamed groups.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static int RenameOldGroups(ShakeItSettings settings, string backupDirectory)
+        {
+            var count = 0;
+            foreach (var profile in settings.Profiles)
+            {
+                var group = FindGroup(profile);
+                if (group == null || group.Description != OldGroupName) { continue; }
+                SaveBackup(profile, backupDirectory);
+                group.Description = GroupName;
+                count++;
+            }
+            return count;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

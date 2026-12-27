@@ -298,6 +298,20 @@ namespace ShakeItTest
             Check(State(s, EffectKind.EngineVibration) == EffectState.Off && ShakeItEffects.GetStatus(s).GroupName == "Mein Name", "Ausgeschaltet erkannt, umbenannte Gruppe gefunden");
             Check(Setup(s, EffectKind.EngineVibration) == EffectSetupResult.Unchanged, "Ausgeschalteter Effekt wird nicht doppelt angelegt");
 
+            // Alter Gruppenname wird in allen Profilen ersetzt, ein eigener Name bleibt
+            const string oldName = "Car Data & Effects – Class Gain";
+            var renamed = NewSettings(); Setup(renamed, EffectKind.GearShift);
+            var second = new ShakeItProfile { Name = "Zweites", Settings = renamed }; renamed.Profiles.Add(second);
+            var secondGroup = Group(oldName, 40); secondGroup.ContainerId = ShakeItEffects.GroupId; second.EffectsContainers.Add(secondGroup);
+            var foreign = Group(oldName, 70); second.EffectsContainers.Add(foreign);
+            var third = new ShakeItProfile { Name = "Drittes", Settings = renamed }; renamed.Profiles.Add(third);
+            var ownName = Group("Mein Name", 40); ownName.ContainerId = ShakeItEffects.GroupId; third.EffectsContainers.Add(ownName);
+            Check(FindGroup(renamed).Description == "Car Data & Effects", "Neue Gruppe heißt Car Data & Effects");
+            FindGroup(renamed).Description = oldName; var copiesBefore = Backups();
+            Check(ShakeItEffects.RenameOldGroups(renamed, _backups) == 2 && FindGroup(renamed).Description == "Car Data & Effects" && secondGroup.Description == "Car Data & Effects" && Near(secondGroup.Gain, 40)
+                && ownName.Description == "Mein Name" && foreign.Description == oldName && Backups() == copiesBefore + 2, "Alte Gruppen in allen Profilen umbenannt, eigene Namen und fremde Gruppen bleiben, je eine Sicherung");
+            Check(State(renamed, EffectKind.GearShift) == EffectState.Ready && ShakeItEffects.RenameOldGroups(renamed, _backups) == 0 && Backups() == copiesBefore + 2, "Zweiter Durchlauf ändert nichts");
+
             // Gruppe gelöscht
             s.CurrentProfile.EffectsContainers.Remove(group);
             Check(State(s, EffectKind.EngineVibration) == EffectState.Missing && Setup(s, EffectKind.EngineVibration) == EffectSetupResult.Created && FindGroup(s) != null, "Gelöschte Gruppe entsteht neu");
@@ -351,6 +365,11 @@ namespace ShakeItTest
             var plugin = new CarDataPlugin { PluginManager = manager };
             typeof(CarDataPlugin).GetField("_initialized", Any).SetValue(plugin, true);
             plugin.ActivateSimulation("AssettoCorsaEVO");
+            typeof(CarDataPlugin).GetField("_oldGroupsRenamed", Any).SetValue(plugin, false);
+            FindGroup(s).Description = "Car Data & Effects – Class Gain";
+            typeof(CarDataPlugin).GetMethod("ApplyClassGain", Any).Invoke(plugin, null);
+            Check(FindGroup(s).Description == "Car Data & Effects", "Plugin benennt die alte Gruppe von selbst um");
+            Directory.Delete(Path.Combine(plugin.GetStorageDirectory(), "CarData.ProfileBackups"), true);
             var road = plugin.AddClass(); road.Id = "road"; road.Gain = 60;
             var race = plugin.AddClass(); race.Id = "race"; race.Gain = 90;
             var vehicle = plugin.ActiveList.DefaultCar;
@@ -381,7 +400,7 @@ namespace ShakeItTest
             Save(control, "effects-before.png");
             foreach (var b in buttons.Take(5)) { b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump(); Console.WriteLine("    " + control.EffectStatusText); }
             Check(buttons.All(x => !x.IsEnabled) && FindGroup(s).EffectsContainers.Count == 6, "Klicks legen die Effekte an, danach sind alle Buttons gesperrt");
-            Check(control.ProfileText.Contains("Test: Profil") && control.GroupText.Contains("Class Gain") && control.GroupGainText.Contains("85") && Directory.GetFiles(Path.Combine(plugin.GetStorageDirectory(), "CarData.ProfileBackups"), "*.siprofile").Length == 5, "Profil, Gruppe und Sicherungen: " + control.GroupText);
+            Check(control.ProfileText.Contains("Test: Profil") && control.GroupText == "Car Data & Effects" && Directory.GetFiles(Path.Combine(plugin.GetStorageDirectory(), "CarData.ProfileBackups"), "*.siprofile").Length == 5, "Profil, Gruppe und Sicherungen: " + control.GroupText);
             Save(control, "effects-after.png");
             // Löschen: Abbrechen ändert nichts, OK entfernt nur diesen Effekt und sichert vorher das Profil
             Func<List<Button>> deleteButtons = () => Children<Button>(control).Where(x => x.IsVisible && x.DataContext is EffectRow && Equals(x.Content, Loc.T("UI_Effects_Delete"))).ToList();
@@ -414,19 +433,39 @@ namespace ShakeItTest
             foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind))) { ShakeItEffects.PrepareDelete(s, kind, _backups)(); }
             Check(FindGroup(s) != null && FindGroup(s).EffectsContainers.Count == 0 && ShakeItEffects.PrepareDelete(s, EffectKind.Curbs, _backups) == null, "Leere Gruppe bleibt, Fehlendes lässt sich nicht löschen");
             foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind))) { Setup(s, kind, 85); }
-            // Der echte Dialog von SimHub lässt sich öffnen und wartet auf eine Antwort
+            // Der echte Dialog von SimHub: der Klick läuft wie in SimHub über den Dispatcher, geantwortet wird mit den echten Buttons
             confirm.SetValue(control, realDialog);
-            var windowsBefore = Application.Current.Windows.Count;
-            clickDelete(EffectKind.Curbs); Pump();
-            var dialogs = Application.Current.Windows.Cast<Window>().Where(w => w != window).ToList();
-            Console.WriteLine("    Dialog: Fenster " + windowsBefore + " -> " + Application.Current.Windows.Count + " " + string.Join(", ", dialogs.Select(w => w.GetType().FullName + " '" + w.Title + "'")) + " | Status: " + control.EffectStatusText);
-            Check(FindGroup(s).EffectsContainers.Count == 6, "Ohne Antwort wird nichts gelöscht");
-            foreach (var w in dialogs) { w.Close(); } Pump();
-            Check(FindGroup(s).EffectsContainers.Count == 6, "Schließen des Dialogs löscht nichts");
+            foreach (var accept in new[] { false, true })
+            {
+                typeof(CarDataControl).GetProperty("EffectStatusText").GetSetMethod(true).Invoke(control, new object[] { "" });
+                control.Dispatcher.BeginInvoke(new Action(() => clickDelete(EffectKind.Curbs))); Pump(); Pump();
+                var dialog = Application.Current.Windows.Cast<Window>().Single(w => w != window);
+                var answers = Children<Button>(dialog).Where(x => x.IsVisible).ToList();
+                Console.WriteLine("    Dialog-Buttons: " + string.Join(", ", answers.Select(x => x.Name + "='" + x.Content + "' " + (x.IsDefault ? "default " : "") + (x.IsCancel ? "cancel" : ""))) + " | Texte: " + string.Join(" / ", Children<TextBlock>(dialog).Where(x => x.IsVisible && x.Text.Length > 0).Select(x => x.Text)));
+                Check(FindGroup(s).EffectsContainers.Count == 6, "Ohne Antwort wird nichts gelöscht");
+                var pressed = accept ? answers.First(x => x.IsDefault || (x.Content as string ?? "").ToUpperInvariant().Contains("OK")) : answers.First(x => x.IsCancel || (x.Content as string ?? "").ToUpperInvariant().Contains("CANCEL"));
+                control.Dispatcher.BeginInvoke(new Action(() => pressed.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent))));
+                for (var i = 0; i < 20; i++) { Pump(); System.Threading.Thread.Sleep(50); }
+                Check(FindGroup(s).EffectsContainers.Count == (accept ? 5 : 6) && control.EffectRows.Single(x => x.Kind == EffectKind.Curbs).State == (accept ? EffectState.Missing : EffectState.Ready), (accept ? "OK im echten Dialog löscht" : "Abbrechen im echten Dialog löscht nichts") + ", Status: '" + control.EffectStatusText + "'");
+                Check(!control.EffectStatusText.Contains("could not"), "Keine Fehlermeldung nach der Antwort");
+            }
+            Setup(s, EffectKind.Curbs, 85);
             s.CurrentProfile.EffectsContainers.Add(new GearEffectContainer { IsEnabled = true });
             control.Dispatcher.Invoke(() => typeof(CarDataControl).GetMethod("RefreshEffects", Any).Invoke(control, null)); Pump();
             Check(control.EffectRows.Count(x => x.WarningText.Length > 0) == 1 && control.EffectRows.Last().WarningText.Length > 0, "Hinweis steht nur beim ähnlichen Effekt");
             Save(control, "effects-similar.png");
+            // Gruppe steht 40 neben dem Profil, ein langer Profilname wird gekürzt
+            var normalName = s.CurrentProfile.Name;
+            foreach (var profileName in new[] { normalName, "Mein sehr langer Profilname für alle Simulationen mit Bass Shakern an Sitz, Pedalen und Lenkrad" })
+            {
+                s.CurrentProfile.Name = profileName;
+                control.Dispatcher.Invoke(() => typeof(CarDataControl).GetMethod("RefreshEffects", Any).Invoke(control, null)); Pump();
+                var profileValue = Children<TextBlock>(control).First(x => x.IsVisible && x.Text == control.ProfileText); var groupValue = Children<TextBlock>(control).First(x => x.IsVisible && x.GetBindingExpression(TextBlock.TextProperty) != null && x.GetBindingExpression(TextBlock.TextProperty).ParentBinding.Path?.Path == "GroupText");
+                var gap = groupValue.TranslatePoint(new Point(0, 0), control).X - profileValue.TranslatePoint(new Point(profileValue.ActualWidth, 0), control).X;
+                Check(gap >= 39 && (profileName != normalName || gap < 60) && profileValue.ActualWidth <= 400 && Equals(profileValue.ToolTip, control.ProfileText), "Abstand zwischen Profil und Gruppe: " + gap.ToString("0.#") + ", Profil " + profileValue.ActualWidth.ToString("0"));
+            }
+            Save(control, "effects-long-profile.png");
+            s.CurrentProfile.Name = normalName;
             // Eingeklapptes Setup übersteht Speichern und Neustart, danach ebenso das Aufklappen
             foreach (var expanded in new[] { false, true })
             {

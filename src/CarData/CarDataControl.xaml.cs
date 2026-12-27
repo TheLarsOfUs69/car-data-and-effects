@@ -56,7 +56,6 @@ namespace User.CarDataPlugin
         private string _profileText = "";
         private string _profileWarningText = "";
         private string _groupText = "";
-        private string _groupGainText = "";
         private string _effectStatusText = "";
         private string _saveStatusText = "";
         private string _saveErrorText = "";
@@ -165,7 +164,6 @@ namespace User.CarDataPlugin
         public string OtherSimText { get { return _otherSimText; } private set { SetText(ref _otherSimText, value); } }
         public string ProfileText { get { return _profileText; } private set { SetText(ref _profileText, value); } }
         public string ProfileWarningText { get { return _profileWarningText; } private set { SetText(ref _profileWarningText, value); } }
-        public string GroupGainText { get { return _groupGainText; } private set { SetText(ref _groupGainText, value); } }
         public string GroupText { get { return _groupText; } private set { SetText(ref _groupText, value); } }
         public string EffectStatusText { get { return _effectStatusText; } private set { SetText(ref _effectStatusText, value); } }
         public string SaveStatusText { get { return _saveStatusText; } private set { SetText(ref _saveStatusText, value); } }
@@ -1013,8 +1011,6 @@ namespace User.CarDataPlugin
             ProfileText = s.IsAvailable ? s.ProfileName : "–";
             ProfileWarningText = s.IsAvailable ? "" : Loc.T("Effects_NoProfile");
             GroupText = !s.IsAvailable ? "–" : s.GroupName ?? Loc.T("Effects_NoGroupYet");
-            GroupGainText = !s.IsAvailable || s.GroupName == null ? "–"
-                : Loc.F("Effects_GainValue", "gain", _plugin.Current.ClassGainPercent.ToString("0.#", CultureInfo.CurrentCulture));
             foreach (var row in EffectRows)
             {
                 EffectState state;

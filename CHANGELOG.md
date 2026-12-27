@@ -8,6 +8,16 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.5] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- The group in ShakeIt is now called "Car Data & Effects" instead of "Car Data & Effects – Class Gain". Existing groups are renamed
+  automatically in all profiles at the next start, unless you have given them your own name. Before that, a copy of each profile is saved.
+- "Effects": the class gain is no longer shown above the effects, as it is in the status card. The group is next to the profile.
+
 ## [0.7.4] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

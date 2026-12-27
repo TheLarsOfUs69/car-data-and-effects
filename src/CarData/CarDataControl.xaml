@@ -354,20 +354,17 @@
 
                         <loc:Card Icon="&#xE9D9;" Header="{loc:Loc UI_Section_Effects}" Info="{loc:Loc UI_Effects_Hint}" Margin="0,12,0,0">
                             <StackPanel>
-                                <UniformGrid Rows="1" Margin="0,0,0,14">
-                                    <StackPanel>
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <StackPanel MaxWidth="400" Margin="0,0,28,0">
                                         <TextBlock Text="{loc:Loc UI_Effects_Profile}" Style="{StaticResource Small}" />
                                         <TextBlock Text="{Binding ProfileText}" Style="{StaticResource LiveValue}" ToolTip="{Binding ProfileText}" />
                                     </StackPanel>
-                                    <StackPanel>
+                                    <StackPanel Grid.Column="1">
                                         <TextBlock Text="{loc:Loc UI_Effects_Group}" Style="{StaticResource Small}" />
                                         <TextBlock Text="{Binding GroupText}" Style="{StaticResource LiveValue}" ToolTip="{Binding GroupText}" />
                                     </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="{loc:Loc UI_Effects_ClassGain}" Style="{StaticResource Small}" />
-                                        <TextBlock Text="{Binding GroupGainText}" Style="{StaticResource LiveValue}" />
-                                    </StackPanel>
-                                </UniformGrid>
+                                </Grid>
                                 <TextBlock Text="{Binding ProfileWarningText}" Style="{StaticResource Warn}" Margin="0,0,0,12" />
                                 <ItemsControl ItemsSource="{Binding EffectRows}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
