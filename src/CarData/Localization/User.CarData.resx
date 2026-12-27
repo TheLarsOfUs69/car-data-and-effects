@@ -322,19 +322,25 @@ The plugin sets the gain of its ShakeIt group to the gain of the active car's cl
 If a class is deleted, the affected cars lose their class assignment and run at 50%.</value>
   </data>
   <data name="UI_Classes_Col_Gain" xml:space="preserve">
-    <value>Gain (%)</value>
+    <value>Class Gain</value>
   </data>
   <data name="UI_Classes_Col_Gain_Tooltip" xml:space="preserve">
     <value>Final multiplier of the effects in the ShakeIt group in percent (0–200).</value>
   </data>
 
   <!-- Frequency range -->
-  <data name="UI_Range_Hint" xml:space="preserve">
-    <value>Engine Vibration: the real firing frequency is mapped logarithmically to the range. You can set 10–120 Hz with at least 2 Hz between the lower and upper limit.
+  <data name="UI_Range_Label" xml:space="preserve">
+    <value>Frequency Range</value>
+  </data>
+  <data name="UI_Range_EngineHint" xml:space="preserve">
+    <value>The real firing frequency is mapped logarithmically to the range. You can set 10–120 Hz with at least 2 Hz between the lower and upper limit.
 
-Engine Start: the tone rises from the lower limit as the starter spins up and dips with every compression stroke, deeper and slower with fewer cylinders.
+Changes take effect immediately and are saved automatically.</value>
+  </data>
+  <data name="UI_Range_StartHint" xml:space="preserve">
+    <value>The tone rises from the lower limit as the starter spins up and dips with every compression stroke, deeper and slower with fewer cylinders. You can set 10–120 Hz with at least 2 Hz between the lower and upper limit.
 
-Changes take effect immediately. Inputs are applied when leaving the field and saved automatically.</value>
+Changes take effect immediately and are saved automatically.</value>
   </data>
   <data name="UI_Range_MinLabel" xml:space="preserve">
     <value>Lower Limit</value>

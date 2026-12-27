@@ -8,6 +8,19 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.3] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- "Effects": the frequency ranges of engine vibration and engine start are in their own row directly below their effect, the section
+  "Frequency Ranges" is gone. The note about the recommended range is in the same row.
+- "Effects": the section "Setup" uses the whole width and can be hidden with a click on its heading. The state is saved and
+  stays the same after a restart.
+- Status card: the columns are evenly distributed over the whole width. Long names are shortened with "…" and complete in the tooltip.
+- "Car Classes": the column "Gain (%)" is now called "Class Gain".
+
 ## [0.7.2] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

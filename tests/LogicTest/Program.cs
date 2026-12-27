@@ -84,7 +84,7 @@ namespace LogicTest
             Console.WriteLine("=== 0. Sprachen und Standardnamen ===");
             var embedded = (System.Collections.IDictionary)typeof(Loc).GetField("Embedded", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var en = (Dictionary<string, string>)embedded["en"]; var de = (Dictionary<string, string>)embedded["de-DE"];
-            Check(en.Count == 177 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
+            Check(en.Count == 179 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
             var oldWord = en.Where(x => x.Value.Replace("{vehicle}", "").IndexOf("vehicle", StringComparison.OrdinalIgnoreCase) >= 0).Select(x => x.Key).ToList();
             Check(oldWord.Count == 0, "Englische Texte sagen car statt vehicle: " + string.Join(", ", oldWord));
             Check(new[] { en, de }.All(x => x["Status_OtherSim"].Contains("{shown}") && x["Class_ChoiceName"].Contains("{gain}")), "Platzhalter unverändert");
@@ -424,6 +424,7 @@ namespace LogicTest
             Check(high.FrequencyMinHz == 85 && high.FrequencyMaxHz == 110 && high.EngineStartMinHz == 75.5 && high.EngineStartMaxHz == 95, "Hohe Bereiche überstehen das Laden: " + high.FrequencyMinHz + ", " + high.EngineStartMinHz);
             var oldFile = read("{\"FrequencyMinHz\":20.0,\"FrequencyMaxHz\":80.0}");
             Check(oldFile.EngineStartMinHz == 30 && oldFile.EngineStartMaxHz == 70, "Alte Datei ohne Engine Start -> 30-70");
+            Check(oldFile.SetupExpanded && !read(Newtonsoft.Json.JsonConvert.SerializeObject(new PluginSettings { SetupExpanded = false })).SetupExpanded, "Setup: ohne Angabe offen, eingeklappt bleibt gespeichert");
             var bad = read("{\"FrequencyMinHz\":90,\"FrequencyMaxHz\":50,\"EngineStartMinHz\":-5,\"EngineStartMaxHz\":999}");
             Check(bad.FrequencyMinHz == 20 && bad.FrequencyMaxHz == 80 && bad.EngineStartMinHz == 10 && bad.EngineStartMaxHz == 120, "Ungültige Werte in der Datei werden korrigiert");
             var gains = EngineModel.CreateDefaultEngines().ToDictionary(x => x.Id, x => x.GainIdle + "/" + x.GainMaxRpm + "/" + x.GainLoad + "/" + x.GainOverrun);

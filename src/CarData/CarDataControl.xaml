@@ -32,6 +32,27 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- Frequency range of an effect, in the row below it -->
+            <DataTemplate DataType="{x:Type loc:EffectRange}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal" Width="140">
+                            <TextBlock Text="{loc:Loc UI_Range_Label}" Opacity="0.75" VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource Info}" ToolTip="{Binding HintText}" />
+                        </StackPanel>
+                        <TextBlock Text="{loc:Loc UI_Range_MinLabel}" Style="{StaticResource Label}" Opacity="0.75" Margin="0,0,8,0" />
+                        <TextBox Style="{StaticResource FieldNumber}" Text="{Binding MinHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                        <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,20,0" />
+                        <TextBlock Text="{loc:Loc UI_Range_MaxLabel}" Style="{StaticResource Label}" Opacity="0.75" Margin="0,0,8,0" />
+                        <TextBox Style="{StaticResource FieldNumber}" Text="{Binding MaxHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                        <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,14,0" />
+                        <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="0" Click="ResetRange_Click"
+                                ToolTip="{Binding ResetText}" AutomationProperties.Name="{Binding ResetText}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding WarningText}" Style="{StaticResource Warn}" Margin="0,6,0,0" />
+                </StackPanel>
+            </DataTemplate>
+
             <!-- Text that can be selected and copied -->
             <Style x:Key="CopyText" TargetType="TextBox">
                 <Setter Property="IsReadOnly" Value="True" />
@@ -73,10 +94,10 @@
                 </Grid>
             </loc:Card.Actions>
             <StackPanel>
-                <Grid>
+                <Grid x:Name="StatusColumns">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.2*" /><ColumnDefinition Width="1.4*" /><ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="74" /><ColumnDefinition Width="82" /><ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel Background="Transparent" ToolTip="{Binding LiveInfoText}">
                         <TextBlock Text="{loc:Loc UI_Sim_Label}" Style="{StaticResource Small}" />
@@ -108,9 +129,9 @@
                         <TextBlock Text="{loc:Loc UI_Vehicles_Col_MaxRpm}" Style="{StaticResource Small}" />
                         <TextBlock Text="{Binding ActiveMaxRpmText}" Style="{StaticResource LiveValue}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="5">
+                    <StackPanel Grid.Column="5" MaxWidth="220">
                         <TextBlock Text="{loc:Loc UI_Vehicles_Col_Class}" Style="{StaticResource Small}" />
-                        <TextBlock Text="{Binding ActiveClassText}" Style="{StaticResource LiveValue}" ToolTip="{Binding ActiveClassText}" />
+                        <TextBlock Text="{Binding ActiveClassText}" Style="{StaticResource LiveValue}" Margin="0,3,0,0" ToolTip="{Binding ActiveClassText}" />
                     </StackPanel>
                 </Grid>
                 <TextBlock Text="{Binding ActiveWarningText}" Style="{StaticResource Warn}" />
@@ -307,74 +328,29 @@
             <TabItem Header="{loc:Loc UI_Tab_Effects}" Tag="&#xE9D9;">
                 <ScrollViewer Style="{StaticResource Page}">
                     <StackPanel Margin="0,0,0,12">
-                        <loc:ColumnsPanel ColumnGap="12">
-                            <loc:Card Icon="&#xE9E9;" Header="{loc:Loc UI_Section_FrequencyRange}" Info="{loc:Loc UI_Range_Hint}">
-                                <StackPanel>
-                                    <TextBlock Text="{loc:Loc Effect_Engine}" Style="{StaticResource Sub}" Margin="0,0,0,6" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                        <StackPanel Margin="0,0,14,0">
-                                            <TextBlock Text="{loc:Loc UI_Range_MinLabel}" Style="{StaticResource FieldLabel}" />
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBox Style="{StaticResource FieldNumber}" Text="{Binding Plugin.Settings.FrequencyMinHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
-                                                <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,0,0" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <StackPanel Margin="0,0,14,0">
-                                            <TextBlock Text="{loc:Loc UI_Range_MaxLabel}" Style="{StaticResource FieldLabel}" />
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBox Style="{StaticResource FieldNumber}" Text="{Binding Plugin.Settings.FrequencyMaxHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
-                                                <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,0,0" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <Button Style="{StaticResource IconButton}" Content="&#xE72C;" VerticalAlignment="Bottom" Margin="0" Click="ResetRange_Click"
-                                                ToolTip="{loc:Loc UI_Range_ResetButton}" AutomationProperties.Name="{loc:Loc UI_Range_ResetButton}" />
-                                    </StackPanel>
-                                    <TextBlock Text="{loc:Loc Effect_Start}" Style="{StaticResource Sub}" Margin="0,0,0,6" />
-                                    <StackPanel Orientation="Horizontal">
-                                        <StackPanel Margin="0,0,14,0">
-                                            <TextBlock Text="{loc:Loc UI_Range_MinLabel}" Style="{StaticResource FieldLabel}" />
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBox Style="{StaticResource FieldNumber}" Text="{Binding Plugin.Settings.EngineStartMinHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
-                                                <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,0,0" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <StackPanel Margin="0,0,14,0">
-                                            <TextBlock Text="{loc:Loc UI_Range_MaxLabel}" Style="{StaticResource FieldLabel}" />
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBox Style="{StaticResource FieldNumber}" Text="{Binding Plugin.Settings.EngineStartMaxHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
-                                                <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,0,0" />
-                                            </StackPanel>
-                                        </StackPanel>
-                                        <Button Style="{StaticResource IconButton}" Content="&#xE72C;" VerticalAlignment="Bottom" Margin="0" Click="ResetStartRange_Click"
-                                                ToolTip="{loc:Loc UI_Range_ResetStartButton}" AutomationProperties.Name="{loc:Loc UI_Range_ResetStartButton}" />
-                                    </StackPanel>
-                                    <TextBlock Text="{Binding RangeWarningText}" Style="{StaticResource Warn}" Margin="0,12,0,0" />
-                                </StackPanel>
-                            </loc:Card>
-
-                            <loc:Card Icon="&#xE8FD;" Header="{loc:Loc UI_Section_Setup}" Info="{loc:Loc UI_Setup_Note}">
-                                <Grid>
-                                    <Grid.Resources>
-                                        <Style x:Key="StepNumber" TargetType="TextBlock">
-                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentColorBrush}" />
-                                        </Style>
-                                        <Style x:Key="StepText" TargetType="TextBlock">
-                                            <Setter Property="Grid.Column" Value="1" />
-                                            <Setter Property="TextWrapping" Value="Wrap" />
-                                            <Setter Property="Margin" Value="0,0,0,7" />
-                                        </Style>
-                                    </Grid.Resources>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="20" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                    <TextBlock Grid.Row="0" Text="1" Style="{StaticResource StepNumber}" /><TextBlock Grid.Row="0" Text="{loc:Loc UI_Setup_Step1}" Style="{StaticResource StepText}" />
-                                    <TextBlock Grid.Row="1" Text="2" Style="{StaticResource StepNumber}" /><TextBlock Grid.Row="1" Text="{loc:Loc UI_Setup_Step2}" Style="{StaticResource StepText}" />
-                                    <TextBlock Grid.Row="2" Text="3" Style="{StaticResource StepNumber}" /><TextBlock Grid.Row="2" Text="{loc:Loc UI_Setup_Step3}" Style="{StaticResource StepText}" />
-                                    <TextBlock Grid.Row="3" Text="4" Style="{StaticResource StepNumber}" /><TextBlock Grid.Row="3" Text="{loc:Loc UI_Setup_Step4}" Style="{StaticResource StepText}" />
-                                    <TextBlock Grid.Row="4" Text="5" Style="{StaticResource StepNumber}" /><TextBlock Grid.Row="4" Text="{loc:Loc UI_Setup_Step5}" Style="{StaticResource StepText}" Margin="0" />
-                                </Grid>
-                            </loc:Card>
-                        </loc:ColumnsPanel>
+                        <loc:Card Icon="&#xE8FD;" Header="{loc:Loc UI_Section_Setup}" Info="{loc:Loc UI_Setup_Note}"
+                                  IsCollapsible="True" IsExpanded="{Binding Plugin.Settings.SetupExpanded}">
+                            <Grid>
+                                <Grid.Resources>
+                                    <Style x:Key="StepNumber" TargetType="TextBlock">
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentColorBrush}" />
+                                    </Style>
+                                    <Style x:Key="StepText" TargetType="TextBlock">
+                                        <Setter Property="Grid.Column" Value="1" />
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                        <Setter Property="Margin" Value="0,0,0,7" />
+                                    </Style>
+                                </Grid.Resources>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="20" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="1" Style="{StaticResource StepNumber}" /><TextBlock Grid.Row="0" Text="{loc:Loc UI_Setup_Step1}" Style="{StaticResource StepText}" />
+                                <TextBlock Grid.Row="1" Text="2" Style="{StaticResource StepNumber}" /><TextBlock Grid.Row="1" Text="{loc:Loc UI_Setup_Step2}" Style="{StaticResource StepText}" />
+                                <TextBlock Grid.Row="2" Text="3" Style="{StaticResource StepNumber}" /><TextBlock Grid.Row="2" Text="{loc:Loc UI_Setup_Step3}" Style="{StaticResource StepText}" />
+                                <TextBlock Grid.Row="3" Text="4" Style="{StaticResource StepNumber}" /><TextBlock Grid.Row="3" Text="{loc:Loc UI_Setup_Step4}" Style="{StaticResource StepText}" />
+                                <TextBlock Grid.Row="4" Text="5" Style="{StaticResource StepNumber}" /><TextBlock Grid.Row="4" Text="{loc:Loc UI_Setup_Step5}" Style="{StaticResource StepText}" Margin="0" />
+                            </Grid>
+                        </loc:Card>
 
                         <loc:Card Icon="&#xE9D9;" Header="{loc:Loc UI_Section_Effects}" Info="{loc:Loc UI_Effects_Hint}" Margin="0,12,0,0">
                             <StackPanel>
@@ -396,9 +372,9 @@
                                 <ItemsControl ItemsSource="{Binding EffectRows}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid MinHeight="40" Margin="0,0,0,6">
-                                                <Border CornerRadius="6" Background="{DynamicResource BlackBrush}" Opacity="0.05" />
-                                                <DockPanel Margin="14,5,6,5">
+                                            <StackPanel>
+                                            <ContentControl Style="{StaticResource EntryRow}">
+                                                <DockPanel>
                                                     <Button DockPanel.Dock="Right" Content="{Binding ActionText}" MinWidth="110" Padding="12,5" IsEnabled="{Binding CanSetUp}" Click="SetUpEffect_Click" />
                                                     <Ellipse Width="9" Height="9" Margin="0,1,10,0" VerticalAlignment="Center">
                                                         <Ellipse.Style>
@@ -418,7 +394,9 @@
                                                         <TextBlock Text="{Binding WarningText}" Style="{StaticResource Warn}" Margin="0,1,0,0" />
                                                     </StackPanel>
                                                 </DockPanel>
-                                            </Grid>
+                                            </ContentControl>
+                                            <ContentControl Style="{StaticResource SubRow}" Content="{Binding Range}" />
+                                            </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

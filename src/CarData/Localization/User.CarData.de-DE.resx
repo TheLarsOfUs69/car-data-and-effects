@@ -322,19 +322,25 @@ Das Plugin stellt den Gain seiner ShakeIt-Gruppe auf den Gain der Klasse des akt
 Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuordnung und laufen mit 50 %.</value>
   </data>
   <data name="UI_Classes_Col_Gain" xml:space="preserve">
-    <value>Gain (%)</value>
+    <value>Klassen-Gain</value>
   </data>
   <data name="UI_Classes_Col_Gain_Tooltip" xml:space="preserve">
     <value>Endgültiger Multiplikator der Effekte in der ShakeIt-Gruppe in Prozent (0–200).</value>
   </data>
 
   <!-- Frequency range -->
-  <data name="UI_Range_Hint" xml:space="preserve">
-    <value>Engine Vibration: Die reale Zündfrequenz wird logarithmisch auf den Bereich abgebildet. Einstellbar sind 10–120 Hz mit mindestens 2 Hz Abstand zwischen unterer und oberer Grenze.
+  <data name="UI_Range_Label" xml:space="preserve">
+    <value>Frequenzbereich</value>
+  </data>
+  <data name="UI_Range_EngineHint" xml:space="preserve">
+    <value>Die reale Zündfrequenz wird logarithmisch auf den Bereich abgebildet. Einstellbar sind 10–120 Hz mit mindestens 2 Hz Abstand zwischen unterer und oberer Grenze.
 
-Engine Start: Der Ton steigt beim Hochlaufen des Anlassers von der unteren Grenze an und sackt bei jeder Verdichtung ab, bei wenigen Zylindern tiefer und langsamer.
+Änderungen wirken sofort und werden automatisch gespeichert.</value>
+  </data>
+  <data name="UI_Range_StartHint" xml:space="preserve">
+    <value>Der Ton steigt beim Hochlaufen des Anlassers von der unteren Grenze an und sackt bei jeder Verdichtung ab, bei wenigen Zylindern tiefer und langsamer. Einstellbar sind 10–120 Hz mit mindestens 2 Hz Abstand zwischen unterer und oberer Grenze.
 
-Änderungen wirken sofort. Die Eingaben werden beim Verlassen des Feldes übernommen und automatisch gespeichert.</value>
+Änderungen wirken sofort und werden automatisch gespeichert.</value>
   </data>
   <data name="UI_Range_MinLabel" xml:space="preserve">
     <value>Untere Grenze</value>

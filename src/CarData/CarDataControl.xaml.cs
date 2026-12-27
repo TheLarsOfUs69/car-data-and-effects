@@ -51,7 +51,6 @@ namespace User.CarDataPlugin
         private string _activeMaxRpmText = "";
         private string _activeWarningText = "";
         private string _otherSimText = "";
-        private string _rangeWarningText = "";
         private bool _appendNewVehicle;
         private string _profileText = "";
         private string _profileWarningText = "";
@@ -112,8 +111,12 @@ namespace User.CarDataPlugin
 
             EffectRows = new List<EffectRow>
             {
-                new EffectRow(EffectKind.EngineVibration, "Effect_Engine"),
-                new EffectRow(EffectKind.EngineStart, "Effect_Start"),
+                new EffectRow(EffectKind.EngineVibration, "Effect_Engine", new EffectRange("UI_Range_EngineHint", "UI_Range_ResetButton",
+                    () => _plugin.Settings.FrequencyMinHz, x => _plugin.Settings.FrequencyMinHz = x,
+                    () => _plugin.Settings.FrequencyMaxHz, x => _plugin.Settings.FrequencyMaxHz = x, _plugin.ResetFrequencyRange)),
+                new EffectRow(EffectKind.EngineStart, "Effect_Start", new EffectRange("UI_Range_StartHint", "UI_Range_ResetStartButton",
+                    () => _plugin.Settings.EngineStartMinHz, x => _plugin.Settings.EngineStartMinHz = x,
+                    () => _plugin.Settings.EngineStartMaxHz, x => _plugin.Settings.EngineStartMaxHz = x, _plugin.ResetEngineStartRange)),
                 new EffectRow(EffectKind.FuelPump, "Effect_Pump"),
                 new EffectRow(EffectKind.RoadVibration, "Effect_Road"),
                 new EffectRow(EffectKind.Curbs, "Effect_Curbs"),
@@ -159,7 +162,6 @@ namespace User.CarDataPlugin
         public string ActiveMaxRpmText { get { return _activeMaxRpmText; } private set { SetText(ref _activeMaxRpmText, value); } }
         public string ActiveWarningText { get { return _activeWarningText; } private set { SetText(ref _activeWarningText, value); } }
         public string OtherSimText { get { return _otherSimText; } private set { SetText(ref _otherSimText, value); } }
-        public string RangeWarningText { get { return _rangeWarningText; } private set { SetText(ref _rangeWarningText, value); } }
         public string ProfileText { get { return _profileText; } private set { SetText(ref _profileText, value); } }
         public string ProfileWarningText { get { return _profileWarningText; } private set { SetText(ref _profileWarningText, value); } }
         public string GroupGainText { get { return _groupGainText; } private set { SetText(ref _groupGainText, value); } }
@@ -928,14 +930,7 @@ namespace User.CarDataPlugin
 
         private void ResetRange_Click(object sender, RoutedEventArgs e)
         {
-            _plugin.ResetFrequencyRange();
-            FlushSave();
-            RefreshLiveUi();
-        }
-
-        private void ResetStartRange_Click(object sender, RoutedEventArgs e)
-        {
-            _plugin.ResetEngineStartRange();
+            ((EffectRange)((FrameworkElement)sender).DataContext).Reset();
             FlushSave();
             RefreshLiveUi();
         }
@@ -1000,6 +995,7 @@ namespace User.CarDataPlugin
                 row.StateText = Loc.T("Effect_State_" + state);
                 row.WarningText = s.Similar.Contains(row.Kind) ? Loc.T("Effects_Similar") : "";
                 row.CanSetUp = state == EffectState.Missing || state == EffectState.Outdated;
+                if (row.Range != null) { row.Range.Refresh(row.Name); }
             }
         }
 
@@ -1056,13 +1052,6 @@ namespace User.CarDataPlugin
 
             ActiveWarningText = s.HasEnginePreset ? "" : Loc.T("Status_WarnNoEngine");
 
-            // Frequency ranges
-            RangeWarningText = string.Join(Environment.NewLine, new[]
-            {
-                RangeWarning("Effect_Engine", s.FrequencyMinHz, s.FrequencyMaxHz),
-                RangeWarning("Effect_Start", s.EngineStartMinHz, s.EngineStartMaxHz)
-            }.Where(x => x.Length > 0));
-
             RefreshEffects();
 
             // All properties exposed to SimHub
@@ -1100,15 +1089,6 @@ namespace User.CarDataPlugin
                 group.Title = Loc.T(group.TitleKey);
                 foreach (var row in group.Items) { row.Value = Convert.ToString(values[row.Key], CultureInfo.InvariantCulture); }
             }
-        }
-
-        private static string RangeWarning(string effectKey, double min, double max)
-        {
-            if (min >= EngineModel.DefaultMinHz && max <= EngineModel.DefaultMaxHz) { return ""; }
-            return Loc.F("Status_RangeWarning",
-                "effect", Loc.T(effectKey),
-                "min", min.ToString("0.#", CultureInfo.InvariantCulture),
-                "max", max.ToString("0.#", CultureInfo.InvariantCulture));
         }
 
         // ---------- About ----------
@@ -1157,14 +1137,17 @@ namespace User.CarDataPlugin
         private string _warningText = "";
         private bool _canSetUp;
 
-        public EffectRow(EffectKind kind, string nameKey)
+        public EffectRow(EffectKind kind, string nameKey, EffectRange range = null)
         {
             Kind = kind;
             NameKey = nameKey;
+            Range = range;
         }
 
         public EffectKind Kind { get; }
         public string NameKey { get; }
+        /// <summary>Adjustable frequency range, null for the other effects.</summary>
+        public EffectRange Range { get; }
         public string Name { get { return _name; } set { Set(ref _name, value); } }
         public EffectState State { get { return _state; } set { Set(ref _state, value); } }
         /// <summary>Text of the button: create or update.</summary>
@@ -1172,6 +1155,58 @@ namespace User.CarDataPlugin
         public string StateText { get { return _stateText; } set { Set(ref _stateText, value); } }
         public string WarningText { get { return _warningText; } set { Set(ref _warningText, value); } }
         public bool CanSetUp { get { return _canSetUp; } set { Set(ref _canSetUp, value); } }
+    }
+
+    /// <summary>Frequency range of an effect. The values and their limits belong to the settings of the plugin.</summary>
+    public sealed class EffectRange : ObservableModel
+    {
+        private readonly string _hintKey;
+        private readonly string _resetKey;
+        private readonly Func<double> _getMin;
+        private readonly Action<double> _setMin;
+        private readonly Func<double> _getMax;
+        private readonly Action<double> _setMax;
+        private readonly Action _reset;
+        private double _minHz;
+        private double _maxHz;
+        private string _hintText = "";
+        private string _resetText = "";
+        private string _warningText = "";
+
+        public EffectRange(string hintKey, string resetKey, Func<double> getMin, Action<double> setMin, Func<double> getMax, Action<double> setMax, Action reset)
+        {
+            _hintKey = hintKey;
+            _resetKey = resetKey;
+            _getMin = getMin;
+            _setMin = setMin;
+            _getMax = getMax;
+            _setMax = setMax;
+            _reset = reset;
+            _minHz = getMin();
+            _maxHz = getMax();
+        }
+
+        // The settings may correct the input, so the field always gets the resulting value.
+        public double MinHz { get { return _minHz; } set { _setMin(value); _minHz = _getMin(); Raise(); } }
+        public double MaxHz { get { return _maxHz; } set { _setMax(value); _maxHz = _getMax(); Raise(); } }
+        public string HintText { get { return _hintText; } private set { Set(ref _hintText, value); } }
+        public string ResetText { get { return _resetText; } private set { Set(ref _resetText, value); } }
+        /// <summary>Note if the range is outside of the recommended one, otherwise empty.</summary>
+        public string WarningText { get { return _warningText; } private set { Set(ref _warningText, value); } }
+
+        public void Reset() { _reset(); }
+
+        /// <summary>Takes over changed settings and the current language. Unchanged values are not reported, so an unfinished input is kept.</summary>
+        public void Refresh(string effectName)
+        {
+            Set(ref _minHz, _getMin(), nameof(MinHz));
+            Set(ref _maxHz, _getMax(), nameof(MaxHz));
+            HintText = Loc.T(_hintKey);
+            ResetText = Loc.T(_resetKey);
+            WarningText = _minHz >= EngineModel.DefaultMinHz && _maxHz <= EngineModel.DefaultMaxHz ? ""
+                : Loc.F("Status_RangeWarning", "effect", effectName,
+                    "min", _minHz.ToString("0.#", CultureInfo.InvariantCulture), "max", _maxHz.ToString("0.#", CultureInfo.InvariantCulture));
+        }
     }
 
     /// <summary>Property of the plugin with its current value.</summary>

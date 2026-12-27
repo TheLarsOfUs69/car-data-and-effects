@@ -466,6 +466,7 @@ namespace User.CarDataPlugin
             }
             _settings.SetFrequencyRange(loadedSettings.FrequencyMinHz, loadedSettings.FrequencyMaxHz);
             _settings.SetEngineStartRange(loadedSettings.EngineStartMinHz, loadedSettings.EngineStartMaxHz);
+            _settings.SetupExpanded = loadedSettings.SetupExpanded;
 
             var engineStore = ReadStore<EngineStore>(StoreEngines);
             _engines.Clear();

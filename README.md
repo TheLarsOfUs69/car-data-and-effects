@@ -112,12 +112,14 @@ Engine presets and car classes are shared by all simulations, so renaming and de
 
 ### Effects
 
-- **Frequency ranges:** lower and upper limit in Hz for engine vibration (default 20–80 Hz) and engine start (default
-  30–70 Hz). Both are adjustable from 10 to 120 Hz with a distance of at least 2 Hz; inputs are clamped so that these rules
-  always hold. A note appears outside the recommended shaker range of 20–80 Hz. The buttons next to the fields restore the defaults.
+- **Setup:** the steps for the first use. A click on the heading hides or shows them; the state is saved (`SetupExpanded` in
+  `CarData.Settings.json`).
 - **Effects in ShakeIt:** shows the current ShakeIt profile, the class gain group and one row per effect with its state and a
   button "Create" or "Update". The dot is green if the effect is set up, red if it needs attention, gray if it is missing or
   switched off. A button is only active if a click would change something.
+- **Frequency range:** in the row below engine vibration (default 20–80 Hz) and engine start (default 30–70 Hz). Lower and upper
+  limit are adjustable from 10 to 120 Hz with a distance of at least 2 Hz; inputs are clamped so that these rules always hold.
+  A note appears outside the recommended shaker range of 20–80 Hz. The button next to the fields restores the default.
 
 ### Current Data
 

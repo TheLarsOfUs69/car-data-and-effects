@@ -405,6 +405,20 @@ namespace UiTest
                 sim(control.ActiveIdleText == "900" && control.ActiveMaxRpmText == "7,000" && control.ActiveCarInfoText == "Default Car", "Statuskarte: " + control.ActiveIdleText + " | " + control.ActiveMaxRpmText + " | " + control.ActiveCarInfoText);
                 evoList.ManualVehicleId = "vw_golf_gti"; Pump();
                 sim(control.ActiveCarInfoText == control.ActiveCarText + Environment.NewLine + "Manually selected", "Tooltip des aktiven Fahrzeugs: " + control.ActiveCarInfoText.Replace(Environment.NewLine, " / "));
+                // Spalten gleich breit, die letzte endet am rechten Rand; ein langer Name wird gekürzt und steht im Tooltip
+                var status = (Grid)control.FindName("StatusColumns"); var golfName = plugin.Current.VehicleName;
+                var longCar = evoList.Vehicles.First(v => v.Id == "vw_golf_gti"); longCar.Name = "Volkswagen Golf GTI Clubsport 45 Special Edition 2021"; Pump();
+                foreach (var width in new[] { 916, fullWidth })
+                {
+                    window.Width = width; Pump();
+                    var columns = status.ColumnDefinitions.Select(c => c.ActualWidth).ToList();
+                    var lastValue = ((StackPanel)status.Children[5]).Children.Cast<FrameworkElement>().Max(c => c.TranslatePoint(new Point(c.ActualWidth, 0), status).X);
+                    var name = FindVisualChildren<TextBlock>(status).First(b => b.Text == longCar.Name);
+                    sim(columns.Take(5).All(c => Math.Abs(c - columns[0]) <= 1) && Math.Abs(status.ActualWidth - lastValue) <= 1 && name.TextTrimming == TextTrimming.CharacterEllipsis && name.ActualWidth <= columns[1] - 11 && control.ActiveCarInfoText.StartsWith(longCar.Name),
+                        "Kopfspalten bei Breite " + width + ": " + string.Join(" ", columns.Select(c => c.ToString("0"))));
+                    Save(window, control, Path.Combine(outDir, "status-long-name-" + width + ".png"));
+                }
+                longCar.Name = golfName;
                 evoList.ManualVehicleId = ""; Pump();
 
                 // Jedes Zahlenfeld: Pfeiltasten ändern sofort um 1 (Unruhe 0,1), auch viele Schritte nacheinander wie beim Halten
@@ -412,9 +426,9 @@ namespace UiTest
                 foreach (var tab in new[] { 0, 1, 2, EffectsTab })
                 {
                     main.SelectedIndex = tab; Pump();
-                    foreach (var path in FindVisualChildren<TextBox>(control).Where(b => b.IsVisible && b.IsEnabled && NumberInput.GetStep(b) != 0).Select(b => b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path).Distinct().ToList())
+                    foreach (var path in FindVisualChildren<TextBox>(control).Where(b => b.IsVisible && b.IsEnabled && NumberInput.GetStep(b) != 0).Select(b => (b.DataContext is EffectRange ? ((EffectRange)b.DataContext).ResetText + "|" : "") + b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path).Distinct().ToList())
                     {
-                        var box = FindVisualChildren<TextBox>(control).First(b => b.IsVisible && b.IsEnabled && NumberInput.GetStep(b) != 0 && b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path == path);
+                        var box = FindVisualChildren<TextBox>(control).First(b => b.IsVisible && b.IsEnabled && NumberInput.GetStep(b) != 0 && b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path == path.Split('|').Last() && (!path.Contains("|") || ((EffectRange)b.DataContext).ResetText == path.Split('|')[0]));
                         Func<double> number = () => double.Parse(box.Text, System.Globalization.CultureInfo.InvariantCulture);
                         var step = path == "RoughnessText" ? 0.1 : 1; var original = number();
                         if (original == 0) { for (var i = 0; i < 10; i++) { press(box, Key.Up); } }
@@ -432,14 +446,33 @@ namespace UiTest
                 }
                 sim(numbers.Count == 13, "Alle Zahlenfelder geprüft: " + string.Join(", ", numbers));
                 // Grenzen: Min bleibt 2 Hz unter Max, Zylinder stoppen bei 1 und behalten das Layout
-                Func<string, TextBox> field = path => FindVisualChildren<TextBox>(control).First(b => b.IsVisible && b.GetBindingExpression(TextBox.TextProperty) != null && b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path == path);
-                for (var i = 0; i < 70; i++) { press(field("Plugin.Settings.FrequencyMinHz"), Key.Up); }
-                sim(plugin.Settings.FrequencyMinHz == 78 && field("Plugin.Settings.FrequencyMinHz").Text == "78" && plugin.Settings.FrequencyMaxHz == 80, "Halten stoppt 2 Hz unter der oberen Grenze: " + plugin.Settings.FrequencyMinHz);
+                Func<EffectKind, string, TextBox> field = (kind, path) => FindVisualChildren<TextBox>(control).First(b => b.IsVisible && ReferenceEquals(b.DataContext, control.EffectRows.First(r => r.Kind == kind).Range) && b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path == path);
+                for (var i = 0; i < 70; i++) { press(field(EffectKind.EngineVibration, "MinHz"), Key.Up); }
+                sim(plugin.Settings.FrequencyMinHz == 78 && field(EffectKind.EngineVibration, "MinHz").Text == "78" && plugin.Settings.FrequencyMaxHz == 80, "Halten stoppt 2 Hz unter der oberen Grenze: " + plugin.Settings.FrequencyMinHz);
                 plugin.Settings.FrequencyMinHz = 20; Pump();
+                sim(field(EffectKind.EngineVibration, "MinHz").Text == "20", "Feld folgt der Einstellung");
+                // Hinweis nur beim betroffenen Effekt, Reset stellt nur diesen Bereich zurück
+                var startRange = control.EffectRows.First(r => r.Kind == EffectKind.EngineStart).Range; var engineRange = control.EffectRows.First(r => r.Kind == EffectKind.EngineVibration).Range;
+                field(EffectKind.EngineStart, "MaxHz").Text = "95"; press(field(EffectKind.EngineStart, "MaxHz"), Key.Enter); plugin.Settings.FrequencyMinHz = 25; Pump();
+                sim(plugin.Settings.EngineStartMaxHz == 95 && startRange.WarningText.Contains("Engine Start") && engineRange.WarningText == "", "Hinweis zum Bereich steht beim Effekt: " + startRange.WarningText);
+                Save(window, control, Path.Combine(outDir, "effects-start-warning.png"));
+                FindVisualChildren<Button>(control).Single(b => b.IsVisible && ReferenceEquals(b.DataContext, startRange)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump();
+                sim(plugin.Settings.EngineStartMinHz == 30 && plugin.Settings.EngineStartMaxHz == 70 && field(EffectKind.EngineStart, "MaxHz").Text == "70" && startRange.WarningText == "" && plugin.Settings.FrequencyMinHz == 25, "Reset wirkt nur auf Engine Start");
+                plugin.Settings.FrequencyMinHz = 20; Pump();
+                // Setup: Klick auf die Überschrift klappt ein und aus
+                var setup = FindVisualChildren<Card>(control).Single(c => c.IsVisible && c.IsCollapsible); var openHeight = setup.ActualHeight;
+                Action clickHeading = () => { ((UIElement)setup.Template.FindName("PART_Heading", setup)).RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent }); Pump(); };
+                sim(setup.IsExpanded && plugin.Settings.SetupExpanded && setup.ActualWidth > control.ActualWidth - 60, "Setup ist offen und geht über die ganze Breite: " + setup.ActualWidth);
+                clickHeading(); sim(!plugin.Settings.SetupExpanded && setup.ActualHeight < 60, "Setup eingeklappt: " + openHeight + " -> " + setup.ActualHeight);
+                Save(window, control, Path.Combine(outDir, "effects-setup-hidden.png"));
+                clickHeading(); sim(plugin.Settings.SetupExpanded && setup.ActualHeight == openHeight, "Setup wieder offen");
+                var fold = FindVisualChildren<System.Windows.Controls.Primitives.ToggleButton>(setup).Single(b => b.IsVisible);
+                fold.IsChecked = false; Pump(); sim(!plugin.Settings.SetupExpanded, "Pfeil klappt ein"); fold.IsChecked = true; Pump();
+                sim(plugin.Settings.SetupExpanded && setup.IsExpanded, "Pfeil klappt aus");
                 // Reset-Buttons liegen genau auf der Höhe der Felder
-                foreach (var path in new[] { "Plugin.Settings.FrequencyMinHz", "Plugin.Settings.EngineStartMinHz" })
+                foreach (var kind in new[] { EffectKind.EngineVibration, EffectKind.EngineStart })
                 {
-                    var box = field(path); var top = box.TranslatePoint(new Point(0, 0), control).Y;
+                    var box = field(kind, "MinHz"); var top = box.TranslatePoint(new Point(0, 0), control).Y;
                     var reset = FindVisualChildren<Button>(control).Where(b => b.IsVisible && Equals(b.Content, "\uE72C")).OrderBy(b => Math.Abs(b.TranslatePoint(new Point(0, 0), control).Y - top)).First();
                     sim(Math.Abs(reset.TranslatePoint(new Point(0, 0), control).Y - top) < 0.01 && Math.Abs(reset.ActualHeight - box.ActualHeight) < 0.01, "Reset-Button auf Höhe des Felds: " + reset.ActualHeight + " / " + box.ActualHeight);
                 }

@@ -37,6 +37,27 @@
         <Setter Property="Margin" Value="0,0,0,8" />
     </Style>
 
+    <!-- Arrow of a collapsible card -->
+    <Style TargetType="ToggleButton" x:Key="Fold">
+        <Setter Property="Foreground" Value="{DynamicResource BlackBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="Transparent" Padding="6,3">
+                        <TextBlock x:Name="Arrow" Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="12" Opacity="0.6" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Text" Value="&#xE70E;" /></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Arrow" Property="Opacity" Value="1" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Arrow" Property="Opacity" Value="1" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Card -->
     <Style TargetType="loc:Card">
         <Setter Property="Focusable" Value="False" />
@@ -48,17 +69,28 @@
                         <Border CornerRadius="10" Background="{DynamicResource AccentColorBrush}" Opacity="0.03" />
                         <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource AccentColorBrush}" Opacity="0.22" />
                         <StackPanel Margin="18,14,18,16">
-                            <DockPanel Margin="0,0,0,14">
+                            <DockPanel x:Name="PART_Heading" Margin="0,0,0,14" Background="Transparent">
+                                <ToggleButton x:Name="Fold" DockPanel.Dock="Right" Style="{StaticResource Fold}" Margin="8,0,-6,0" Visibility="Collapsed"
+                                              IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
+                                              AutomationProperties.Name="{TemplateBinding Header}" />
                                 <ContentPresenter DockPanel.Dock="Right" Content="{TemplateBinding Actions}" VerticalAlignment="Center" />
                                 <TextBlock Style="{StaticResource Icon}" Text="{TemplateBinding Icon}" FontSize="16" Foreground="{DynamicResource AccentColorBrush}" Margin="0,1,10,0" />
                                 <TextBlock Text="{TemplateBinding Header}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <TextBlock x:Name="Note" Text="{TemplateBinding Note}" FontSize="11" Opacity="0.5" Margin="8,3,0,0" VerticalAlignment="Center" />
                                 <TextBlock x:Name="Info" Style="{DynamicResource Info}" HorizontalAlignment="Left" ToolTip="{TemplateBinding Info}" />
                             </DockPanel>
-                            <ContentPresenter />
+                            <ContentPresenter x:Name="Body" />
                         </StackPanel>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsCollapsible" Value="True">
+                            <Setter TargetName="Fold" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="PART_Heading" Property="Cursor" Value="Hand" />
+                        </Trigger>
+                        <Trigger Property="IsExpanded" Value="False">
+                            <Setter TargetName="Body" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="PART_Heading" Property="Margin" Value="0" />
+                        </Trigger>
                         <Trigger Property="Note" Value="{x:Null}"><Setter TargetName="Note" Property="Visibility" Value="Collapsed" /></Trigger>
                         <Trigger Property="Info" Value="{x:Null}"><Setter TargetName="Info" Property="Visibility" Value="Collapsed" /></Trigger>
                     </ControlTemplate.Triggers>
@@ -426,6 +458,35 @@
     <!-- Input field for a number, see NumberInput.cs -->
     <Style TargetType="TextBox" x:Key="FieldNumber" BasedOn="{StaticResource Field}">
         <Setter Property="loc:NumberInput.Step" Value="1" />
+    </Style>
+
+    <!-- Entry with its state and a button, below it optionally a SubRow with the settings of this entry -->
+    <Style TargetType="ContentControl" x:Key="EntryRow">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid MinHeight="40" Margin="0,0,0,6">
+                        <Border CornerRadius="6" Background="{DynamicResource BlackBrush}" Opacity="0.05" />
+                        <ContentPresenter Margin="14,5,6,5" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ContentControl" x:Key="SubRow">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid MinHeight="40" Margin="19,-3,0,6">
+                        <Border CornerRadius="6" Background="{DynamicResource BlackBrush}" Opacity="0.025" />
+                        <ContentPresenter Margin="14,6,6,6" VerticalAlignment="Center" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers><Trigger Property="Content" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
     </Style>
 
     <!-- Table: column titles in a Grid with the margin 8,0,4,6, below it one TableRow per entry with the same columns -->

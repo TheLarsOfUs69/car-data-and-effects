@@ -387,6 +387,17 @@ namespace ShakeItTest
             control.Dispatcher.Invoke(() => typeof(CarDataControl).GetMethod("RefreshEffects", Any).Invoke(control, null)); Pump();
             Check(control.EffectRows.Count(x => x.WarningText.Length > 0) == 1 && control.EffectRows.Last().WarningText.Length > 0, "Hinweis steht nur beim ähnlichen Effekt");
             Save(control, "effects-similar.png");
+            // Eingeklapptes Setup übersteht Speichern und Neustart, danach ebenso das Aufklappen
+            foreach (var expanded in new[] { false, true })
+            {
+                Children<Card>(control).First(c => c.IsVisible && c.IsCollapsible).IsExpanded = expanded; Pump();
+                Check(plugin.Settings.SetupExpanded == expanded, "Setup-Karte ändert die Einstellung: " + expanded);
+                plugin.SaveParts(DataPart.Settings);
+                var restarted = new CarDataPlugin { PluginManager = manager };
+                restarted.Settings.SetupExpanded = !expanded;
+                typeof(CarDataPlugin).GetMethod("LoadAllLocked", Any).Invoke(restarted, null);
+                Check(restarted.Settings.SetupExpanded == expanded, "Setup nach dem Neustart: " + (restarted.Settings.SetupExpanded ? "offen" : "eingeklappt"));
+            }
             window.Close();
         }
 

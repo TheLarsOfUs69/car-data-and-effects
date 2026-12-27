@@ -390,7 +390,11 @@ namespace User.CarDataPlugin
         private double _frequencyMaxHz = EngineModel.DefaultMaxHz;
         private double _engineStartMinHz = EngineModel.DefaultStartMinHz;
         private double _engineStartMaxHz = EngineModel.DefaultStartMaxHz;
+        private bool _setupExpanded = true;
         private bool _loading;
+
+        /// <summary>Whether the card "Setup" is open; it stays as the user left it.</summary>
+        public bool SetupExpanded { get { return _setupExpanded; } set { Set(ref _setupExpanded, value); } }
 
         /// <summary>
         /// Lower frequency limit of the engine vibration in Hz. Clamped so that a distance of at least
@@ -1000,6 +1004,8 @@ namespace User.CarDataPlugin
             s = s ?? new PluginSettings();
             var copy = new PluginSettings();
             copy.SetFrequencyRange(s.FrequencyMinHz, s.FrequencyMaxHz);
+            copy.SetEngineStartRange(s.EngineStartMinHz, s.EngineStartMaxHz);
+            copy.SetupExpanded = s.SetupExpanded;
             return copy;
         }
 
