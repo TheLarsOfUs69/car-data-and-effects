@@ -17,7 +17,7 @@ namespace User.CarDataPlugin
     /// SimHub plugin "Car Data & Effects":
     /// manages vehicles, engine presets and vehicle classes (saved automatically in its own JSON files),
     /// exposes the fully computed engine data as individual CarData.* properties and sets up
-    /// the effects in ShakeIt, whose strength follows the class gain of the active vehicle.
+    /// the effects in ShakeIt, whose strength follows the class gain of the active vehicle or its override.
     /// </summary>
     [PluginDescription("Car and engine data for realistic engine vibrations in a ShakeIt custom effect")]
     [PluginAuthor("Lars")]
@@ -50,7 +50,8 @@ namespace User.CarDataPlugin
         private bool _resolutionDirty = true;
         private DataPart _dirtyParts = DataPart.None;
         private bool _propertiesAttached;
-        private bool _oldGroupsRenamed;
+        // ShakeIt profiles already checked for the structure of earlier versions
+        private readonly HashSet<object> _checkedProfiles = new HashSet<object>();
         private ImageSource _pictureIcon;
 
         // Live information from the game (updated in DataUpdate)
@@ -364,7 +365,7 @@ namespace User.CarDataPlugin
         {
             try
             {
-                var result = ShakeItEffects.Setup(ShakeItEffects.GetSettings(PluginManager), kind, _active.ClassGainPercent, ProfileBackupDirectory);
+                var result = ShakeItEffects.Setup(ShakeItEffects.GetSettings(PluginManager), kind, _active.GainOf, ProfileBackupDirectory);
                 LogInfo("Effect " + kind + " in ShakeIt: " + result);
                 return result;
             }
@@ -389,7 +390,7 @@ namespace User.CarDataPlugin
 
         private string ProfileBackupDirectory { get { return Path.Combine(GetStorageDirectory(), "CarData.ProfileBackups"); } }
 
-        /// <summary>Sets the ShakeIt group to the class gain; switches to the UI thread if necessary.</summary>
+        /// <summary>Sets the groups of the effects in ShakeIt to the class gain or its override; switches to the UI thread if necessary.</summary>
         private void ApplyClassGain()
         {
             if (!_initialized) { return; }
@@ -399,27 +400,30 @@ namespace User.CarDataPlugin
                 app.Dispatcher.BeginInvoke(new Action(ApplyClassGain));
                 return;
             }
-            try { ShakeItEffects.ApplyClassGain(ShakeItEffects.GetSettings(PluginManager), _active.ClassGainPercent); }
-            catch (Exception ex) { LogErrorThrottled("Class gain in ShakeIt: " + ex.Message); }
-            RenameOldGroups();
-        }
-
-        /// <summary>Once per start, as soon as ShakeIt is loaded. After an error, the next attempt is at the next start.</summary>
-        private void RenameOldGroups()
-        {
-            if (_oldGroupsRenamed) { return; }
             try
             {
-                var settings = ShakeItEffects.GetSettings(PluginManager);
-                if (settings == null) { return; }
-                _oldGroupsRenamed = true;
-                var count = ShakeItEffects.RenameOldGroups(settings, ProfileBackupDirectory);
-                if (count > 0) { LogInfo("Group in ShakeIt renamed to \"" + ShakeItEffects.GroupName + "\" in " + count + " profile(s)"); }
+                UpgradeProfiles();
+                ShakeItEffects.ApplyGains(ShakeItEffects.GetSettings(PluginManager), _active.GainOf);
             }
-            catch (Exception ex)
+            catch (Exception ex) { LogErrorThrottled("Class gain in ShakeIt: " + ex.Message); }
+        }
+
+        /// <summary>
+        /// Converts the profiles of earlier versions, each one once per start as soon as it is loaded or imported.
+        /// After an error, the next attempt is at the next start.
+        /// </summary>
+        private void UpgradeProfiles()
+        {
+            var settings = ShakeItEffects.GetSettings(PluginManager);
+            if (settings == null) { return; }
+            foreach (var profile in settings.Profiles)
             {
-                _oldGroupsRenamed = true;
-                LogWarn("The group in ShakeIt could not be renamed: " + ex.Message);
+                if (!_checkedProfiles.Add(profile)) { continue; }
+                try
+                {
+                    if (ShakeItEffects.UpgradeProfile(profile, _active.GainOf, ProfileBackupDirectory)) { LogInfo("Effects in the ShakeIt profile \"" + profile.Name + "\" converted to the current structure"); }
+                }
+                catch (Exception ex) { LogWarn("The ShakeIt profile \"" + profile.Name + "\" could not be converted: " + ex.Message); }
             }
         }
 
@@ -502,6 +506,7 @@ namespace User.CarDataPlugin
             _settings.SetFrequencyRange(loadedSettings.FrequencyMinHz, loadedSettings.FrequencyMaxHz);
             _settings.SetEngineStartRange(loadedSettings.EngineStartMinHz, loadedSettings.EngineStartMaxHz);
             _settings.SetupExpanded = loadedSettings.SetupExpanded;
+            _settings.OverriddenEffects = loadedSettings.OverriddenEffects;
 
             var engineStore = ReadStore<EngineStore>(StoreEngines);
             _engines.Clear();
@@ -743,6 +748,13 @@ namespace User.CarDataPlugin
                 GainLoad = electric ? 0 : engine.GainLoad,
                 GainOverrun = electric ? 0 : engine.GainOverrun
             };
+
+            // The override of an effect only applies to classes with their own value.
+            foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind)))
+            {
+                var gain = cls != null && _settings.IsOverridden(kind) ? cls.GetOverride(kind) : null;
+                if (gain.HasValue) { d.GainOverrides[kind] = gain.Value; }
+            }
 
             // Effective RPM values: vehicle value, else game value, else default; idle without a value is a share of max.
             var vehicleMax = vehicle.MaxRpm;

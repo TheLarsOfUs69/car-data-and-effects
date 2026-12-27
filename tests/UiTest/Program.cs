@@ -459,6 +459,35 @@ namespace UiTest
                 FindVisualChildren<Button>(control).Single(b => b.IsVisible && ReferenceEquals(b.DataContext, startRange)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump();
                 sim(plugin.Settings.EngineStartMinHz == 30 && plugin.Settings.EngineStartMaxHz == 70 && field(EffectKind.EngineStart, "MaxHz").Text == "70" && startRange.WarningText == "" && plugin.Settings.FrequencyMinHz == 25, "Reset wirkt nur auf Engine Start");
                 plugin.Settings.FrequencyMinHz = 20; Pump();
+                // Klassen-Gain-Override: aus = nur der Schalter; an = ein Feld je Klasse, das ohne eigenen Wert der Klasse folgt
+                var gearRow = control.EffectRows.First(r => r.Kind == EffectKind.GearShift); var gearOverride = gearRow.Override;
+                Func<List<TextBox>> overrideBoxes = () => FindVisualChildren<TextBox>(control).Where(b => b.IsVisible && b.DataContext is OverrideField).ToList();
+                Func<string, TextBox> overrideBox = id => overrideBoxes().Single(b => ((OverrideField)b.DataContext).Class.Id == id);
+                Func<string, CarClass> carClass = id => plugin.Classes.First(c => c.Id == id);
+                var switches = FindVisualChildren<CheckBox>(control).Where(b => b.IsVisible && b.DataContext is EffectOverride).ToList();
+                sim(switches.Count == 6 && switches.All(b => b.IsChecked == false) && overrideBoxes().Count == 0, "Override: sechs Schalter, alle aus, keine Felder");
+                var gearSwitch = switches.Single(b => ReferenceEquals(b.DataContext, gearOverride)); gearSwitch.IsChecked = true; Pump();
+                sim(plugin.Settings.IsOverridden(EffectKind.GearShift) && overrideBoxes().Select(b => b.Text).SequenceEqual(plugin.Classes.Select(c => NumberTextConverter.Format(c.Gain))) && overrideBoxes().All(b => b.Opacity < 1), "Override an: Felder mit dem Klassen-Gain vorbefüllt: " + string.Join(", ", overrideBoxes().Select(b => b.Text)));
+                var raceGain = carClass("race").Gain; var roadGain = carClass("road").Gain;
+                press(overrideBox("road"), Key.Enter); sim(carClass("road").GetOverride(EffectKind.GearShift) == null, "Enter ohne Änderung macht keinen eigenen Wert");
+                press(overrideBox("road"), Key.Up); sim(carClass("road").GetOverride(EffectKind.GearShift) == roadGain + 1 && overrideBox("road").Text == NumberTextConverter.Format(roadGain + 1), "Pfeiltaste ändert den Override um 1");
+                overrideBox("road").Text = "77,5"; press(overrideBox("road"), Key.Enter); sim(carClass("road").GetOverride(EffectKind.GearShift) == 77.5 && carClass("road").Gain == roadGain && overrideBox("road").Text == "77.5", "Komma erlaubt, Klassen-Gain bleibt");
+                overrideBox("road").Text = "999"; press(overrideBox("road"), Key.Enter); sim(overrideBox("road").Text == "200", "Höchstens 200 %");
+                overrideBox("road").Text = "abc"; press(overrideBox("road"), Key.Enter); sim(overrideBox("road").Text == "200", "Ungültige Eingabe wird verworfen");
+                carClass("race").Gain = raceGain - 5; Pump(); sim(overrideBox("race").Text == NumberTextConverter.Format(raceGain - 5) && overrideBox("road").Text == "200", "Unverändertes Feld folgt dem Klassen-Gain, eigener Wert bleibt");
+                carClass("race").Gain = raceGain; Pump();
+                overrideBox("road").Text = ""; press(overrideBox("road"), Key.Enter); sim(carClass("road").GetOverride(EffectKind.GearShift) == null && overrideBox("road").Text == NumberTextConverter.Format(roadGain), "Leeres Feld folgt wieder der Klasse");
+                overrideBox("road").Text = "80"; press(overrideBox("road"), Key.Enter);
+                sim(gearOverride.Fields.Count(x => x.IsActive) <= 1 && gearOverride.Fields.All(x => x.IsActive == x.Class.IsActive) && gearOverride.Fields.Count(x => x.IsDefault) == plugin.Classes.Count - 1, "Aktive Klasse und eigene Werte gekennzeichnet");
+                var added = plugin.AddClass(); Pump(); sim(overrideBoxes().Count == plugin.Classes.Count, "Neue Klasse bekommt sofort ein Feld"); plugin.DeleteClass(added); Pump(); sim(overrideBoxes().Count == plugin.Classes.Count, "Gelöschte Klasse verschwindet");
+                var tops = overrideBoxes().Select(b => b.TranslatePoint(new Point(0, 0), control)).ToList();
+                sim(tops.All(p => Math.Abs(p.Y - tops[0].Y) < 0.01) && tops[0].X > gearSwitch.TranslatePoint(new Point(36, 0), control).X, "Klassen nebeneinander, auf Höhe des Schaltertextes");
+                switches.Single(b => ReferenceEquals(b.DataContext, control.EffectRows.First(r => r.Kind == EffectKind.EngineVibration).Override)).IsChecked = true; Pump();
+                overrideBoxes()[0].BringIntoView(); Pump(); Save(window, control, Path.Combine(outDir, "effects-override-engine.png"));
+                overrideBox = id => overrideBoxes().Single(b => gearOverride.Fields.Contains(b.DataContext) && ((OverrideField)b.DataContext).Class.Id == id);
+                overrideBox("road").BringIntoView(); Pump(); Save(window, control, Path.Combine(outDir, "effects-override-gear.png"));
+                gearSwitch.IsChecked = false; Pump(); sim(!plugin.Settings.IsOverridden(EffectKind.GearShift) && carClass("road").GetOverride(EffectKind.GearShift) == 80, "Override aus: Felder weg, Wert bleibt"); gearSwitch.IsChecked = true; Pump();
+                sim(overrideBox("road").Text == "80", "Wieder an: Wert ist noch da");
                 // Setup: Klick auf die Überschrift klappt ein und aus
                 var setup = FindVisualChildren<Card>(control).Single(c => c.IsVisible && c.IsCollapsible); var openHeight = setup.ActualHeight;
                 Action clickHeading = () => { ((UIElement)setup.Template.FindName("PART_Heading", setup)).RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent }); Pump(); };
@@ -512,6 +541,7 @@ namespace UiTest
                     UseTheme(app.Resources, look.Item2, look.Item3);
                     window.Width = look.Item4;
                     for (var i = 0; i < main.Items.Count; i++) { main.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, look.Item1 + "-tab" + i + ".png")); }
+                    main.SelectedIndex = EffectsTab; Pump(); overrideBox("road").BringIntoView(); Pump(); Save(window, control, Path.Combine(outDir, look.Item1 + "-override.png"));
                 }
                 UseTheme(app.Resources, true, "#119EDA");
                 window.Width = fullWidth;

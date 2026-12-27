@@ -8,6 +8,25 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.6] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- "Effects": switch "Class Gain Override" for every effect. If it is on, the effect can have its own gain for each car class (0-200%).
+  Paler values follow the class gain; clearing a field makes it follow the class gain again. The values are kept while the switch is off.
+
+### Changed
+
+- ShakeIt: every effect is now in a group with its own name inside "Car Data & Effects". The plugin sets the gain of these inner groups
+  to the class gain or the override. The main group is set to 100% once and then belongs to you, as the overall volume.
+- Existing profiles are converted automatically at the next start, with all settings of the effects and the same volume. Before that,
+  a copy of each profile is saved. An effect that was moved out of the main group stays where it is.
+- Effects of your own that are directly in "Car Data & Effects" no longer follow the class gain. Drag them into one of the inner groups
+  if they should.
+- "Delete Effect" also deletes the group of the effect, unless it contains other effects.
+
 ## [0.7.5] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

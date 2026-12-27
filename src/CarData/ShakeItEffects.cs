@@ -27,7 +27,7 @@ namespace User.CarDataPlugin
         /// <summary>ShakeIt or its profile is not available.</summary>
         Unavailable,
         Missing,
-        /// <summary>Set up, but moved out of the class gain group in ShakeIt.</summary>
+        /// <summary>Set up, but moved out of its own group in ShakeIt.</summary>
         Outside,
         /// <summary>The formulas in ShakeIt differ from those of the plugin.</summary>
         Outdated,
@@ -43,7 +43,7 @@ namespace User.CarDataPlugin
     {
         public bool IsAvailable { get; set; }
         public string ProfileName { get; set; } = "";
-        /// <summary>Name of the class gain group in the current profile, null if there is none yet.</summary>
+        /// <summary>Name of the main group in the current profile, null if there is none yet.</summary>
         public string GroupName { get; set; }
         public Dictionary<EffectKind, EffectState> Effects { get; } = new Dictionary<EffectKind, EffectState>();
         /// <summary>Kinds for which the profile contains another active effect that is not from the plugin.</summary>
@@ -51,15 +51,16 @@ namespace User.CarDataPlugin
     }
 
     /// <summary>
-    /// Sets up the effects of the plugin in ShakeIt Bass Shakers and controls the gain of their group.
-    /// SimHub multiplies the gain of an effect by the gains of all groups around it, so the group applies the
-    /// class gain to every effect inside. The plugin only creates, updates and deletes its own effects, which it recognizes by
+    /// Sets up the effects of the plugin in ShakeIt Bass Shakers and controls their gain.
+    /// All effects are in one main group, each of them in a group of its own. SimHub multiplies the gain of an effect by the gains of
+    /// all groups around it, so the own group applies the class gain or its override; the gain of the main group belongs to the user.
+    /// The plugin only creates, updates and deletes its own effects and groups, which it recognizes by
     /// fixed IDs; all other effects in the profile are never changed. SimHub does not document these classes: after an update of SimHub they may
     /// have changed, so callers must expect exceptions. All methods must be called on the UI thread.
     /// </summary>
     public static class ShakeItEffects
     {
-        /// <summary>Identifies the group in every profile, also after renaming, moving or copying the profile.</summary>
+        /// <summary>Identifies the main group in every profile, also after renaming, moving or copying the profile.</summary>
         public static readonly Guid GroupId = new Guid("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10001");
 
         public const string GroupName = "Car Data & Effects";
@@ -73,22 +74,24 @@ namespace User.CarDataPlugin
         /// <summary>IDs and names of the effects. Never change an ID, otherwise existing effects are no longer recognized.</summary>
         private static readonly Dictionary<EffectKind, Definition> Definitions = new Dictionary<EffectKind, Definition>
         {
-            { EffectKind.EngineVibration, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10011", "Engine Vibration")
+            { EffectKind.EngineVibration, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10011", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10021", "Engine Vibration")
                 { Gain = FormulaGenerator.GainResourceName, Frequency = FormulaGenerator.FrequencyResourceName } },
-            { EffectKind.EngineStart, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10012", "Engine Start")
+            { EffectKind.EngineStart, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10012", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10022", "Engine Start")
                 { Gain = "engine-start-gain.js", Frequency = "engine-start-frequency.js", FrequencySetup = "engine-start-setup.js" } },
-            { EffectKind.FuelPump, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10013", "Fuel Pump")
+            { EffectKind.FuelPump, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10013", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10023", "Fuel Pump")
                 { Gain = "fuel-pump-gain.js", GainSetup = "fuel-pump-setup.js" } },
-            { EffectKind.RoadVibration, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10014", "Road Vibration") },
-            { EffectKind.Curbs, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10015", "Curbs")
+            { EffectKind.RoadVibration, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10014", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10024", "Road Vibration") },
+            { EffectKind.Curbs, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10015", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10025", "Curbs")
                 { Gain = "curbs-gain.js", Frequency = "curbs-frequency.js" } },
-            { EffectKind.GearShift, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10016", "Gear Shift") }
+            { EffectKind.GearShift, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10016", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10026", "Gear Shift") }
         };
 
         private sealed class Definition
         {
-            public Definition(string id, string name) { Id = new Guid(id); Name = name; }
+            public Definition(string id, string groupId, string name) { Id = new Guid(id); GroupId = new Guid(groupId); Name = name; }
             public Guid Id { get; }
+            /// <summary>ID of the group that contains only this effect and applies its class gain.</summary>
+            public Guid GroupId { get; }
             public string Name { get; }
             /// <summary>Template of the gain formula, null for effects without formulas.</summary>
             public string Gain { get; set; }
@@ -103,6 +106,9 @@ namespace User.CarDataPlugin
         /// <summary>ID of the effect in every profile.</summary>
         public static Guid GetId(EffectKind kind) { return Definitions[kind].Id; }
 
+        /// <summary>ID of the group around the effect in every profile.</summary>
+        public static Guid GetGroupId(EffectKind kind) { return Definitions[kind].GroupId; }
+
         /// <summary>Settings of ShakeIt Bass Shakers, null if it is disabled or not loaded yet.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static ShakeItSettings GetSettings(PluginManager manager)
@@ -111,35 +117,43 @@ namespace User.CarDataPlugin
             return plugin != null ? plugin.Settings : null;
         }
 
-        /// <summary>Sets the gain of the class gain groups in all profiles, so that a profile change needs no adjustment.</summary>
+        /// <summary>
+        /// Sets the gain in percent of the groups around the effects in all profiles, so that a profile change needs no adjustment.
+        /// The gain of the main group is not changed.
+        /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static void ApplyClassGain(ShakeItSettings settings, double percent)
+        public static void ApplyGains(ShakeItSettings settings, Func<EffectKind, double> gainOf)
         {
             if (settings == null) { return; }
             foreach (var profile in settings.Profiles)
             {
-                var group = FindGroup(profile);
-                if (group != null && Math.Abs(group.Gain - percent) > 0.001) { group.Gain = percent; }
+                foreach (var group in profile.GetAllContainers(true).OfType<GroupContainer>())
+                {
+                    foreach (var definition in Definitions.Where(x => x.Value.GroupId == group.ContainerId))
+                    {
+                        var percent = gainOf(definition.Key);
+                        if (Math.Abs(group.Gain - percent) > 0.001) { group.Gain = percent; }
+                    }
+                }
             }
         }
 
         /// <summary>
-        /// Gives the groups of earlier versions their new name, in all profiles. A name given by the user is kept.
-        /// Saves a copy of every changed profile first. Returns the number of renamed groups.
+        /// Converts the profile of an earlier version: old name of the main group (a name given by the user is kept), effects without a group
+        /// of their own. Saves a copy of the profile before a change. Returns whether something has changed.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static int RenameOldGroups(ShakeItSettings settings, string backupDirectory)
+        public static bool UpgradeProfile(ShakeItProfile profile, Func<EffectKind, double> gainOf, string backupDirectory)
         {
-            var count = 0;
-            foreach (var profile in settings.Profiles)
-            {
-                var group = FindGroup(profile);
-                if (group == null || group.Description != OldGroupName) { continue; }
-                SaveBackup(profile, backupDirectory);
-                group.Description = GroupName;
-                count++;
-            }
-            return count;
+            var group = FindGroup(profile);
+            if (group == null) { return false; }
+            var rename = group.Description == OldGroupName;
+            var convert = !HasEffectGroups(profile) && Definitions.Keys.Any(x => IsInside(FindOwn(profile, x), group));
+            if (!rename && !convert) { return false; }
+            SaveBackup(profile, backupDirectory);
+            if (rename) { group.Description = GroupName; }
+            if (convert) { ConvertOldGroup(profile, group, gainOf); }
+            return true;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -156,24 +170,23 @@ namespace User.CarDataPlugin
             }
             foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind)))
             {
-                status.Effects[kind] = profile != null ? GetState(profile, group, kind) : EffectState.Unavailable;
+                status.Effects[kind] = profile != null ? GetState(profile, kind) : EffectState.Unavailable;
                 if (profile != null && HasSimilar(profile, kind)) { status.Similar.Add(kind); }
             }
             return status;
         }
 
         /// <summary>
-        /// Creates the effect in the class gain group of the current profile, or updates its formulas if it exists already.
+        /// Creates the effect with its group in the current profile, or updates its formulas if it exists already.
         /// Saves a copy of the profile before the first change.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static EffectSetupResult Setup(ShakeItSettings settings, EffectKind kind, double classGainPercent, string backupDirectory)
+        public static EffectSetupResult Setup(ShakeItSettings settings, EffectKind kind, Func<EffectKind, double> gainOf, string backupDirectory)
         {
             var profile = settings != null ? settings.CurrentProfile : null;
             if (profile == null) { throw new InvalidOperationException("ShakeIt Bass Shakers has no active profile."); }
 
-            var group = FindGroup(profile);
-            var state = GetState(profile, group, kind);
+            var state = GetState(profile, kind);
             if (state != EffectState.Missing && state != EffectState.Outdated) { return EffectSetupResult.Unchanged; }
 
             SaveBackup(profile, backupDirectory);
@@ -182,13 +195,28 @@ namespace User.CarDataPlugin
                 SetFormulas((CustomEffectContainer)FindOwn(profile, kind), Definitions[kind]);
                 return EffectSetupResult.Updated;
             }
-            CreateEffect(settings, profile, group ?? CreateGroup(profile, classGainPercent), kind);
+            var group = FindGroup(profile);
+            if (group == null)
+            {
+                // At the top level, so that it is in the same place in every profile
+                group = CreateGroup(profile, GroupId, GroupName, 100);
+                profile.EffectsContainers.Insert(0, group);
+            }
+            else if (!HasEffectGroups(profile)) { ConvertOldGroup(profile, group, gainOf); }
+            var effectGroup = FindGroup(profile, Definitions[kind].GroupId);
+            if (effectGroup == null)
+            {
+                effectGroup = CreateGroup(profile, Definitions[kind].GroupId, Definitions[kind].Name, gainOf(kind));
+                group.EffectsContainers.Add(effectGroup);
+            }
+            CreateEffect(settings, profile, effectGroup, kind);
             return EffectSetupResult.Created;
         }
 
         /// <summary>
         /// Returns an action that deletes the effect which is now in the current profile, null if there is none. It stays the same effect
-        /// even if the profile changes before the user has confirmed. A copy of the profile is saved first; the group is kept.
+        /// even if the profile changes before the user has confirmed. A copy of the profile is saved first.
+        /// The group of the effect is deleted as well unless it contains something else; the main group is kept.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static Action PrepareDelete(ShakeItSettings settings, EffectKind kind, string backupDirectory)
@@ -203,6 +231,8 @@ namespace User.CarDataPlugin
                 if (parent == null || !parent.EffectsContainers.Contains(effect)) { return; }
                 SaveBackup(profile, backupDirectory);
                 parent.EffectsContainers.Remove(effect);
+                var group = FindGroup(profile, Definitions[kind].GroupId);
+                if (group != null && group.EffectsContainers.Count == 0 && group.Parent != null) { group.Parent.EffectsContainers.Remove(group); }
             };
         }
 
@@ -216,9 +246,22 @@ namespace User.CarDataPlugin
 
         // ---------- Finding ----------
 
-        private static GroupContainer FindGroup(ShakeItProfile profile)
+        private static GroupContainer FindGroup(ShakeItProfile profile) { return FindGroup(profile, GroupId); }
+
+        private static GroupContainer FindGroup(ShakeItProfile profile, Guid id)
         {
-            return profile.GetAllContainers(true).OfType<GroupContainer>().FirstOrDefault(x => x.ContainerId == GroupId);
+            return profile.GetAllContainers(true).OfType<GroupContainer>().FirstOrDefault(x => x.ContainerId == id);
+        }
+
+        /// <summary>Up to version 0.7.5 the effects were directly in the main group.</summary>
+        private static bool HasEffectGroups(ShakeItProfile profile)
+        {
+            return Definitions.Values.Any(x => FindGroup(profile, x.GroupId) != null);
+        }
+
+        private static bool IsInside(EffectsContainerBase effect, GroupContainer group)
+        {
+            return effect != null && ParentGroups(effect).Any(x => ReferenceEquals(x, group));
         }
 
         private static EffectsContainerBase FindOwn(ShakeItProfile profile, EffectKind kind)
@@ -227,14 +270,14 @@ namespace User.CarDataPlugin
             return profile.GetAllContainers().FirstOrDefault(x => x.ContainerId == id);
         }
 
-        private static EffectState GetState(ShakeItProfile profile, GroupContainer group, EffectKind kind)
+        private static EffectState GetState(ShakeItProfile profile, EffectKind kind)
         {
             var effect = FindOwn(profile, kind);
             if (effect == null) { return EffectState.Missing; }
             var custom = effect as CustomEffectContainer;
             if (custom != null && !HasCurrentFormulas(custom, Definitions[kind])) { return EffectState.Outdated; }
             if (!effect.GetEffectiveIsEnabled()) { return EffectState.Off; }
-            return group != null && ParentGroups(effect).Any(g => ReferenceEquals(g, group)) ? EffectState.Ready : EffectState.Outside;
+            return ParentGroups(effect).Any(x => x.ContainerId == Definitions[kind].GroupId) ? EffectState.Ready : EffectState.Outside;
         }
 
         /// <summary>Is another effect active that would probably vibrate at the same time as the one of the plugin?</summary>
@@ -280,20 +323,38 @@ namespace User.CarDataPlugin
 
         // ---------- Changing ----------
 
-        /// <summary>Creates the group at the top level, so that it is in the same place in every profile.</summary>
-        private static GroupContainer CreateGroup(ShakeItProfile profile, double classGainPercent)
+        private static GroupContainer CreateGroup(ShakeItProfile profile, Guid id, string name, double gain)
         {
             var group = new GroupContainer
             {
-                ContainerId = GroupId,
-                Description = GroupName,
+                ContainerId = id,
+                Description = name,
                 IsEnabled = true,
                 EditorExpanded = true,
-                Gain = classGainPercent
+                Gain = gain
             };
             group.SetDefaults(profile.OutputMode);
-            profile.EffectsContainers.Insert(0, group);
             return group;
+        }
+
+        /// <summary>
+        /// Puts every effect of the plugin inside the main group into a group of its own, in the same place. These groups take over the
+        /// class gain from the main group, which is set to 100% last, so that nothing becomes louder in between.
+        /// </summary>
+        private static void ConvertOldGroup(ShakeItProfile profile, GroupContainer group, Func<EffectKind, double> gainOf)
+        {
+            foreach (var definition in Definitions)
+            {
+                var effect = FindOwn(profile, definition.Key);
+                if (!IsInside(effect, group)) { continue; }
+                var effectGroup = CreateGroup(profile, definition.Value.GroupId, definition.Value.Name, gainOf(definition.Key));
+                var siblings = effect.Parent.EffectsContainers;
+                var index = siblings.IndexOf(effect);
+                siblings.Remove(effect);
+                effectGroup.EffectsContainers.Add(effect);
+                siblings.Insert(index, effectGroup);
+            }
+            group.Gain = 100;
         }
 
         private static void CreateEffect(ShakeItSettings settings, ShakeItProfile profile, GroupContainer group, EffectKind kind)

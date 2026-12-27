@@ -53,6 +53,31 @@
                 </StackPanel>
             </DataTemplate>
 
+            <!-- Class gain override of an effect: switch, below it one field per class while it is on -->
+            <DataTemplate DataType="{x:Type loc:EffectOverride}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox Style="{StaticResource Switch}" Content="{loc:Loc UI_Override_Label}" IsChecked="{Binding IsEnabled}" />
+                        <TextBlock Style="{StaticResource Info}" ToolTip="{loc:Loc UI_Override_Hint}" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Fields}" Focusable="False" Margin="46,8,0,0" Visibility="{Binding IsEnabled, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Width="100" Margin="0,0,8,4">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource FieldHead}" Tag="{Binding IsActive}" ToolTip="{Binding Name}" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox Style="{StaticResource FieldOverride}" Tag="{Binding IsDefault}" Text="{Binding GainText, UpdateSourceTrigger=LostFocus}"
+                                                 AutomationProperties.Name="{Binding Name}" />
+                                        <TextBlock Text="%" Style="{StaticResource Label}" Margin="7,0,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </DataTemplate>
+
             <!-- Text that can be selected and copied -->
             <Style x:Key="CopyText" TargetType="TextBox">
                 <Setter Property="IsReadOnly" Value="True" />
@@ -413,6 +438,7 @@
                                                 </DockPanel>
                                             </ContentControl>
                                             <ContentControl Style="{StaticResource SubRow}" Content="{Binding Range}" />
+                                            <ContentControl Style="{StaticResource SubRow}" Content="{Binding Override}" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

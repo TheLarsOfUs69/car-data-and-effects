@@ -84,7 +84,7 @@ namespace LogicTest
             Console.WriteLine("=== 0. Sprachen und Standardnamen ===");
             var embedded = (System.Collections.IDictionary)typeof(Loc).GetField("Embedded", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var en = (Dictionary<string, string>)embedded["en"]; var de = (Dictionary<string, string>)embedded["de-DE"];
-            Check(en.Count == 181 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
+            Check(en.Count == 183 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
             var oldWord = en.Where(x => x.Value.Replace("{vehicle}", "").IndexOf("vehicle", StringComparison.OrdinalIgnoreCase) >= 0).Select(x => x.Key).ToList();
             Check(oldWord.Count == 0, "Englische Texte sagen car statt vehicle: " + string.Join(", ", oldWord));
             Check(new[] { en, de }.All(x => x["Status_OtherSim"].Contains("{shown}") && x["Class_ChoiceName"].Contains("{gain}")), "Platzhalter unverändert");
@@ -425,6 +425,18 @@ namespace LogicTest
             var oldFile = read("{\"FrequencyMinHz\":20.0,\"FrequencyMaxHz\":80.0}");
             Check(oldFile.EngineStartMinHz == 30 && oldFile.EngineStartMaxHz == 70, "Alte Datei ohne Engine Start -> 30-70");
             Check(oldFile.SetupExpanded && !read(Newtonsoft.Json.JsonConvert.SerializeObject(new PluginSettings { SetupExpanded = false })).SetupExpanded, "Setup: ohne Angabe offen, eingeklappt bleibt gespeichert");
+            // Klassen-Gain-Override: Schalter in den Einstellungen, Werte an der Klasse
+            var on = new PluginSettings(); on.SetOverridden(EffectKind.GearShift, true); on.SetOverridden(EffectKind.Curbs, true); on.SetOverridden(EffectKind.Curbs, false);
+            var onRead = read(Newtonsoft.Json.JsonConvert.SerializeObject(on));
+            Check(onRead.IsOverridden(EffectKind.GearShift) && !onRead.IsOverridden(EffectKind.Curbs) && EngineModel.Clone(on).IsOverridden(EffectKind.GearShift) && !oldFile.IsOverridden(EffectKind.GearShift)
+                && read("{\"OverriddenEffects\":null}").OverriddenEffects.Count == 0, "Override-Schalter überstehen Speichern und Kopie, alte Datei ohne Override");
+            Func<string, CarClass> readClass = json => Newtonsoft.Json.JsonConvert.DeserializeObject<CarClass>(json);
+            var overClass = new CarClass { Id = "road", Gain = 50 }; Check(!Newtonsoft.Json.JsonConvert.SerializeObject(overClass).Contains("GainOverrides"), "Klasse ohne Override: Datei wie bisher");
+            overClass.SetOverride(EffectKind.GearShift, 250); overClass.SetOverride(EffectKind.Curbs, 0); overClass.SetOverride(EffectKind.FuelPump, 10); overClass.SetOverride(EffectKind.FuelPump, null);
+            var clsRead = readClass(Newtonsoft.Json.JsonConvert.SerializeObject(overClass));
+            Check(clsRead.GetOverride(EffectKind.GearShift) == 200 && clsRead.GetOverride(EffectKind.Curbs) == 0 && clsRead.GetOverride(EffectKind.FuelPump) == null && EngineModel.Clone(overClass).GetOverride(EffectKind.GearShift) == 200, "Override 0-200, 0 ist ein eigener Wert, gelöscht = keiner");
+            var hand = readClass("{\"Id\":\"x\",\"GainOverrides\":{\"gearshift\":-5,\"Curbs\":null,\"Unbekannt\":70}}");
+            Check(hand.GetOverride(EffectKind.GearShift) == 0 && hand.GetOverride(EffectKind.Curbs) == null && readClass("{\"GainOverrides\":null}").GainOverrides.Count == 0, "Override von Hand bearbeitet: korrigiert statt Absturz");
             var bad = read("{\"FrequencyMinHz\":90,\"FrequencyMaxHz\":50,\"EngineStartMinHz\":-5,\"EngineStartMaxHz\":999}");
             Check(bad.FrequencyMinHz == 20 && bad.FrequencyMaxHz == 80 && bad.EngineStartMinHz == 10 && bad.EngineStartMaxHz == 120, "Ungültige Werte in der Datei werden korrigiert");
             var gains = EngineModel.CreateDefaultEngines().ToDictionary(x => x.Id, x => x.GainIdle + "/" + x.GainMaxRpm + "/" + x.GainLoad + "/" + x.GainOverrun);

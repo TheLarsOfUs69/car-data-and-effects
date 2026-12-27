@@ -316,16 +316,16 @@ Engine roughness is always calculated automatically from the layout and the numb
   </data>
   <data name="UI_Classes_Hint" xml:space="preserve">
     <value>The car class is selected only on the car (it is not taken from the sim).
-Its gain is the final multiplier for all effects in the ShakeIt group of the plugin: 100% = unchanged, 80% = reduced to 80%, 0% = effects off, maximum 200%. Without a class, a gain of 50% applies.
+Its gain is the final multiplier for the effects of the plugin in ShakeIt: 100% = unchanged, 80% = reduced to 80%, 0% = effects off, maximum 200%. Without a class, a gain of 50% applies.
 
-The plugin sets the gain of its ShakeIt group to the gain of the active car's class. The group is created on the “Effects” tab.
+On the “Effects” tab, every effect can be given its own gain per class instead (class gain override).
 If a class is deleted, the affected cars lose their class assignment and run at 50%.</value>
   </data>
   <data name="UI_Classes_Col_Gain" xml:space="preserve">
     <value>Class Gain %</value>
   </data>
   <data name="UI_Classes_Col_Gain_Tooltip" xml:space="preserve">
-    <value>Final multiplier of the effects in the ShakeIt group in percent (0–200).</value>
+    <value>Final multiplier of the effects in ShakeIt in percent (0–200), unless an effect has a class gain override.</value>
   </data>
 
   <!-- Frequency range -->
@@ -358,9 +358,19 @@ Changes take effect immediately and are saved automatically.</value>
     <value>Reset to 30–70 Hz</value>
   </data>
   <data name="UI_Effects_Hint" xml:space="preserve">
-    <value>Each button creates its effect in the current ShakeIt profile. All effects are placed in one group, and the plugin sets the gain of this group to the class gain of the active car.
+    <value>Each button creates its effect in the current ShakeIt profile. All effects are placed in one group, each of them in a group of its own. The plugin sets the gain of these inner groups to the class gain of the active car or to the override of the effect.
 
 Your own effects in the profile are never changed. Before every change, the plugin saves a copy of the profile.</value>
+  </data>
+  <data name="UI_Override_Label" xml:space="preserve">
+    <value>Class Gain Override</value>
+  </data>
+  <data name="UI_Override_Hint" xml:space="preserve">
+    <value>Gives this effect its own gain for each car class (0–200%), if the class gain makes it too strong or too weak.
+
+Paler values follow the gain of the class. Enter a value to change it for this effect only; clear the field to follow the class again. The class of the active car is highlighted.
+
+If the switch is off, the class gain applies. Your values are kept.</value>
   </data>
   <data name="UI_Effects_Profile" xml:space="preserve">
     <value>ShakeIt Profile</value>
@@ -407,7 +417,7 @@ Your own effects in the profile are never changed. Before every change, the plug
     <value>Not set up yet. A click creates the effect.</value>
   </data>
   <data name="Effect_State_Outside" xml:space="preserve">
-    <value>Set up, but outside the group, so the class gain has no effect. Drag it into the group in ShakeIt.</value>
+    <value>Set up, but outside its own group, so the class gain has no effect. Drag it back into the group with its name in ShakeIt, or delete it and create it again.</value>
   </data>
   <data name="Effect_State_Outdated" xml:space="preserve">
     <value>The formulas in ShakeIt differ from the plugin. A click updates them.</value>
@@ -449,10 +459,10 @@ Your own effects in the profile are never changed. Before every change, the plug
     <value>Create the effects you want to use. If your profile already contains similar effects, switch those off.</value>
   </data>
   <data name="UI_Setup_Step3" xml:space="preserve">
-    <value>Set the volume of every effect in ShakeIt on the effect itself. The plugin controls the gain of the group and resets changes made there.</value>
+    <value>Set the volume of every effect in ShakeIt on the effect itself. The plugin controls the gain of the group around each effect and resets changes made there. The gain of the main group is yours: use it as the overall volume.</value>
   </data>
   <data name="UI_Setup_Step4" xml:space="preserve">
-    <value>Drag other effects that should follow the class gain into the group.</value>
+    <value>Drag other effects that should follow the class gain into the group of one of the effects.</value>
   </data>
   <data name="UI_Setup_Step5" xml:space="preserve">
     <value>Check the outputs of the new effects in ShakeIt. If you mute your effects with a button, assign this button to the new group as well.</value>

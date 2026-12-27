@@ -163,7 +163,22 @@ namespace ShakeItTest
 
         private static EffectsContainerBase Own(ShakeItSettings s, EffectKind kind) { return s.CurrentProfile.GetAllContainers(true).Single(x => x.ContainerId == ShakeItEffects.GetId(kind)); }
         private static EffectState State(ShakeItSettings s, EffectKind kind) { return ShakeItEffects.GetStatus(s).Effects[kind]; }
-        private static EffectSetupResult Setup(ShakeItSettings s, EffectKind kind, double gain = 60) { return ShakeItEffects.Setup(s, kind, gain, _backups); }
+        private static EffectSetupResult Setup(ShakeItSettings s, EffectKind kind, double gain = 60) { return ShakeItEffects.Setup(s, kind, x => gain, _backups); }
+        private static GroupContainer FindGroup(ShakeItSettings s, EffectKind kind) { return s.CurrentProfile.GetAllContainers(true).OfType<GroupContainer>().SingleOrDefault(x => x.ContainerId == ShakeItEffects.GetGroupId(kind)); }
+        private static readonly EffectKind[] Kinds = (EffectKind[])Enum.GetValues(typeof(EffectKind));
+        private static int Count(ShakeItSettings s) { return s.CurrentProfile.GetAllContainers(true).Count(x => Kinds.Any(k => ShakeItEffects.GetId(k) == x.ContainerId)); }
+
+        /// <summary>Aufbau bis Version 0.7.5: Effekte direkt in der Hauptgruppe, die den Klassen-Gain trägt.</summary>
+        private static void MakeOld(ShakeItSettings s, double gain)
+        {
+            foreach (var kind in Kinds.Where(x => FindGroup(s, x) != null))
+            {
+                var inner = FindGroup(s, kind); var parent = inner.Parent.EffectsContainers; var index = parent.IndexOf(inner);
+                parent.Remove(inner);
+                foreach (var c in inner.EffectsContainers.ToList()) { inner.EffectsContainers.Remove(c); parent.Insert(index++, c); }
+            }
+            FindGroup(s).Gain = gain;
+        }
         private static int Backups() { return Directory.Exists(_backups) ? Directory.GetFiles(_backups).Length : 0; }
         private static bool Near(double a, double b) { return Math.Abs(a - b) < 1e-6; }
 
@@ -203,8 +218,9 @@ namespace ShakeItTest
             s.CurrentProfile.EffectsContainers.Add(own);
             foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind))) { Check(Setup(s, kind) == EffectSetupResult.Created, kind + " angelegt"); }
             var group = FindGroup(s);
-            Check(group != null && Near(group.Gain, 60) && s.CurrentProfile.EffectsContainers.IndexOf(group) == 0, "Gruppe mit Klassen-Gain ganz oben auf oberster Ebene");
-            Check(group.EffectsContainers.Count == 6 && own.EffectsContainers.Count == 0 && group.EffectsContainers.All(x => x.IsEnabled && x.Output != null && x.Effects.Count > 0), "Sechs Effekte mit Ausgabe");
+            Check(group != null && Near(group.Gain, 100) && s.CurrentProfile.EffectsContainers.IndexOf(group) == 0, "Hauptgruppe mit 100 % ganz oben auf oberster Ebene");
+            Check(Kinds.All(k => FindGroup(s, k) != null && ReferenceEquals(FindGroup(s, k).Parent, group) && Near(FindGroup(s, k).Gain, 60) && FindGroup(s, k).Description == Own(s, k).Description && FindGroup(s, k).EffectsContainers.Single() == Own(s, k)), "Jeder Effekt in einer Untergruppe mit seinem Namen und dem Klassen-Gain");
+            Check(group.EffectsContainers.Count == 6 && own.EffectsContainers.Count == 0 && Kinds.Select(k => Own(s, k)).All(x => x.IsEnabled && x.Output != null && x.Effects.Count > 0), "Sechs Effekte mit Ausgabe");
 
             var road = (WheelsVibrationContainer)Own(s, EffectKind.RoadVibration);
             var roadTone = (ToneOutput)road.Output;
@@ -234,8 +250,10 @@ namespace ShakeItTest
             var copy = JsonConvert.DeserializeObject<ShakeItSettings<SoundOutputManager>>(JsonConvert.SerializeObject(s));
             copy.SetOutputMode();
             Check(ShakeItEffects.GetStatus(copy).Effects.Values.All(x => x == EffectState.Ready) && FindGroup(copy).EffectsContainers.Count == 6, "Nach Speichern und Laden unverändert");
-            ShakeItEffects.ApplyClassGain(copy, 100);
-            Check(Near(FindGroup(copy).Gain, 100), "Gruppe nach dem Laden wiedererkannt");
+            FindGroup(copy).Gain = 70;
+            ShakeItEffects.ApplyGains(copy, k => k == EffectKind.GearShift ? 80 : 40);
+            Check(Kinds.All(k => Near(FindGroup(copy, k).Gain, k == EffectKind.GearShift ? 80 : 40)) && Near(FindGroup(copy).Gain, 70), "Untergruppen nach dem Laden wiedererkannt, eigener Gain je Effekt, Hauptgruppe bleibt beim Nutzer");
+            Check(Near(Own(copy, EffectKind.GearShift).GetEffectiveGain(), 84.7 * 0.8 * 0.7), "SimHub rechnet Effekt × Untergruppe × Hauptgruppe");
         }
 
         private static void TestExistingEffects()
@@ -270,8 +288,10 @@ namespace ShakeItTest
             var pump = (CustomEffectContainer)Own(s, EffectKind.FuelPump);
             pump.FrontLeftFormula.PreExpression = "var DURATION_MS = 1;";
             Check(State(s, EffectKind.FuelPump) == EffectState.Outdated && Setup(s, EffectKind.FuelPump) == EffectSetupResult.Updated && State(s, EffectKind.FuelPump) == EffectState.Ready, "Geänderter Startcode wird erkannt und aktualisiert");
-            group = FindGroup(s); group.EffectsContainers.Remove(pump);
-            var engine = FindGroup(s).EffectsContainers.OfType<CustomEffectContainer>().Single();
+            group = FindGroup(s, EffectKind.FuelPump); group.EffectsContainers.Remove(pump);
+            Check(Setup(s, EffectKind.FuelPump) == EffectSetupResult.Created && ReferenceEquals(Own(s, EffectKind.FuelPump).Parent, group), "Von Hand gelöschter Effekt: vorhandene Untergruppe wird wieder benutzt");
+            group = FindGroup(s);
+            var engine = (CustomEffectContainer)Own(s, EffectKind.EngineVibration);
             engine.Gain = 33;
             engine.FrontLeftFormula.Expression = engine.FrontLeftFormula.Expression.Replace("\r\n", "\n").Replace(" on 20", " on 19");
             Check(State(s, EffectKind.EngineVibration) == EffectState.Ready, "Zeilenenden und Datum zählen nicht als Änderung");
@@ -285,32 +305,23 @@ namespace ShakeItTest
             start.ForceFrequencies = false; start.FrontLeftFrequencyFormula = new SimHub.Plugins.OutputPlugins.Dash.GLCDTemplating.ExpressionValue(); start.Gain = 20; start.Output.ChannelGroupName = "Mein Ausgang";
             Check(State(s, EffectKind.EngineStart) == EffectState.Outdated && Setup(s, EffectKind.EngineStart) == EffectSetupResult.Updated && start.ForceFrequencies
                 && start.FrontLeftFrequencyFormula.Expression.Contains("FORMULA 2") && Near(start.Gain, 20) && start.Output.ChannelGroupName == "Mein Ausgang", "Engine Start: Frequenz-Formel ergänzt, Lautstärke und Ausgang bleiben");
-            FindGroup(s).EffectsContainers.Remove(start);
+            group.EffectsContainers.Remove(FindGroup(s, EffectKind.EngineStart));
 
             // Ausgeschaltet und umbenannt
             group.Description = "Mein Name";
             var own = Group("Eigene", 100);
             s.CurrentProfile.EffectsContainers.Add(own);
+            var inner = FindGroup(s, EffectKind.EngineVibration);
+            inner.EffectsContainers.Remove(engine); group.EffectsContainers.Add(engine);
+            Check(State(s, EffectKind.EngineVibration) == EffectState.Outside && !ShakeItEffects.UpgradeProfile(s.CurrentProfile, k => 60, _backups), "Nur aus der Untergruppe gezogen: ebenfalls erkannt, nicht umgebaut");
             group.EffectsContainers.Remove(engine); own.EffectsContainers.Add(engine);
             Check(State(s, EffectKind.EngineVibration) == EffectState.Outside && Setup(s, EffectKind.EngineVibration) == EffectSetupResult.Unchanged, "Aus der Gruppe gezogen: erkannt, nicht doppelt angelegt");
-            own.EffectsContainers.Remove(engine); group.EffectsContainers.Add(engine);
+            own.EffectsContainers.Remove(engine); inner.EffectsContainers.Add(engine);
             engine.IsEnabled = false;
             Check(State(s, EffectKind.EngineVibration) == EffectState.Off && ShakeItEffects.GetStatus(s).GroupName == "Mein Name", "Ausgeschaltet erkannt, umbenannte Gruppe gefunden");
             Check(Setup(s, EffectKind.EngineVibration) == EffectSetupResult.Unchanged, "Ausgeschalteter Effekt wird nicht doppelt angelegt");
 
-            // Alter Gruppenname wird in allen Profilen ersetzt, ein eigener Name bleibt
-            const string oldName = "Car Data & Effects – Class Gain";
-            var renamed = NewSettings(); Setup(renamed, EffectKind.GearShift);
-            var second = new ShakeItProfile { Name = "Zweites", Settings = renamed }; renamed.Profiles.Add(second);
-            var secondGroup = Group(oldName, 40); secondGroup.ContainerId = ShakeItEffects.GroupId; second.EffectsContainers.Add(secondGroup);
-            var foreign = Group(oldName, 70); second.EffectsContainers.Add(foreign);
-            var third = new ShakeItProfile { Name = "Drittes", Settings = renamed }; renamed.Profiles.Add(third);
-            var ownName = Group("Mein Name", 40); ownName.ContainerId = ShakeItEffects.GroupId; third.EffectsContainers.Add(ownName);
-            Check(FindGroup(renamed).Description == "Car Data & Effects", "Neue Gruppe heißt Car Data & Effects");
-            FindGroup(renamed).Description = oldName; var copiesBefore = Backups();
-            Check(ShakeItEffects.RenameOldGroups(renamed, _backups) == 2 && FindGroup(renamed).Description == "Car Data & Effects" && secondGroup.Description == "Car Data & Effects" && Near(secondGroup.Gain, 40)
-                && ownName.Description == "Mein Name" && foreign.Description == oldName && Backups() == copiesBefore + 2, "Alte Gruppen in allen Profilen umbenannt, eigene Namen und fremde Gruppen bleiben, je eine Sicherung");
-            Check(State(renamed, EffectKind.GearShift) == EffectState.Ready && ShakeItEffects.RenameOldGroups(renamed, _backups) == 0 && Backups() == copiesBefore + 2, "Zweiter Durchlauf ändert nichts");
+            TestUpgrade();
 
             // Gruppe gelöscht
             s.CurrentProfile.EffectsContainers.Remove(group);
@@ -331,17 +342,58 @@ namespace ShakeItTest
             Check(State(s, EffectKind.GearShift) == EffectState.Ready, "Neue Gruppe landet nicht in einer ausgeschalteten Gruppe");
 
             // Gain über 100 %: der Regler in ShakeIt endet bei 100 und darf den Wert nicht zurückschreiben
-            group = FindGroup(s);
+            group = FindGroup(s, EffectKind.GearShift);
             var slider = new Slider { Minimum = 0, Maximum = 100, DataContext = group };
             slider.SetBinding(System.Windows.Controls.Primitives.RangeBase.ValueProperty, new Binding("Gain") { Mode = BindingMode.TwoWay });
-            ShakeItEffects.ApplyClassGain(s, 150);
+            ShakeItEffects.ApplyGains(s, k => 150);
             Check(Near(group.Gain, 150), "Klassen-Gain über 100 % bleibt erhalten: " + group.Gain);
 
             Check(ShakeItEffects.GetStatus(null).Effects.Values.All(x => x == EffectState.Unavailable), "Ohne ShakeIt: nicht verfügbar");
-            ShakeItEffects.ApplyClassGain(null, 60);
+            ShakeItEffects.ApplyGains(null, k => 60);
             var error = "";
             try { Setup(null, EffectKind.GearShift); } catch (InvalidOperationException ex) { error = ex.Message; }
             Check(error.Length > 0, "Ohne ShakeIt: verständlicher Fehler statt Absturz");
+        }
+
+        /// <summary>Profile bis Version 0.7.5 werden einmal umgebaut, ohne dass sich die Lautstärke ändert.</summary>
+        private static void TestUpgrade()
+        {
+            const string oldName = "Car Data & Effects – Class Gain";
+            var s = NewSettings(); foreach (var k in Kinds) { Setup(s, k); }
+            MakeOld(s, 60);
+            var main = FindGroup(s); main.Description = oldName;
+            var mine = new BrakePressedGroupContainer { Description = "Meins", IsEnabled = true, Gain = 50 }; main.EffectsContainers.Insert(2, mine);
+            var curbs = Own(s, EffectKind.Curbs); main.EffectsContainers.Remove(curbs); mine.EffectsContainers.Add(curbs);
+            var outside = Own(s, EffectKind.FuelPump); main.EffectsContainers.Remove(outside); s.CurrentProfile.EffectsContainers.Add(outside);
+            var gear = Own(s, EffectKind.GearShift); gear.Gain = 33;
+            var gains = Kinds.ToDictionary(k => k, k => Own(s, k).GetEffectiveGain()); var json = Kinds.ToDictionary(k => k, k => JsonConvert.SerializeObject(Own(s, k)));
+            var copies = Backups();
+            Check(Count(s) == 6 && State(s, EffectKind.GearShift) == EffectState.Outside, "Alter Aufbau nachgestellt");
+            Check(ShakeItEffects.UpgradeProfile(s.CurrentProfile, k => 60, _backups) && Backups() == copies + 1, "Altes Profil umgebaut, eine Sicherung");
+            Check(main.Description == "Car Data & Effects" && Near(main.Gain, 100), "Hauptgruppe umbenannt und auf 100 %");
+            Check(Kinds.All(k => Near(Own(s, k).GetEffectiveGain(), gains[k])), "Lautstärke aller Effekte unverändert");
+            Check(Kinds.All(k => JsonConvert.SerializeObject(Own(s, k)) == json[k]) && Count(s) == 6, "Einstellungen aller Effekte unverändert, nichts doppelt");
+            Check(ReferenceEquals(outside.Parent, s.CurrentProfile) && FindGroup(s, EffectKind.FuelPump) == null && State(s, EffectKind.FuelPump) == EffectState.Outside, "Herausgezogener Effekt bleibt liegen");
+            Check(ReferenceEquals(curbs.Parent.EffectsContainers.Single(), curbs) && ReferenceEquals(FindGroup(s, EffectKind.Curbs).Parent, mine), "Effekt in eigener Gruppe des Nutzers bleibt darin");
+            Check(string.Join(",", main.EffectsContainers.Select(x => x.Description)) == "Engine Vibration,Engine Start,Meins,Road Vibration,Gear Shift", "Reihenfolge bleibt: " + string.Join(",", main.EffectsContainers.Select(x => x.Description)));
+            main.Gain = 45;
+            Check(!ShakeItEffects.UpgradeProfile(s.CurrentProfile, k => 60, _backups) && Near(main.Gain, 45) && Backups() == copies + 1, "Zweiter Durchlauf ändert nichts, Gain der Hauptgruppe bleibt");
+
+            var named = NewSettings(); Setup(named, EffectKind.GearShift); FindGroup(named).Description = "Mein Name"; MakeOld(named, 40);
+            var foreign = Group(oldName, 70); named.CurrentProfile.EffectsContainers.Add(foreign);
+            Check(ShakeItEffects.UpgradeProfile(named.CurrentProfile, k => 40, _backups) && FindGroup(named).Description == "Mein Name" && foreign.Description == oldName && Near(foreign.Gain, 70), "Eigener Name und fremde Gruppen bleiben");
+            Check(!ShakeItEffects.UpgradeProfile(NewSettings(Group("a", 50)).CurrentProfile, k => 60, _backups), "Profil ohne Effekte des Plugins bleibt unberührt");
+
+            // Alte leere Gruppe: der erste neue Effekt bringt den neuen Aufbau mit
+            var empty = NewSettings(); Setup(empty, EffectKind.GearShift); MakeOld(empty, 50); FindGroup(empty).EffectsContainers.Clear();
+            Setup(empty, EffectKind.Curbs, 50);
+            Check(Near(FindGroup(empty).Gain, 100) && Near(Own(empty, EffectKind.Curbs).GetEffectiveGain(), 50), "Alte leere Gruppe: Klassen-Gain zählt nicht doppelt");
+
+            // Löschen: Untergruppe geht mit, außer es liegt noch etwas darin
+            var del = NewSettings(); Setup(del, EffectKind.GearShift); Setup(del, EffectKind.Curbs);
+            var extra = new GearEffectContainer { IsEnabled = true }; FindGroup(del, EffectKind.Curbs).EffectsContainers.Add(extra);
+            ShakeItEffects.PrepareDelete(del, EffectKind.GearShift, _backups)(); ShakeItEffects.PrepareDelete(del, EffectKind.Curbs, _backups)();
+            Check(FindGroup(del, EffectKind.GearShift) == null && FindGroup(del, EffectKind.Curbs).EffectsContainers.Single() == extra && FindGroup(del) != null, "Löschen: leere Untergruppe weg, eigener Effekt darin bleibt");
         }
 
         private static void TestPlugin(PluginManager manager)
@@ -350,7 +402,7 @@ namespace ShakeItTest
             var other = new ShakeItProfile { Name = "Zweites", Settings = s };
             s.Profiles.Add(other);
             Setup(s, EffectKind.GearShift, 100);
-            other.EffectsContainers.Add(new GroupContainer { ContainerId = ShakeItEffects.GroupId, Description = "g", IsEnabled = true });
+            var otherGroup = new GroupContainer { ContainerId = ShakeItEffects.GetGroupId(EffectKind.GearShift), Description = "g", IsEnabled = true }; other.EffectsContainers.Add(otherGroup);
 
             // ShakeIt-Plugin wie in SimHub anmelden
             var shakeIt = FormatterServices.GetUninitializedObject(typeof(ShakeITBSV3Plugin));
@@ -365,23 +417,40 @@ namespace ShakeItTest
             var plugin = new CarDataPlugin { PluginManager = manager };
             typeof(CarDataPlugin).GetField("_initialized", Any).SetValue(plugin, true);
             plugin.ActivateSimulation("AssettoCorsaEVO");
-            typeof(CarDataPlugin).GetField("_oldGroupsRenamed", Any).SetValue(plugin, false);
-            FindGroup(s).Description = "Car Data & Effects – Class Gain";
+            ((HashSet<object>)typeof(CarDataPlugin).GetField("_checkedProfiles", Any).GetValue(plugin)).Clear();
+            MakeOld(s, 50); FindGroup(s).Description = "Car Data & Effects – Class Gain";
             typeof(CarDataPlugin).GetMethod("ApplyClassGain", Any).Invoke(plugin, null);
-            Check(FindGroup(s).Description == "Car Data & Effects", "Plugin benennt die alte Gruppe von selbst um");
+            Check(FindGroup(s).Description == "Car Data & Effects" && Near(FindGroup(s).Gain, 100) && State(s, EffectKind.GearShift) == EffectState.Ready, "Plugin baut das alte Profil von selbst um");
             Directory.Delete(Path.Combine(plugin.GetStorageDirectory(), "CarData.ProfileBackups"), true);
             var road = plugin.AddClass(); road.Id = "road"; road.Gain = 60;
             var race = plugin.AddClass(); race.Id = "race"; race.Gain = 90;
             var vehicle = plugin.ActiveList.DefaultCar;
             vehicle.CarClass = "road"; plugin.DataEdited(DataPart.Vehicles);
-            Check(Near(FindGroup(s).Gain, 60) && Near(((GroupContainer)other.EffectsContainers[0]).Gain, 60), "Klasse Straße: Gruppen aller Profile auf 60 %");
+            Check(Near(FindGroup(s, EffectKind.GearShift).Gain, 60) && Near(otherGroup.Gain, 60), "Klasse Straße: Gruppen aller Profile auf 60 %");
             vehicle.CarClass = "race"; plugin.DataEdited(DataPart.Vehicles);
-            Check(Near(FindGroup(s).Gain, 90), "Klasse Rennwagen: 90 %");
+            Check(Near(FindGroup(s, EffectKind.GearShift).Gain, 90), "Klasse Rennwagen: 90 %");
             race.Gain = 85; plugin.DataEdited(DataPart.Classes);
-            Check(Near(FindGroup(s).Gain, 85), "Änderung am Klassen-Gain wirkt sofort");
-            FindGroup(s).Gain = 10;
+            Check(Near(FindGroup(s, EffectKind.GearShift).Gain, 85), "Änderung am Klassen-Gain wirkt sofort");
+            FindGroup(s, EffectKind.GearShift).Gain = 10; FindGroup(s).Gain = 75;
             typeof(CarDataPlugin).GetMethod("ApplyClassGain", Any).Invoke(plugin, null);
-            Check(Near(FindGroup(s).Gain, 85), "Von Hand verstellter Gruppen-Gain wird zurückgesetzt");
+            Check(Near(FindGroup(s, EffectKind.GearShift).Gain, 85) && Near(FindGroup(s).Gain, 75), "Von Hand verstellter Gain der Untergruppe wird zurückgesetzt, der der Hauptgruppe bleibt");
+            FindGroup(s).Gain = 100;
+            // Override: nur dieser Effekt, nur diese Klasse, nur solange der Schalter an ist
+            Setup(s, EffectKind.Curbs, 85); Func<EffectKind, double> gainNow = k => { plugin.DataEdited(DataPart.All); return FindGroup(s, k).Gain; };
+            race.SetOverride(EffectKind.GearShift, 40);
+            Check(Near(gainNow(EffectKind.GearShift), 85), "Override ohne Schalter wirkt nicht");
+            plugin.Settings.SetOverridden(EffectKind.GearShift, true);
+            Check(Near(gainNow(EffectKind.GearShift), 40) && Near(gainNow(EffectKind.Curbs), 85) && Near(otherGroup.Gain, 40), "Override wirkt nur auf Gear Shift, in allen Profilen");
+            Check(Near(plugin.Current.ClassGainPercent, 85), "Property mit dem Klassen-Gain bleibt");
+            vehicle.CarClass = "road"; Check(Near(gainNow(EffectKind.GearShift), 60), "Klasse ohne eigenen Wert folgt dem Klassen-Gain");
+            road.Gain = 0; road.SetOverride(EffectKind.GearShift, 70); Check(Near(gainNow(EffectKind.GearShift), 70) && Near(gainNow(EffectKind.Curbs), 0), "Override wirkt auch bei Klassen-Gain 0 %");
+            road.Gain = 60; vehicle.CarClass = ""; Check(Near(gainNow(EffectKind.GearShift), 50), "Ohne Klasse 50 %");
+            vehicle.CarClass = "race"; race.Id = "rennen"; vehicle.CarClass = "rennen"; Check(Near(gainNow(EffectKind.GearShift), 40), "Umbenannte Klasse behält ihren Wert"); race.Id = "race"; vehicle.CarClass = "race";
+            plugin.SaveParts(DataPart.All);
+            var again = new CarDataPlugin { PluginManager = manager }; typeof(CarDataPlugin).GetMethod("LoadAllLocked", Any).Invoke(again, null);
+            Check(again.Settings.IsOverridden(EffectKind.GearShift) && again.Classes.Single(x => x.Id == "race").GetOverride(EffectKind.GearShift) == 40, "Override nach dem Neustart erhalten");
+            plugin.Settings.SetOverridden(EffectKind.GearShift, false); Check(Near(gainNow(EffectKind.GearShift), 85) && race.GetOverride(EffectKind.GearShift) == 40, "Schalter aus: Klassen-Gain gilt, Wert bleibt gespeichert");
+            ShakeItEffects.PrepareDelete(s, EffectKind.Curbs, _backups)();
             Check(plugin.GetShakeItStatus().Effects[EffectKind.GearShift] == EffectState.Ready, "Status über das Plugin");
 
             // Seite "Effects": Klick auf die Buttons
@@ -412,7 +481,7 @@ namespace ShakeItTest
             confirm.SetValue(control, (Func<System.Threading.Tasks.Task<bool>>)(() => { questions++; return System.Threading.Tasks.Task.FromResult(false); }));
             clickDelete(EffectKind.EngineStart);
             Check(questions == 1 && FindGroup(s).EffectsContainers.Count == 6 && copies() == copiesBefore, "Abbrechen: nichts gelöscht, keine Sicherung");
-            var others = FindGroup(s).EffectsContainers.Where(x => x.ContainerId != ShakeItEffects.GetId(EffectKind.EngineStart)).ToList();
+            var others = FindGroup(s).EffectsContainers.Where(x => x.ContainerId != ShakeItEffects.GetGroupId(EffectKind.EngineStart)).ToList();
             // Während der Frage wechselt das Profil: gelöscht wird trotzdem nur im ursprünglichen
             var answer = new System.Threading.Tasks.TaskCompletionSource<bool>(); var first = s.CurrentProfile;
             var twin = new CustomEffectContainer { ContainerId = ShakeItEffects.GetId(EffectKind.EngineStart), Description = "Zwilling", IsEnabled = true }; other.EffectsContainers.Add(twin);
@@ -498,6 +567,13 @@ namespace ShakeItTest
                 }
                 Print("Nachher", s);
                 PrintDifferences(s);
+                if (group != null && !ShakeItEffects.GetStatus(s).Effects.Values.All(x => x == EffectState.Ready))
+                {
+                    // Profil des alten Aufbaus: erst jetzt umbauen, danach muss alles stimmen
+                    var current = group.Gain; var loud = Kinds.ToDictionary(k => k, k => Own(s, k).GetEffectiveGain());
+                    Check(ShakeItEffects.UpgradeProfile(profile, k => current, _backups) && Kinds.All(k => Near(Own(s, k).GetEffectiveGain(), loud[k])), profile.Name + ": umgebaut, Lautstärke unverändert");
+                    Print("Umgebaut", s);
+                }
                 if (group == null) { Check(JsonConvert.SerializeObject(profile.EffectsContainers.Skip(1).ToList()) == own, profile.Name + ": vorhandene Effekte unverändert"); }
                 Check(ShakeItEffects.GetStatus(s).Effects.Values.All(x => x == EffectState.Ready), profile.Name + ": alles eingerichtet");
             }

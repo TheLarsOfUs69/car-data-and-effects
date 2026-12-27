@@ -460,6 +460,25 @@
         <Setter Property="loc:NumberInput.Step" Value="1" />
     </Style>
 
+    <!-- Several fields side by side that belong to a switch: title (Tag = True: the active one) above a field (Tag = True: it only shows
+         the default, no own value) -->
+    <Style TargetType="TextBlock" x:Key="FieldHead" BasedOn="{StaticResource Small}">
+        <Setter Property="Margin" Value="1,0,0,3" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Opacity" Value="1" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="TextBox" x:Key="FieldOverride" BasedOn="{StaticResource FieldNumber}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True"><Setter Property="Opacity" Value="0.55" /></DataTrigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Opacity" Value="1" /></Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Entry with its state and a button, below it optionally a SubRow with the settings of this entry -->
     <Style TargetType="ContentControl" x:Key="EntryRow">
         <Setter Property="Focusable" Value="False" />

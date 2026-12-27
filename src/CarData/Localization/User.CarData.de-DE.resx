@@ -316,16 +316,16 @@ Die Motorunruhe wird immer automatisch aus Bauform und Zylinderzahl berechnet: W
   </data>
   <data name="UI_Classes_Hint" xml:space="preserve">
     <value>Die Fahrzeugklasse wird ausschließlich am Fahrzeug gewählt (nicht aus der Sim übernommen).
-Ihr Gain ist der endgültige Multiplikator für alle Effekte in der ShakeIt-Gruppe des Plugins: 100 % = unverändert, 80 % = auf 80 % abgeschwächt, 0 % = Effekte aus, maximal 200 %. Ohne Klasse gilt Gain 50 %.
+Ihr Gain ist der endgültige Multiplikator für die Effekte des Plugins in ShakeIt: 100 % = unverändert, 80 % = auf 80 % abgeschwächt, 0 % = Effekte aus, maximal 200 %. Ohne Klasse gilt Gain 50 %.
 
-Das Plugin stellt den Gain seiner ShakeIt-Gruppe auf den Gain der Klasse des aktiven Fahrzeugs. Die Gruppe wird auf dem Reiter „Effekte“ angelegt.
+Auf dem Reiter „Effekte“ kann jeder Effekt stattdessen einen eigenen Gain pro Klasse bekommen (Klassen-Gain-Override).
 Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuordnung und laufen mit 50 %.</value>
   </data>
   <data name="UI_Classes_Col_Gain" xml:space="preserve">
     <value>Klassen-Gain %</value>
   </data>
   <data name="UI_Classes_Col_Gain_Tooltip" xml:space="preserve">
-    <value>Endgültiger Multiplikator der Effekte in der ShakeIt-Gruppe in Prozent (0–200).</value>
+    <value>Endgültiger Multiplikator der Effekte in ShakeIt in Prozent (0–200), sofern ein Effekt keinen Klassen-Gain-Override hat.</value>
   </data>
 
   <!-- Frequency range -->
@@ -358,9 +358,19 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
     <value>Auf 30–70 Hz zurücksetzen</value>
   </data>
   <data name="UI_Effects_Hint" xml:space="preserve">
-    <value>Jeder Button legt seinen Effekt im aktuellen ShakeIt-Profil an. Alle Effekte liegen in einer Gruppe, deren Gain das Plugin auf den Klassen-Gain des aktiven Fahrzeugs stellt.
+    <value>Jeder Button legt seinen Effekt im aktuellen ShakeIt-Profil an. Alle Effekte liegen in einer Gruppe, jeder davon in einer eigenen Untergruppe. Den Gain der Untergruppen stellt das Plugin auf den Klassen-Gain des aktiven Fahrzeugs oder auf den Override des Effekts.
 
 Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speichert das Plugin eine Kopie des Profils.</value>
+  </data>
+  <data name="UI_Override_Label" xml:space="preserve">
+    <value>Klassen-Gain-Override</value>
+  </data>
+  <data name="UI_Override_Hint" xml:space="preserve">
+    <value>Gibt diesem Effekt einen eigenen Gain pro Fahrzeugklasse (0–200 %), falls der Klassen-Gain ihn zu stark oder zu schwach macht.
+
+Blassere Werte folgen dem Gain der Klasse. Trag einen Wert ein, um ihn nur für diesen Effekt zu ändern; leere das Feld, damit er wieder der Klasse folgt. Die Klasse des aktiven Fahrzeugs ist hervorgehoben.
+
+Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</value>
   </data>
   <data name="UI_Effects_Profile" xml:space="preserve">
     <value>ShakeIt-Profil</value>
@@ -407,7 +417,7 @@ Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speich
     <value>Noch nicht eingerichtet. Ein Klick legt den Effekt an.</value>
   </data>
   <data name="Effect_State_Outside" xml:space="preserve">
-    <value>Eingerichtet, liegt aber außerhalb der Gruppe. Der Klassen-Gain wirkt daher nicht. Zieh ihn in ShakeIt in die Gruppe.</value>
+    <value>Eingerichtet, liegt aber außerhalb seiner Untergruppe. Der Klassen-Gain wirkt daher nicht. Zieh ihn in ShakeIt zurück in die Gruppe mit seinem Namen oder lösche ihn und leg ihn neu an.</value>
   </data>
   <data name="Effect_State_Outdated" xml:space="preserve">
     <value>Die Formeln in ShakeIt weichen vom Plugin ab. Ein Klick aktualisiert sie.</value>
@@ -449,10 +459,10 @@ Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speich
     <value>Die Effekte anlegen, die du nutzen willst. Enthält dein Profil schon ähnliche Effekte, schalte diese aus.</value>
   </data>
   <data name="UI_Setup_Step3" xml:space="preserve">
-    <value>Die Lautstärke jedes Effekts in ShakeIt am Effekt selbst einstellen. Den Gain der Gruppe regelt das Plugin, Änderungen dort setzt es zurück.</value>
+    <value>Die Lautstärke jedes Effekts in ShakeIt am Effekt selbst einstellen. Den Gain der Untergruppe um jeden Effekt regelt das Plugin, Änderungen dort setzt es zurück. Der Gain der Hauptgruppe gehört dir: Nutze ihn als Gesamtlautstärke.</value>
   </data>
   <data name="UI_Setup_Step4" xml:space="preserve">
-    <value>Weitere Effekte, die dem Klassen-Gain folgen sollen, in die Gruppe ziehen.</value>
+    <value>Weitere Effekte, die dem Klassen-Gain folgen sollen, in die Untergruppe eines der Effekte ziehen.</value>
   </data>
   <data name="UI_Setup_Step5" xml:space="preserve">
     <value>Die Ausgänge der neuen Effekte in ShakeIt prüfen. Schaltest du deine Effekte per Taste stumm, weise diese Taste auch der neuen Gruppe zu.</value>

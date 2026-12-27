@@ -122,6 +122,7 @@ namespace User.CarDataPlugin
                 new EffectRow(EffectKind.Curbs, "Effect_Curbs"),
                 new EffectRow(EffectKind.GearShift, "Effect_Gear")
             };
+            foreach (var row in EffectRows) { row.Override = new EffectOverride(row.Kind, _plugin.Settings, _plugin.Classes); }
 
             PropertyGroupsLeft = new List<PropertyGroup>
             {
@@ -1023,6 +1024,7 @@ namespace User.CarDataPlugin
                 row.CanSetUp = state == EffectState.Missing || state == EffectState.Outdated;
                 row.IsSetUp = state != EffectState.Missing && state != EffectState.Unavailable;
                 if (row.Range != null) { row.Range.Refresh(row.Name); }
+                row.Override.Refresh();
             }
         }
 
@@ -1176,6 +1178,8 @@ namespace User.CarDataPlugin
         public string NameKey { get; }
         /// <summary>Adjustable frequency range, null for the other effects.</summary>
         public EffectRange Range { get; }
+        /// <summary>Own gain of this effect for each class.</summary>
+        public EffectOverride Override { get; set; }
         public string Name { get { return _name; } set { Set(ref _name, value); } }
         public EffectState State { get { return _state; } set { Set(ref _state, value); } }
         /// <summary>Text of the button: create or update.</summary>
@@ -1236,6 +1240,84 @@ namespace User.CarDataPlugin
             WarningText = _minHz >= EngineModel.DefaultMinHz && _maxHz <= EngineModel.DefaultMaxHz ? ""
                 : Loc.F("Status_RangeWarning", "effect", effectName,
                     "min", _minHz.ToString("0.#", CultureInfo.InvariantCulture), "max", _maxHz.ToString("0.#", CultureInfo.InvariantCulture));
+        }
+    }
+
+    /// <summary>Class gain override of an effect: the switch and one field per class. The values belong to the settings and the classes.</summary>
+    public sealed class EffectOverride : ObservableModel
+    {
+        private readonly EffectKind _kind;
+        private readonly PluginSettings _settings;
+        private readonly ObservableCollection<CarClass> _classes;
+        private bool _isEnabled;
+
+        public EffectOverride(EffectKind kind, PluginSettings settings, ObservableCollection<CarClass> classes)
+        {
+            _kind = kind;
+            _settings = settings;
+            _classes = classes;
+            Refresh();
+        }
+
+        public bool IsEnabled { get { return _isEnabled; } set { Set(ref _isEnabled, value); _settings.SetOverridden(_kind, value); } }
+        public ObservableCollection<OverrideField> Fields { get; } = new ObservableCollection<OverrideField>();
+
+        /// <summary>Takes over changed settings and classes in the order of the class table. Existing fields are kept, so the focus stays.</summary>
+        public void Refresh()
+        {
+            Set(ref _isEnabled, _settings.IsOverridden(_kind), nameof(IsEnabled));
+            foreach (var field in Fields.Where(x => !_classes.Contains(x.Class)).ToList()) { Fields.Remove(field); }
+            for (var i = 0; i < _classes.Count; i++)
+            {
+                var field = Fields.FirstOrDefault(x => ReferenceEquals(x.Class, _classes[i]));
+                if (field == null) { Fields.Insert(i, new OverrideField(_kind, _classes[i])); }
+                else if (Fields.IndexOf(field) != i) { Fields.Move(Fields.IndexOf(field), i); }
+                Fields[i].Refresh();
+            }
+        }
+    }
+
+    /// <summary>Gain of an effect for one class. Without an own value it shows and follows the gain of the class.</summary>
+    public sealed class OverrideField : ObservableModel
+    {
+        private readonly EffectKind _kind;
+        private string _name = "";
+        private string _gainText = "";
+        private bool _isActive;
+        private bool _isDefault;
+
+        public OverrideField(EffectKind kind, CarClass carClass) { _kind = kind; Class = carClass; }
+
+        public CarClass Class { get; }
+        public string Name { get { return _name; } private set { Set(ref _name, value); } }
+        /// <summary>Class of the active car.</summary>
+        public bool IsActive { get { return _isActive; } private set { Set(ref _isActive, value); } }
+        /// <summary>No own value, the field shows the gain of the class.</summary>
+        public bool IsDefault { get { return _isDefault; } private set { Set(ref _isDefault, value); } }
+
+        /// <summary>Accepts comma and dot; empty = follow the gain of the class again, invalid text is discarded.</summary>
+        public string GainText
+        {
+            get { return _gainText; }
+            set
+            {
+                double number;
+                if (string.IsNullOrWhiteSpace(value)) { Class.SetOverride(_kind, null); }
+                // Confirming the unchanged gain of the class does not make it an own value.
+                else if (NumberTextConverter.TryParse(value, out number) && (!IsDefault || number != Class.Gain)) { Class.SetOverride(_kind, number); }
+                Refresh();
+                // Always, so that a corrected or discarded input does not remain in the field.
+                Raise();
+            }
+        }
+
+        public void Refresh()
+        {
+            var own = Class.GetOverride(_kind);
+            Name = EngineModel.ClassName(Class);
+            IsActive = Class.IsActive;
+            IsDefault = !own.HasValue;
+            Set(ref _gainText, NumberTextConverter.Format(own ?? Class.Gain), nameof(GainText));
         }
     }
 

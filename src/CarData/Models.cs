@@ -267,7 +267,46 @@ namespace User.CarDataPlugin
         public double Gain
         {
             get { return _gain; }
-            set { SetClamped(ref _gain, Math.Round(EngineModel.Clamp(value, EngineModel.MinGainPercent, EngineModel.MaxGainPercent), 1), value); }
+            set { SetClamped(ref _gain, EngineModel.RoundClassGain(value), value); }
+        }
+
+        private Dictionary<string, double?> _gainOverrides = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Own gains of single effects in percent, by the name of the <see cref="EffectKind"/>. Without an entry, the effect follows
+        /// <see cref="Gain"/>. They only apply while the override of the effect is switched on in <see cref="PluginSettings"/>.
+        /// </summary>
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public Dictionary<string, double?> GainOverrides
+        {
+            get { return _gainOverrides; }
+            set
+            {
+                _gainOverrides = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
+                foreach (var x in value ?? new Dictionary<string, double?>()) { if (x.Value.HasValue) { _gainOverrides[x.Key] = EngineModel.RoundClassGain(x.Value.Value); } }
+            }
+        }
+
+        public bool ShouldSerializeGainOverrides() { return _gainOverrides.Count > 0; }
+
+        /// <summary>Own gain of the effect, null if it follows the gain of the class.</summary>
+        public double? GetOverride(EffectKind kind)
+        {
+            double? value;
+            return _gainOverrides.TryGetValue(kind.ToString(), out value) ? value : null;
+        }
+
+        /// <summary>Sets the own gain of the effect; null = follow the gain of the class again.</summary>
+        public void SetOverride(EffectKind kind, double? value)
+        {
+            var v = value.HasValue ? EngineModel.RoundClassGain(value.Value) : (double?)null;
+            if (Nullable.Equals(GetOverride(kind), v)) { return; }
+            // A new dictionary, as the active data may be computed on another thread meanwhile.
+            var changed = new Dictionary<string, double?>(_gainOverrides, StringComparer.OrdinalIgnoreCase);
+            if (v.HasValue) { changed[kind.ToString()] = v; }
+            else { changed.Remove(kind.ToString()); }
+            _gainOverrides = changed;
+            Raise(nameof(GainOverrides));
         }
     }
 
@@ -395,6 +434,28 @@ namespace User.CarDataPlugin
 
         /// <summary>Whether the card "Setup" is open; it stays as the user left it.</summary>
         public bool SetupExpanded { get { return _setupExpanded; } set { Set(ref _setupExpanded, value); } }
+
+        private List<string> _overriddenEffects = new List<string>();
+
+        /// <summary>
+        /// Names of the <see cref="EffectKind"/>s whose class gain override is switched on. The values belong to the classes, see
+        /// <see cref="CarClass.GainOverrides"/>.
+        /// </summary>
+        [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
+        public List<string> OverriddenEffects
+        {
+            get { return _overriddenEffects; }
+            set { _overriddenEffects = (value ?? new List<string>()).Where(x => x != null).ToList(); Raise(); }
+        }
+
+        public bool IsOverridden(EffectKind kind) { return _overriddenEffects.Contains(kind.ToString(), StringComparer.OrdinalIgnoreCase); }
+
+        public void SetOverridden(EffectKind kind, bool enabled)
+        {
+            if (IsOverridden(kind) == enabled) { return; }
+            var others = _overriddenEffects.Where(x => !EngineModel.SameKey(x, kind.ToString()));
+            OverriddenEffects = (enabled ? others.Concat(new[] { kind.ToString() }) : others).ToList();
+        }
 
         /// <summary>
         /// Lower frequency limit of the engine vibration in Hz. Clamped so that a distance of at least
@@ -592,6 +653,15 @@ namespace User.CarDataPlugin
         public double GainOverrun { get; set; }
         public bool IsElectric { get; set; }
         public double ClassGainPercent { get; set; } = EngineModel.NoClassGainPercent;
+        /// <summary>Own gains in percent of the effects whose override is switched on.</summary>
+        public Dictionary<EffectKind, double> GainOverrides { get; } = new Dictionary<EffectKind, double>();
+
+        /// <summary>Gain of the effect in percent: its override, otherwise the class gain.</summary>
+        public double GainOf(EffectKind kind)
+        {
+            double value;
+            return GainOverrides.TryGetValue(kind, out value) ? value : ClassGainPercent;
+        }
 
         public bool HasEnginePreset { get; set; }
         public bool HasClass { get; set; }
@@ -812,10 +882,15 @@ namespace User.CarDataPlugin
         public static string ClassChoiceName(CarClass c)
         {
             if (c == null) { return ""; }
+            return Loc.F("Class_ChoiceName", "name", ClassName(c), "gain", c.Gain.ToString("0.#", CultureInfo.CurrentCulture));
+        }
+
+        /// <summary>Name of a vehicle class, or the ID if there is no name.</summary>
+        public static string ClassName(CarClass c)
+        {
             var name = (c.Name ?? "").Trim();
             if (name.Length == 0) { name = (c.Id ?? "").Trim(); }
-            if (name.Length == 0) { name = Loc.T("Class_Unnamed"); }
-            return Loc.F("Class_ChoiceName", "name", name, "gain", c.Gain.ToString("0.#", CultureInfo.CurrentCulture));
+            return name.Length == 0 ? Loc.T("Class_Unnamed") : name;
         }
 
         /// <summary>Returns I, V, W, B or E; older codes (EV, VX) are converted, unknown ones become I.</summary>
@@ -852,6 +927,12 @@ namespace User.CarDataPlugin
         public static double RoundGain(double value)
         {
             return Math.Round(Clamp(value, 0, 100), 1);
+        }
+
+        /// <summary>Class gain or its override: 0..200 with one decimal place.</summary>
+        public static double RoundClassGain(double value)
+        {
+            return Math.Round(Clamp(value, MinGainPercent, MaxGainPercent), 1);
         }
 
         public static double Clamp(double value, double min, double max)
@@ -996,7 +1077,7 @@ namespace User.CarDataPlugin
         public static CarClass Clone(CarClass c)
         {
             if (c == null) { return null; }
-            return new CarClass { Id = c.Id, Name = c.Name, Gain = c.Gain };
+            return new CarClass { Id = c.Id, Name = c.Name, Gain = c.Gain, GainOverrides = c.GainOverrides };
         }
 
         public static PluginSettings Clone(PluginSettings s)
@@ -1006,6 +1087,7 @@ namespace User.CarDataPlugin
             copy.SetFrequencyRange(s.FrequencyMinHz, s.FrequencyMaxHz);
             copy.SetEngineStartRange(s.EngineStartMinHz, s.EngineStartMaxHz);
             copy.SetupExpanded = s.SetupExpanded;
+            copy.OverriddenEffects = s.OverriddenEffects;
             return copy;
         }
 
