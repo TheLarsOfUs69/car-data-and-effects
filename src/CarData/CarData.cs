@@ -363,7 +363,7 @@ namespace User.CarDataPlugin
         {
             try
             {
-                var result = ShakeItEffects.Setup(ShakeItEffects.GetSettings(PluginManager), kind, _active.ClassGainPercent, Path.Combine(GetStorageDirectory(), "CarData.ProfileBackups"));
+                var result = ShakeItEffects.Setup(ShakeItEffects.GetSettings(PluginManager), kind, _active.ClassGainPercent, ProfileBackupDirectory);
                 LogInfo("Effect " + kind + " in ShakeIt: " + result);
                 return result;
             }
@@ -373,6 +373,20 @@ namespace User.CarDataPlugin
                 throw;
             }
         }
+
+        /// <summary>Returns an action that deletes the effect from the current ShakeIt profile, null if it is not there. The caller asks the user first.</summary>
+        public Action PrepareDeleteEffect(EffectKind kind)
+        {
+            var delete = ShakeItEffects.PrepareDelete(ShakeItEffects.GetSettings(PluginManager), kind, ProfileBackupDirectory);
+            if (delete == null) { return null; }
+            return () =>
+            {
+                delete();
+                LogInfo("Effect " + kind + " in ShakeIt: Deleted");
+            };
+        }
+
+        private string ProfileBackupDirectory { get { return Path.Combine(GetStorageDirectory(), "CarData.ProfileBackups"); } }
 
         /// <summary>Sets the ShakeIt group to the class gain; switches to the UI thread if necessary.</summary>
         private void ApplyClassGain()

@@ -37,7 +37,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 
 ## Styleguide
 
-- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.4.0**. `src\CarData\Style` contains the unchanged copies of its
+- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.4.1**. `src\CarData\Style` contains the unchanged copies of its
   `components` (only the namespace differs); own styles are in `CarDataControl.xaml`.
 - Check the pictures of the UI test after every change of the look: dark, light, narrow, English and German.
 - Deliberate deviations: no main switch in the status card, it shows the state of saving instead; the active simulation has no game controller in
@@ -51,11 +51,13 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
   "Update" at "Engine Vibration" on the tab "Effects" again.
 - Effects are set up directly in ShakeIt, not via the clipboard. The class gain applies only through the gain of the ShakeIt
   group (fixed ID in `ShakeItEffects.cs`, never change it), not inside the formulas.
-- The group is always created at the top level of the profile. The buttons only create and update the plugin's own effects
+- The group is always created at the top level of the profile. The buttons only create, update and delete the plugin's own effects
   (fixed IDs, never change them); effects of the user are never moved or changed.
 - The gain scripts of engine start and fuel pump and both curbs scripts must calculate exactly like the originals in `tests\FormulaTest\reference`
   (exception: no fuel pump for the class ID `road`).
 - ShakeIt profiles are only changed after a click and after a backup; the only automatic change is the gain of the group.
+- An effect is only deleted after the user has confirmed the same dialog as in ShakeIt (`SHMessageBox` with the texts of SimHub). The group stays,
+  as it may contain effects of the user.
 - Table edits take effect immediately.
 - The arrow keys change every number by 1 (also idle and max RPM), only roughness by 0.1. For cylinders they stop at 1, as 0 turns the preset
   into an electric motor.

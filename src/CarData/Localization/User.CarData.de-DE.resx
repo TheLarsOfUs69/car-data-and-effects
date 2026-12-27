@@ -322,7 +322,7 @@ Das Plugin stellt den Gain seiner ShakeIt-Gruppe auf den Gain der Klasse des akt
 Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuordnung und laufen mit 50 %.</value>
   </data>
   <data name="UI_Classes_Col_Gain" xml:space="preserve">
-    <value>Klassen-Gain</value>
+    <value>Klassen-Gain %</value>
   </data>
   <data name="UI_Classes_Col_Gain_Tooltip" xml:space="preserve">
     <value>Endgültiger Multiplikator der Effekte in der ShakeIt-Gruppe in Prozent (0–200).</value>
@@ -376,6 +376,12 @@ Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speich
   </data>
   <data name="UI_Effects_Update" xml:space="preserve">
     <value>Aktualisieren</value>
+  </data>
+  <data name="UI_Effects_Delete" xml:space="preserve">
+    <value>Effekt löschen</value>
+  </data>
+  <data name="UI_Effects_Delete_Tooltip" xml:space="preserve">
+    <value>Löscht den Effekt mit seinen Einstellungen (z. B. Lautstärke und Ausgänge) aus dem aktuellen ShakeIt-Profil. SimHub fragt vorher nach.</value>
   </data>
 
   <!-- Effects and setup -->
@@ -435,6 +441,12 @@ Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speich
   </data>
   <data name="Status_EffectFailed" xml:space="preserve">
     <value>{effect} konnte nicht eingerichtet werden: {error}</value>
+  </data>
+  <data name="Status_EffectDeleted" xml:space="preserve">
+    <value>{effect} aus dem Profil „{profile}“ gelöscht.</value>
+  </data>
+  <data name="Status_EffectDeleteFailed" xml:space="preserve">
+    <value>{effect} konnte nicht gelöscht werden: {error}</value>
   </data>
   <data name="UI_Setup_Step1" xml:space="preserve">
     <value>In ShakeIt Bass Shakers das Profil wählen, das du für deine Sim nutzt. Sein Name steht unten.</value>

@@ -322,7 +322,7 @@ The plugin sets the gain of its ShakeIt group to the gain of the active car's cl
 If a class is deleted, the affected cars lose their class assignment and run at 50%.</value>
   </data>
   <data name="UI_Classes_Col_Gain" xml:space="preserve">
-    <value>Class Gain</value>
+    <value>Class Gain %</value>
   </data>
   <data name="UI_Classes_Col_Gain_Tooltip" xml:space="preserve">
     <value>Final multiplier of the effects in the ShakeIt group in percent (0–200).</value>
@@ -376,6 +376,12 @@ Your own effects in the profile are never changed. Before every change, the plug
   </data>
   <data name="UI_Effects_Update" xml:space="preserve">
     <value>Update</value>
+  </data>
+  <data name="UI_Effects_Delete" xml:space="preserve">
+    <value>Delete Effect</value>
+  </data>
+  <data name="UI_Effects_Delete_Tooltip" xml:space="preserve">
+    <value>Deletes the effect from the current ShakeIt profile, including its settings there (e.g. volume and outputs). SimHub asks first.</value>
   </data>
 
   <!-- Effects and setup -->
@@ -435,6 +441,12 @@ Your own effects in the profile are never changed. Before every change, the plug
   </data>
   <data name="Status_EffectFailed" xml:space="preserve">
     <value>{effect} could not be set up: {error}</value>
+  </data>
+  <data name="Status_EffectDeleted" xml:space="preserve">
+    <value>{effect} deleted from the profile “{profile}”.</value>
+  </data>
+  <data name="Status_EffectDeleteFailed" xml:space="preserve">
+    <value>{effect} could not be deleted: {error}</value>
   </data>
   <data name="UI_Setup_Step1" xml:space="preserve">
     <value>In ShakeIt Bass Shakers, select the profile you use for your sim. Its name is shown below.</value>

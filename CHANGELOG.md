@@ -8,6 +8,19 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.4] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- "Effects": button "Delete Effect" next to "Update" for every effect that is set up. It deletes the effect from the current ShakeIt
+  profile after the same confirmation dialog as in ShakeIt. Before that, a copy of the profile is saved.
+
+### Changed
+
+- "Car Classes": the column "Class Gain" is now called "Class Gain %".
+
 ## [0.7.3] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

@@ -375,7 +375,27 @@
                                             <StackPanel>
                                             <ContentControl Style="{StaticResource EntryRow}">
                                                 <DockPanel>
-                                                    <Button DockPanel.Dock="Right" Content="{Binding ActionText}" MinWidth="110" Padding="12,5" IsEnabled="{Binding CanSetUp}" Click="SetUpEffect_Click" />
+                                                    <!-- Without the effect there is nothing to delete, then the first button takes the width of both -->
+                                                    <Grid DockPanel.Dock="Right" VerticalAlignment="Center">
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="120" /><ColumnDefinition Width="6" /><ColumnDefinition Width="120" /></Grid.ColumnDefinitions>
+                                                        <Button Content="{Binding ActionText}" Padding="8,5" HorizontalAlignment="Stretch" IsEnabled="{Binding CanSetUp}" Click="SetUpEffect_Click">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                                    <Setter Property="Grid.ColumnSpan" Value="3" />
+                                                                    <Style.Triggers><DataTrigger Binding="{Binding IsSetUp}" Value="True"><Setter Property="Grid.ColumnSpan" Value="1" /></DataTrigger></Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                        </Button>
+                                                        <Button Grid.Column="2" Content="{loc:Loc UI_Effects_Delete}" Padding="8,5" HorizontalAlignment="Stretch" Click="DeleteEffect_Click"
+                                                                ToolTip="{loc:Loc UI_Effects_Delete_Tooltip}">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers><DataTrigger Binding="{Binding IsSetUp}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                        </Button>
+                                                    </Grid>
                                                     <Ellipse Width="9" Height="9" Margin="0,1,10,0" VerticalAlignment="Center">
                                                         <Ellipse.Style>
                                                             <Style TargetType="Ellipse">

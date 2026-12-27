@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -977,6 +978,35 @@ namespace User.CarDataPlugin
             RefreshEffects();
         }
 
+        /// <summary>Asks before an effect is deleted; only the tests replace the dialog.</summary>
+        internal Func<Task<bool>> ConfirmDelete = ShakeItEffects.ConfirmDelete;
+        private bool _confirmingDelete;
+
+        private async void DeleteEffect_Click(object sender, RoutedEventArgs e)
+        {
+            if (_confirmingDelete) { return; }
+            _confirmingDelete = true;
+            var row = (EffectRow)((FrameworkElement)sender).DataContext;
+            try
+            {
+                var profile = _plugin.GetShakeItStatus().ProfileName;
+                var delete = _plugin.PrepareDeleteEffect(row.Kind);
+                if (delete != null && await ConfirmDelete())
+                {
+                    delete();
+                    SetEffectStatus(() => Loc.F("Status_EffectDeleted", "effect", row.Name, "profile", profile));
+                }
+            }
+            catch (Exception ex)
+            {
+                CarData.LogWarn("Effect " + row.Kind + " could not be deleted: " + ex);
+                var error = ex.Message;
+                SetEffectStatus(() => Loc.F("Status_EffectDeleteFailed", "effect", row.Name, "error", error));
+            }
+            finally { _confirmingDelete = false; }
+            RefreshEffects();
+        }
+
         private void RefreshEffects()
         {
             var s = _plugin.GetShakeItStatus();
@@ -995,6 +1025,7 @@ namespace User.CarDataPlugin
                 row.StateText = Loc.T("Effect_State_" + state);
                 row.WarningText = s.Similar.Contains(row.Kind) ? Loc.T("Effects_Similar") : "";
                 row.CanSetUp = state == EffectState.Missing || state == EffectState.Outdated;
+                row.IsSetUp = state != EffectState.Missing && state != EffectState.Unavailable;
                 if (row.Range != null) { row.Range.Refresh(row.Name); }
             }
         }
@@ -1136,6 +1167,7 @@ namespace User.CarDataPlugin
         private string _actionText = "";
         private string _warningText = "";
         private bool _canSetUp;
+        private bool _isSetUp;
 
         public EffectRow(EffectKind kind, string nameKey, EffectRange range = null)
         {
@@ -1155,6 +1187,8 @@ namespace User.CarDataPlugin
         public string StateText { get { return _stateText; } set { Set(ref _stateText, value); } }
         public string WarningText { get { return _warningText; } set { Set(ref _warningText, value); } }
         public bool CanSetUp { get { return _canSetUp; } set { Set(ref _canSetUp, value); } }
+        /// <summary>The effect is in the current profile, so it can be deleted.</summary>
+        public bool IsSetUp { get { return _isSetUp; } set { Set(ref _isSetUp, value); } }
     }
 
     /// <summary>Frequency range of an effect. The values and their limits belong to the settings of the plugin.</summary>

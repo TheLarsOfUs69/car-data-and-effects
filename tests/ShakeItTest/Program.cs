@@ -376,13 +376,53 @@ namespace ShakeItTest
             window.Show();
             ((TabControl)control.FindName("MainTabs")).SelectedIndex = 3;
             Pump();
-            var buttons = Children<Button>(control).Where(x => x.IsVisible && x.DataContext is EffectRow).ToList();
+            var buttons = Children<Button>(control).Where(x => x.IsVisible && x.DataContext is EffectRow && !Equals(x.Content, Loc.T("UI_Effects_Delete"))).ToList();
             Check(buttons.Count == 6 && buttons.Select(x => x.IsEnabled).SequenceEqual(new[] { true, true, true, true, true, false }), "Sechs Buttons, eingerichteter Effekt gesperrt");
             Save(control, "effects-before.png");
             foreach (var b in buttons.Take(5)) { b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump(); Console.WriteLine("    " + control.EffectStatusText); }
             Check(buttons.All(x => !x.IsEnabled) && FindGroup(s).EffectsContainers.Count == 6, "Klicks legen die Effekte an, danach sind alle Buttons gesperrt");
             Check(control.ProfileText.Contains("Test: Profil") && control.GroupText.Contains("Class Gain") && control.GroupGainText.Contains("85") && Directory.GetFiles(Path.Combine(plugin.GetStorageDirectory(), "CarData.ProfileBackups"), "*.siprofile").Length == 5, "Profil, Gruppe und Sicherungen: " + control.GroupText);
             Save(control, "effects-after.png");
+            // Löschen: Abbrechen ändert nichts, OK entfernt nur diesen Effekt und sichert vorher das Profil
+            Func<List<Button>> deleteButtons = () => Children<Button>(control).Where(x => x.IsVisible && x.DataContext is EffectRow && Equals(x.Content, Loc.T("UI_Effects_Delete"))).ToList();
+            var confirm = typeof(CarDataControl).GetField("ConfirmDelete", Any); var realDialog = confirm.GetValue(control);
+            Func<int> copies = () => Directory.GetFiles(Path.Combine(plugin.GetStorageDirectory(), "CarData.ProfileBackups"), "*.siprofile").Length;
+            Action<EffectKind> clickDelete = kind => { deleteButtons().Single(x => ((EffectRow)x.DataContext).Kind == kind).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump(); };
+            Check(deleteButtons().Count == 6, "Sechs Löschen-Buttons");
+            var questions = 0; var copiesBefore = copies();
+            confirm.SetValue(control, (Func<System.Threading.Tasks.Task<bool>>)(() => { questions++; return System.Threading.Tasks.Task.FromResult(false); }));
+            clickDelete(EffectKind.EngineStart);
+            Check(questions == 1 && FindGroup(s).EffectsContainers.Count == 6 && copies() == copiesBefore, "Abbrechen: nichts gelöscht, keine Sicherung");
+            var others = FindGroup(s).EffectsContainers.Where(x => x.ContainerId != ShakeItEffects.GetId(EffectKind.EngineStart)).ToList();
+            // Während der Frage wechselt das Profil: gelöscht wird trotzdem nur im ursprünglichen
+            var answer = new System.Threading.Tasks.TaskCompletionSource<bool>(); var first = s.CurrentProfile;
+            var twin = new CustomEffectContainer { ContainerId = ShakeItEffects.GetId(EffectKind.EngineStart), Description = "Zwilling", IsEnabled = true }; other.EffectsContainers.Add(twin);
+            confirm.SetValue(control, (Func<System.Threading.Tasks.Task<bool>>)(() => { questions++; return answer.Task; }));
+            clickDelete(EffectKind.EngineStart); clickDelete(EffectKind.Curbs);
+            Check(questions == 2 && FindGroup(s).EffectsContainers.Count == 6, "Solange gefragt wird, passiert nichts, auch bei weiteren Klicks");
+            s.CurrentProfile = other; answer.SetResult(true); Pump();
+            Check(other.EffectsContainers.Contains(twin), "Profil gewechselt: anderes Profil unberührt");
+            s.CurrentProfile = first; other.EffectsContainers.Remove(twin);
+            control.Dispatcher.Invoke(() => typeof(CarDataControl).GetMethod("RefreshEffects", Any).Invoke(control, null)); Pump();
+            Check(FindGroup(s).EffectsContainers.SequenceEqual(others) && copies() == copiesBefore + 1, "OK: nur Engine Start gelöscht, eine Sicherung, übrige unverändert");
+            Check(control.EffectRows.Single(x => x.Kind == EffectKind.EngineStart).State == EffectState.Missing && deleteButtons().Count == 5 && control.EffectStatusText.Contains("Engine Start"), "Anzeige nach dem Löschen: " + control.EffectStatusText);
+            Save(control, "effects-deleted.png");
+            var create = buttons.Single(x => ((EffectRow)x.DataContext).Kind == EffectKind.EngineStart); var update = buttons.Single(x => ((EffectRow)x.DataContext).Kind == EffectKind.EngineVibration); var bin = deleteButtons()[0];
+            Check(Math.Abs(create.ActualWidth - update.ActualWidth - 6 - bin.ActualWidth) < 2 && Math.Abs(create.TranslatePoint(new Point(0, 0), control).X - update.TranslatePoint(new Point(0, 0), control).X) < 1, "Anlegen ist so breit wie beide Buttons: " + create.ActualWidth);
+            create.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump();
+            Check(FindGroup(s).EffectsContainers.Count == 6 && deleteButtons().Count == 6 && control.EffectRows.All(x => x.State == EffectState.Ready), "Nach dem Löschen wieder angelegt");
+            foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind))) { ShakeItEffects.PrepareDelete(s, kind, _backups)(); }
+            Check(FindGroup(s) != null && FindGroup(s).EffectsContainers.Count == 0 && ShakeItEffects.PrepareDelete(s, EffectKind.Curbs, _backups) == null, "Leere Gruppe bleibt, Fehlendes lässt sich nicht löschen");
+            foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind))) { Setup(s, kind, 85); }
+            // Der echte Dialog von SimHub lässt sich öffnen und wartet auf eine Antwort
+            confirm.SetValue(control, realDialog);
+            var windowsBefore = Application.Current.Windows.Count;
+            clickDelete(EffectKind.Curbs); Pump();
+            var dialogs = Application.Current.Windows.Cast<Window>().Where(w => w != window).ToList();
+            Console.WriteLine("    Dialog: Fenster " + windowsBefore + " -> " + Application.Current.Windows.Count + " " + string.Join(", ", dialogs.Select(w => w.GetType().FullName + " '" + w.Title + "'")) + " | Status: " + control.EffectStatusText);
+            Check(FindGroup(s).EffectsContainers.Count == 6, "Ohne Antwort wird nichts gelöscht");
+            foreach (var w in dialogs) { w.Close(); } Pump();
+            Check(FindGroup(s).EffectsContainers.Count == 6, "Schließen des Dialogs löscht nichts");
             s.CurrentProfile.EffectsContainers.Add(new GearEffectContainer { IsEnabled = true });
             control.Dispatcher.Invoke(() => typeof(CarDataControl).GetMethod("RefreshEffects", Any).Invoke(control, null)); Pump();
             Check(control.EffectRows.Count(x => x.WarningText.Length > 0) == 1 && control.EffectRows.Last().WarningText.Length > 0, "Hinweis steht nur beim ähnlichen Effekt");

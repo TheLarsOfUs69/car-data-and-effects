@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using System.Windows;
 using SimHub.Plugins;
 using SimHub.Plugins.DataPlugins.ShakeItV3;
 using SimHub.Plugins.DataPlugins.ShakeItV3.EffectsContainers;
@@ -11,7 +13,9 @@ using SimHub.Plugins.DataPlugins.ShakeItV3.Filters;
 using SimHub.Plugins.DataPlugins.ShakeItV3.Outputs.Audio;
 using SimHub.Plugins.DataPlugins.ShakeItV3.Settings;
 using SimHub.Plugins.OutputPlugins.Dash.GLCDTemplating;
+using SimHub.Plugins.Styles;
 using WoteverCommon;
+using WoteverLocalization;
 
 namespace User.CarDataPlugin
 {
@@ -49,7 +53,7 @@ namespace User.CarDataPlugin
     /// <summary>
     /// Sets up the effects of the plugin in ShakeIt Bass Shakers and controls the gain of their group.
     /// SimHub multiplies the gain of an effect by the gains of all groups around it, so the group applies the
-    /// class gain to every effect inside. The plugin only creates and updates its own effects, which it recognizes by
+    /// class gain to every effect inside. The plugin only creates, updates and deletes its own effects, which it recognizes by
     /// fixed IDs; all other effects in the profile are never changed. SimHub does not document these classes: after an update of SimHub they may
     /// have changed, so callers must expect exceptions. All methods must be called on the UI thread.
     /// </summary>
@@ -158,6 +162,34 @@ namespace User.CarDataPlugin
             }
             CreateEffect(settings, profile, group ?? CreateGroup(profile, classGainPercent), kind);
             return EffectSetupResult.Created;
+        }
+
+        /// <summary>
+        /// Returns an action that deletes the effect which is now in the current profile, null if there is none. It stays the same effect
+        /// even if the profile changes before the user has confirmed. A copy of the profile is saved first; the group is kept.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static Action PrepareDelete(ShakeItSettings settings, EffectKind kind, string backupDirectory)
+        {
+            var profile = settings != null ? settings.CurrentProfile : null;
+            var effect = profile != null ? FindOwn(profile, kind) : null;
+            if (effect == null) { return null; }
+            return () =>
+            {
+                // Same step as in SimHub when an effect is deleted by hand
+                var parent = effect.Parent;
+                if (parent == null || !parent.EffectsContainers.Contains(effect)) { return; }
+                SaveBackup(profile, backupDirectory);
+                parent.EffectsContainers.Remove(effect);
+            };
+        }
+
+        /// <summary>The question ShakeIt asks before it deletes an effect: same dialog, same text, in the language of SimHub.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static async Task<bool> ConfirmDelete()
+        {
+            return await SHMessageBox.Show(SLoc.GetValue("ShakeItSettings_DeleteEffectMessage", null), SLoc.GetValue("ShakeItSettings_DeleteEffectTitle", null),
+                MessageBoxButton.OKCancel, MessageBoxImage.Question) == System.Windows.Forms.DialogResult.OK;
         }
 
         // ---------- Finding ----------

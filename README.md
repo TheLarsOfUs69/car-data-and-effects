@@ -116,7 +116,8 @@ Engine presets and car classes are shared by all simulations, so renaming and de
   `CarData.Settings.json`).
 - **Effects in ShakeIt:** shows the current ShakeIt profile, the class gain group and one row per effect with its state and a
   button "Create" or "Update". The dot is green if the effect is set up, red if it needs attention, gray if it is missing or
-  switched off. A button is only active if a click would change something.
+  switched off. A button is only active if a click would change something. "Delete Effect" next to it is visible as soon as the
+  effect is in the current profile.
 - **Frequency range:** in the row below engine vibration (default 20–80 Hz) and engine start (default 30–70 Hz). Lower and upper
   limit are adjustable from 10 to 120 Hz with a distance of at least 2 Hz; inputs are clamped so that these rules always hold.
   A note appears outside the recommended shaker range of 20–80 Hz. The button next to the fields restores the default.
@@ -235,6 +236,9 @@ These are only start values, everything can be changed in ShakeIt.
   `road`; if this ID is changed in the class table, the pump also runs for road cars.
 - **Engine Start, Fuel Pump and Curbs** read raw data (`GameRawData.Physics.*`) and were tuned for Assetto Corsa EVO. They stay
   silent in sims that do not provide these values.
+- **Delete an effect:** "Delete Effect" shows the same confirmation dialog as ShakeIt and then deletes only this effect from the
+  current profile, including its settings in ShakeIt (e.g. volume and outputs). The group stays, and the frequency ranges
+  are kept in the plugin. If the effect is created again, it has the start values of the table above.
 - **Copy of the profile:** before every change, the profile is saved to `PluginsData\Common\CarData.ProfileBackups`. It can be
   imported in the profile manager of ShakeIt. SimHub itself saves the changed profile when it is closed.
 - If the plugin is disabled, engine vibration stays off and the group keeps its last gain.
