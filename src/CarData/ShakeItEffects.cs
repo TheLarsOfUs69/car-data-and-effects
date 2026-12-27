@@ -77,15 +77,17 @@ namespace User.CarDataPlugin
         private static readonly Dictionary<EffectKind, Definition> Definitions = new Dictionary<EffectKind, Definition>
         {
             { EffectKind.EngineVibration, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10011", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10021", "Engine Vibration")
-                { ChannelGroup = "Engine Vibration", Gain = FormulaGenerator.GainResourceName, Frequency = FormulaGenerator.FrequencyResourceName } },
+                { ChannelGroup = "CDFX - Engine Vibration", Gain = FormulaGenerator.GainResourceName, Frequency = FormulaGenerator.FrequencyResourceName } },
             { EffectKind.EngineStart, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10012", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10022", "Engine Start")
-                { ChannelGroup = "Engine Start FX", Gain = "engine-start-gain.js", Frequency = "engine-start-frequency.js", FrequencySetup = "engine-start-setup.js" } },
+                { ChannelGroup = "CDFX - Engine Start", Gain = "engine-start-gain.js", Frequency = "engine-start-frequency.js", FrequencySetup = "engine-start-setup.js" } },
             { EffectKind.FuelPump, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10013", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10023", "Fuel Pump")
-                { ChannelGroup = "Fuel Pump FX", Gain = "fuel-pump-gain.js", GainSetup = "fuel-pump-setup.js" } },
-            { EffectKind.RoadVibration, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10014", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10024", "Road Vibration") },
+                { ChannelGroup = "CDFX - Fuel Pump", Gain = "fuel-pump-gain.js", GainSetup = "fuel-pump-setup.js" } },
+            { EffectKind.RoadVibration, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10014", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10024", "Road Vibration")
+                { ChannelGroup = "CDFX - Road Vibration" } },
             { EffectKind.CurbRumble, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10015", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10025", "Curb Rumble")
-                { Gain = "curb-rumble-gain.js", Frequency = "curb-rumble-frequency.js", ChannelGroup = "Curb Rumble FX", OldName = "Curbs", OldChannelGroup = "LFX - Curbs" } },
-            { EffectKind.GearShift, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10016", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10026", "Gear Shift") }
+                { Gain = "curb-rumble-gain.js", Frequency = "curb-rumble-frequency.js", ChannelGroup = "CDFX - Curb Rumble", OldName = "Curbs", OldChannelGroup = "LFX - Curbs" } },
+            { EffectKind.GearShift, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10016", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10026", "Gear Shift")
+                { ChannelGroup = "CDFX - Gear Shift" } }
         };
 
         private sealed class Definition
@@ -103,7 +105,7 @@ namespace User.CarDataPlugin
             public string Frequency { get; set; }
             /// <summary>Template of the code that SimHub runs once before the frequency formula, null if there is none.</summary>
             public string FrequencySetup { get; set; }
-            /// <summary>Channel group of the output, null for the default of SimHub.</summary>
+            /// <summary>Channel group of the output for new effects; the user can change it in ShakeIt.</summary>
             public string ChannelGroup { get; set; }
             /// <summary>Name in earlier versions, null if it has never changed.</summary>
             public string OldName { get; set; }
@@ -438,6 +440,12 @@ namespace User.CarDataPlugin
             effect.SetDefaults(profile.OutputMode);
             effect.LoadDefaultSettings();
             effect.LoadDefaultPlatformSettings(profile, settings);
+            // SimHub has a default assignment of the outputs for its own effects: a new channel group starts with a copy of it
+            if (!(effect is CustomEffectContainer))
+            {
+                CopyChannels(settings.OutputManager, effect.ContainerType, effect.ContainerType + definition.ChannelGroup);
+                CopyChannels(profile.OutputManager, effect.ContainerType, effect.ContainerType + definition.ChannelGroup);
+            }
             ApplyStartValues(effect, kind);
             group.EffectsContainers.Add(effect);
         }
@@ -447,7 +455,7 @@ namespace User.CarDataPlugin
         {
             var tone = effect.Output as ToneOutput;
             var gamma = effect.Filter as GammaFilter;
-            if (Definitions[kind].ChannelGroup != null) { SetChannelGroup(effect, Definitions[kind].ChannelGroup); }
+            SetChannelGroup(effect, Definitions[kind].ChannelGroup);
             switch (kind)
             {
                 case EffectKind.EngineVibration:

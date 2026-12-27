@@ -61,6 +61,8 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 - ShakeIt profiles are only changed after a click and after a backup. Automatic changes are only the gain of the inner groups and,
   once per start and profile, the conversion of earlier versions (also after a backup): groups for the effects (up to 0.7.5), new names
   instead of the exact names of earlier versions (main group up to 0.7.4; "Curbs" up to 0.7.6: effect, group, channel group with its outputs).
+- Channel groups of new effects: `CDFX - <name of the effect>`. Existing effects keep theirs. A new group of road vibration and gear shift starts
+  with a copy of the default outputs of SimHub; an existing group is never overwritten.
 - An effect is only deleted after the user has confirmed the same dialog as in ShakeIt (`SHMessageBox` with the texts of SimHub). Its inner
   group is deleted as well if it is empty then; the main group stays, as it may contain effects of the user.
 - Table edits take effect immediately.

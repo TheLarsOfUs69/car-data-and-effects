@@ -8,6 +8,15 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.9] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- New effects get the channel group "CDFX - " and their name, now also road vibration and gear shift, which start with a copy of the default
+  outputs of SimHub. Existing effects keep their channel group. "Curbs" from 0.7.6 or earlier changes directly to "CDFX - Curb Rumble".
+
 ## [0.7.8] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

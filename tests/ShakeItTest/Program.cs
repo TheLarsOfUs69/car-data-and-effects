@@ -239,8 +239,10 @@ namespace ShakeItTest
             var pump = (CustomEffectContainer)Own(s, EffectKind.FuelPump);
             Check(Near(pump.Gain, 5.8) && ((ToneOutput)pump.Output).Frequency == 100 && pump.FrontLeftFormula.PreExpression.Contains("DURATION_MS = 2500") && pump.FrontLeftFormula.Expression.Contains("'road'"), "Fuel Pump: 5,8, 100 Hz, Startcode getrennt");
             var curbs = (CustomEffectContainer)Own(s, EffectKind.CurbRumble);
-            Check(Near(curbs.Gain, 100) && curbs.ForceFrequencies && curbs.FrontLeftFrequencyFormula.Expression.Contains("CURB RUMBLE - FORMULA 2") && curbs.Output.ChannelGroupName == "Curb Rumble FX", "Curb Rumble: 100, beide Formeln, Kanalgruppe");
+            Check(Near(curbs.Gain, 100) && curbs.ForceFrequencies && curbs.FrontLeftFrequencyFormula.Expression.Contains("CURB RUMBLE - FORMULA 2") && curbs.Output.ChannelGroupName == "CDFX - Curb Rumble", "Curb Rumble: 100, beide Formeln, Kanalgruppe");
             Check(ShakeItEffects.GetStatus(s).Effects.Values.All(x => x == EffectState.Ready) && ShakeItEffects.GetStatus(s).Similar.Count == 0, "Alles eingerichtet, kein Hinweis auf ähnliche Effekte");
+
+            Check(Kinds.All(k => Own(s, k).Output.AssignToChannelGroup && Own(s, k).Output.ChannelGroupName == "CDFX - " + Own(s, k).Description), "Alle Effekte mit Kanalgruppe CDFX: " + string.Join(", ", Kinds.Select(k => Own(s, k).Output.ChannelGroupName)));
 
             var before = Backups();
             foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind))) { Check(Setup(s, kind) == EffectSetupResult.Unchanged, "Zweiter Klick ändert nichts: " + kind); }
@@ -254,6 +256,34 @@ namespace ShakeItTest
             ShakeItEffects.ApplyGains(copy, k => k == EffectKind.GearShift ? 80 : 40);
             Check(Kinds.All(k => Near(FindGroup(copy, k).Gain, k == EffectKind.GearShift ? 80 : 40)) && Near(FindGroup(copy).Gain, 70), "Untergruppen nach dem Laden wiedererkannt, eigener Gain je Effekt, Hauptgruppe bleibt beim Nutzer");
             Check(Near(Own(copy, EffectKind.GearShift).GetEffectiveGain(), 84.7 * 0.8 * 0.7), "SimHub rechnet Effekt × Untergruppe × Hauptgruppe");
+        }
+
+        /// <summary>Soundkarte ohne gespeicherte Ausgänge hinzufügen.</summary>
+        private static AudioChannelSettings AddSound(ShakeItSettings<SoundOutputManager> s)
+        {
+            if (s.OutputManager == null) { s.OutputManager = new SoundOutputManager(); }
+            if (s.OutputManager.ChannelsSettingsV3 == null) { typeof(SoundOutputManager).GetProperty("ChannelsSettingsV3").SetValue(s.OutputManager, new System.Collections.ObjectModel.ObservableCollection<AudioChannelSettings>()); }
+            var sound = new AudioChannelSettings(); var storeProperty = typeof(AudioChannelSettings).GetProperty("EffectToChannelsMapStore");
+            if (sound.EffectToChannelsMapStore == null) { storeProperty.SetValue(sound, Activator.CreateInstance(storeProperty.PropertyType)); }
+            s.OutputManager.ChannelsSettingsV3.Add(sound);
+            return sound;
+        }
+
+        /// <summary>Neue Kanalgruppen von Road Vibration und Gear Shift beginnen mit den Standardausgängen, vorhandene bleiben.</summary>
+        private static void TestOutputs()
+        {
+            const string gear = "GearEffectContainer", road = "WheelsVibrationContainer", group = "CDFX - Gear Shift";
+            Func<int, string> map = level => "{\"MapsStore\":\"0;0;100;;;|1;1;" + level + ";;;|2;0;100;;;|3;0;100;;;|4;0;100;;;|5;0;100;;;|6;0;100;;;|7;0;100;;;\"}";
+            var s = NewSettings(); var first = AddSound(s).EffectToChannelsMapStore; var second = AddSound(s).EffectToChannelsMapStore;
+            JsonConvert.PopulateObject("{\"" + gear + "\":{\"All\":" + map(55) + "},\"" + road + "\":{\"Left\":" + map(40) + ",\"Right\":" + map(45) + "}}", first);
+            JsonConvert.PopulateObject("{\"" + gear + "\":{\"All\":" + map(55) + "},\"" + gear + group + "\":{\"All\":" + map(70) + "}}", second);
+            Func<object, string> text = JsonConvert.SerializeObject;
+            var gearBefore = text(first[gear]); var roadBefore = text(first[road]); var ownBefore = text(second[gear + group]);
+            Setup(s, EffectKind.GearShift); Setup(s, EffectKind.RoadVibration);
+            Check(gearBefore.Contains("1;1;55") && text(first[gear + group]) == gearBefore && text(first[road + "CDFX - Road Vibration"]) == roadBefore, "Neue Kanalgruppen beginnen mit den Standardausgängen");
+            Check(ownBefore.Contains("1;1;70") && text(second[gear + group]) == ownBefore, "Vorhandene Kanalgruppe wird nicht überschrieben");
+            first[gear + group].Values.First().GetMap(1).IsEnabled = false;
+            Check(text(first[gear]) == gearBefore && text(first[road]) == roadBefore, "Standardausgänge bleiben unverändert und unabhängig");
         }
 
         private static void TestExistingEffects()
@@ -322,6 +352,7 @@ namespace ShakeItTest
             Check(Setup(s, EffectKind.EngineVibration) == EffectSetupResult.Unchanged, "Ausgeschalteter Effekt wird nicht doppelt angelegt");
 
             TestUpgrade();
+            TestOutputs();
 
             // Gruppe gelöscht
             s.CurrentProfile.EffectsContainers.Remove(group);
@@ -393,16 +424,12 @@ namespace ShakeItTest
                 return x;
             };
             var ren = oldCurbs(); var userCurbs = OldEngine(50); userCurbs.Description = "Curbs"; ren.CurrentProfile.EffectsContainers.Add(userCurbs); userCurbs.SetDefaults(ren.CurrentProfile.OutputMode); userCurbs.Output.AssignToChannelGroup = true; userCurbs.Output.ChannelGroupName = "LFX - Curbs";
-            if (ren.OutputManager == null) { ren.OutputManager = new SoundOutputManager(); }
-            if (ren.OutputManager.ChannelsSettingsV3 == null) { typeof(SoundOutputManager).GetProperty("ChannelsSettingsV3").SetValue(ren.OutputManager, new System.Collections.ObjectModel.ObservableCollection<AudioChannelSettings>()); }
-            var sound = new AudioChannelSettings(); var storeProperty = typeof(AudioChannelSettings).GetProperty("EffectToChannelsMapStore");
-            if (sound.EffectToChannelsMapStore == null) { storeProperty.SetValue(sound, Activator.CreateInstance(storeProperty.PropertyType)); }
-            ren.OutputManager.ChannelsSettingsV3.Add(sound); const string oldKey = "CustomEffectContainerLFX - Curbs", newKey = "CustomEffectContainerCurb Rumble FX";
+            var sound = AddSound(ren); const string oldKey = "CustomEffectContainerLFX - Curbs", newKey = "CustomEffectContainerCDFX - Curb Rumble";
             JsonConvert.PopulateObject("{\"" + oldKey + "\":{\"All\":{\"MapsStore\":\"0;0;100;;;|1;1;55;;;|2;0;100;;;|3;0;100;;;|4;0;100;;;|5;0;100;;;|6;0;100;;;|7;0;100;;;\"}}}", sound.EffectToChannelsMapStore);
             var mapBefore = JsonConvert.SerializeObject(sound.EffectToChannelsMapStore[oldKey]); var userBefore = JsonConvert.SerializeObject(userCurbs); copies = Backups();
             Check(ShakeItEffects.UpgradeProfile(ren, ren.CurrentProfile, k => 60, _backups) && Backups() == copies + 1, "Curbs umbenannt, eine Sicherung");
             var renamedEffect = Own(ren, EffectKind.CurbRumble);
-            Check(renamedEffect.Description == "Curb Rumble" && FindGroup(ren, EffectKind.CurbRumble).Description == "Curb Rumble" && renamedEffect.Output.ChannelGroupName == "Curb Rumble FX" && Near(renamedEffect.Gain, 44), "Effekt, Untergruppe und Kanalgruppe umbenannt, Lautstärke bleibt");
+            Check(renamedEffect.Description == "Curb Rumble" && FindGroup(ren, EffectKind.CurbRumble).Description == "Curb Rumble" && renamedEffect.Output.ChannelGroupName == "CDFX - Curb Rumble" && Near(renamedEffect.Gain, 44), "Effekt, Untergruppe und Kanalgruppe umbenannt, Lautstärke bleibt");
             Check(mapBefore.Contains("1;1;55") && JsonConvert.SerializeObject(sound.EffectToChannelsMapStore[newKey]) == mapBefore && JsonConvert.SerializeObject(sound.EffectToChannelsMapStore[oldKey]) == mapBefore, "Ausgänge übernommen: " + JsonConvert.SerializeObject(sound.EffectToChannelsMapStore[newKey]));
             sound.EffectToChannelsMapStore[newKey].Values.First().GetMap(1).IsEnabled = !sound.EffectToChannelsMapStore[newKey].Values.First().GetMap(1).IsEnabled;
             Check(JsonConvert.SerializeObject(sound.EffectToChannelsMapStore[oldKey]) == mapBefore, "Beide Zuordnungen sind danach unabhängig");
@@ -587,6 +614,8 @@ namespace ShakeItTest
                 s.CurrentProfile = profile;
                 Print("Vorher", s);
                 var own = JsonConvert.SerializeObject(profile.EffectsContainers.ToList());
+                var maps = s.OutputManager.ChannelsSettingsV3.Select(c => c.EffectToChannelsMapStore.ToDictionary(x => x.Key, x => JsonConvert.SerializeObject(x.Value))).ToList();
+                var missing = Kinds.Where(k => State(s, k) == EffectState.Missing).ToList();
                 var group = FindGroup(s);
                 foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind)))
                 {
@@ -594,6 +623,8 @@ namespace ShakeItTest
                     Console.WriteLine("    " + kind + ": " + before + " -> " + Setup(s, kind));
                 }
                 Print("Nachher", s);
+                Check(missing.All(k => Own(s, k).Output.ChannelGroupName == "CDFX - " + Own(s, k).Description), profile.Name + ": neue Effekte mit Kanalgruppe CDFX: " + missing.Count);
+                Check(maps.Select((m, i) => m.All(x => JsonConvert.SerializeObject(s.OutputManager.ChannelsSettingsV3[i].EffectToChannelsMapStore[x.Key]) == x.Value)).All(x => x), profile.Name + ": gespeicherte Kanalgruppen unverändert");
                 PrintDifferences(s);
                 if (group != null)
                 {
@@ -607,7 +638,7 @@ namespace ShakeItTest
                     Check(rumble.Description != "Curbs" && FindGroup(s, EffectKind.CurbRumble).Description != "Curbs" && rumble.Output.ChannelGroupName != "LFX - Curbs", profile.Name + ": keine alten Namen bei Curb Rumble");
                     foreach (var card in s.OutputManager.ChannelsSettingsV3)
                     {
-                        var store = card.EffectToChannelsMapStore; const string from = "CustomEffectContainerLFX - Curbs", to = "CustomEffectContainerCurb Rumble FX";
+                        var store = card.EffectToChannelsMapStore; const string from = "CustomEffectContainerLFX - Curbs", to = "CustomEffectContainerCDFX - Curb Rumble";
                         if (changed && store.ContainsKey(from)) { Check(store.ContainsKey(to) && !ReferenceEquals(store[to], store[from]) && JsonConvert.SerializeObject(store[to]) == JsonConvert.SerializeObject(store[from]), "Ausgänge übernommen, alte Zuordnung bleibt: " + JsonConvert.SerializeObject(store[to])); }
                     }
                     Print("Umgestellt", s);

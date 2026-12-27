@@ -230,6 +230,8 @@ These are only start values, everything can be changed in ShakeIt.
 - **Profiles of earlier versions** (up to 0.7.5: effects directly in the main group, which had the class gain; up to 0.7.4 also with the
   name "Car Data & Effects – Class Gain") are converted once at the start of SimHub, after a copy of the profile. The volume stays the same.
   "Curbs" (up to 0.7.6) is renamed to "Curb Rumble" at the same time, also its group and its channel group, which keeps its outputs.
+- Every new effect gets a channel group of its own, "CDFX - " and its name (e.g. "CDFX - Gear Shift"). Effects with the same channel group share
+  their outputs in all profiles, so the outputs have to be assigned only once. Channel groups of existing effects are not changed.
 - **Mute button:** if a button mutes your effects through a group of your own, assign it to the new group as well.
 - **Your own effects** are never changed. If a similar effect is active in the profile, the page shows a note; switch one of
   them off, otherwise both vibrate. Custom effects are only recognized by their name.
