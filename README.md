@@ -6,7 +6,7 @@ properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shak
 - **Cars, Engine Presets, Car Classes:** maintain cars (ID, name, engine, idle, max RPM, car class),
   engine presets and car classes. Everything is saved automatically.
 - **Effects:** set the frequency range (default 20-80 Hz) and create engine vibration, engine start, fuel pump,
-  road vibration, curbs and gear shift in ShakeIt with one click each.
+  road vibration, curb rumble and gear shift in ShakeIt with one click each.
 - **Current Data:** live values of all SimHub properties of the plugin.
 - **About:** description, version, developer and project link.
 
@@ -216,7 +216,7 @@ The buttons on the tab "Effects" work in the current profile of **ShakeIt Bass S
 | Engine Start | custom effect, gain and frequency formula | 12.3 | mono, 200 ms delay |
 | Fuel Pump | custom effect, gain formula | 5.8 | mono, 100 Hz |
 | Road Vibration | SimHub effect "Road vibration" | 25 | left/right, 28-68 Hz |
-| Curbs | custom effect, gain and frequency formula | 100 | mono |
+| Curb Rumble | custom effect, gain and frequency formula | 100 | mono |
 | Gear Shift | SimHub effect "Gear shift" | 84.7 | 48 Hz, 86 ms |
 
 These are only start values, everything can be changed in ShakeIt.
@@ -229,6 +229,7 @@ These are only start values, everything can be changed in ShakeIt.
   effects by their fixed IDs, so they can be renamed. A group that is moved stays where it is.
 - **Profiles of earlier versions** (up to 0.7.5: effects directly in the main group, which had the class gain; up to 0.7.4 also with the
   name "Car Data & Effects – Class Gain") are converted once at the start of SimHub, after a copy of the profile. The volume stays the same.
+  "Curbs" (up to 0.7.6) is renamed to "Curb Rumble" at the same time, also its group and its channel group, which keeps its outputs.
 - **Mute button:** if a button mutes your effects through a group of your own, assign it to the new group as well.
 - **Your own effects** are never changed. If a similar effect is active in the profile, the page shows a note; switch one of
   them off, otherwise both vibrate. Custom effects are only recognized by their name.
@@ -240,7 +241,7 @@ These are only start values, everything can be changed in ShakeIt.
   The rhythm follows the number of cylinders at 250 RPM: about 8 dips per second with 4 cylinders, 25 with 12.
 - **Fuel Pump** runs for 2.5 seconds after the ignition is switched on. It stays off for cars of the class with the ID
   `road`; if this ID is changed in the class table, the pump also runs for road cars.
-- **Engine Start, Fuel Pump and Curbs** read raw data (`GameRawData.Physics.*`) and were tuned for Assetto Corsa EVO. They stay
+- **Engine Start, Fuel Pump and Curb Rumble** read raw data (`GameRawData.Physics.*`) and were tuned for Assetto Corsa EVO. They stay
   silent in sims that do not provide these values.
 - **Delete an effect:** "Delete Effect" shows the same confirmation dialog as ShakeIt and then deletes only this effect from the
   current profile, including its settings in ShakeIt (e.g. volume and outputs), and its group, unless it contains other effects. The main group stays, and the

@@ -481,7 +481,7 @@ namespace UiTest
                 sim(gearOverride.Fields.Count(x => x.IsActive) <= 1 && gearOverride.Fields.All(x => x.IsActive == x.Class.IsActive) && gearOverride.Fields.Count(x => x.IsDefault) == plugin.Classes.Count - 1, "Aktive Klasse und eigene Werte gekennzeichnet");
                 var added = plugin.AddClass(); Pump(); sim(overrideBoxes().Count == plugin.Classes.Count, "Neue Klasse bekommt sofort ein Feld"); plugin.DeleteClass(added); Pump(); sim(overrideBoxes().Count == plugin.Classes.Count, "Gelöschte Klasse verschwindet");
                 var tops = overrideBoxes().Select(b => b.TranslatePoint(new Point(0, 0), control)).ToList();
-                sim(tops.All(p => Math.Abs(p.Y - tops[0].Y) < 0.01) && tops[0].X > gearSwitch.TranslatePoint(new Point(36, 0), control).X, "Klassen nebeneinander, auf Höhe des Schaltertextes");
+                sim(tops.All(p => Math.Abs(p.Y - tops[0].Y) < 0.01) && Math.Abs(tops[0].X - gearSwitch.TranslatePoint(new Point(0, 0), control).X) < 0.01, "Klassen nebeneinander, linksbündig mit dem Schalter");
                 switches.Single(b => ReferenceEquals(b.DataContext, control.EffectRows.First(r => r.Kind == EffectKind.EngineVibration).Override)).IsChecked = true; Pump();
                 overrideBoxes()[0].BringIntoView(); Pump(); Save(window, control, Path.Combine(outDir, "effects-override-engine.png"));
                 overrideBox = id => overrideBoxes().Single(b => gearOverride.Fields.Contains(b.DataContext) && ((OverrideField)b.DataContext).Class.Id == id);

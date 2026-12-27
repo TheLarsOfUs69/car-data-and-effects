@@ -283,7 +283,7 @@ namespace User.CarDataPlugin
             set
             {
                 _gainOverrides = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
-                foreach (var x in value ?? new Dictionary<string, double?>()) { if (x.Value.HasValue) { _gainOverrides[x.Key] = EngineModel.RoundClassGain(x.Value.Value); } }
+                foreach (var x in value ?? new Dictionary<string, double?>()) { if (x.Value.HasValue) { _gainOverrides[EngineModel.EffectKey(x.Key)] = EngineModel.RoundClassGain(x.Value.Value); } }
             }
         }
 
@@ -445,7 +445,7 @@ namespace User.CarDataPlugin
         public List<string> OverriddenEffects
         {
             get { return _overriddenEffects; }
-            set { _overriddenEffects = (value ?? new List<string>()).Where(x => x != null).ToList(); Raise(); }
+            set { _overriddenEffects = (value ?? new List<string>()).Where(x => x != null).Select(EngineModel.EffectKey).ToList(); Raise(); }
         }
 
         public bool IsOverridden(EffectKind kind) { return _overriddenEffects.Contains(kind.ToString(), StringComparer.OrdinalIgnoreCase); }
@@ -927,6 +927,12 @@ namespace User.CarDataPlugin
         public static double RoundGain(double value)
         {
             return Math.Round(Clamp(value, 0, 100), 1);
+        }
+
+        /// <summary>Stored name of an <see cref="EffectKind"/>; version 0.7.6 used another one for the curb rumble.</summary>
+        public static string EffectKey(string name)
+        {
+            return SameKey(name, "Curbs") ? nameof(EffectKind.CurbRumble) : name;
         }
 
         /// <summary>Class gain or its override: 0..200 with one decimal place.</summary>

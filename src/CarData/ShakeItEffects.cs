@@ -6,12 +6,14 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows;
+using Newtonsoft.Json;
 using SimHub.Plugins;
 using SimHub.Plugins.DataPlugins.ShakeItV3;
 using SimHub.Plugins.DataPlugins.ShakeItV3.EffectsContainers;
 using SimHub.Plugins.DataPlugins.ShakeItV3.Filters;
 using SimHub.Plugins.DataPlugins.ShakeItV3.Outputs.Audio;
 using SimHub.Plugins.DataPlugins.ShakeItV3.Settings;
+using SimHub.Plugins.DataPlugins.ShakeItV3.Settings.Audio;
 using SimHub.Plugins.OutputPlugins.Dash.GLCDTemplating;
 using SimHub.Plugins.Styles;
 using WoteverCommon;
@@ -20,7 +22,7 @@ using WoteverLocalization;
 namespace User.CarDataPlugin
 {
     /// <summary>Effects the plugin can set up in ShakeIt.</summary>
-    public enum EffectKind { EngineVibration, EngineStart, FuelPump, RoadVibration, Curbs, GearShift }
+    public enum EffectKind { EngineVibration, EngineStart, FuelPump, RoadVibration, CurbRumble, GearShift }
 
     public enum EffectState
     {
@@ -75,14 +77,14 @@ namespace User.CarDataPlugin
         private static readonly Dictionary<EffectKind, Definition> Definitions = new Dictionary<EffectKind, Definition>
         {
             { EffectKind.EngineVibration, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10011", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10021", "Engine Vibration")
-                { Gain = FormulaGenerator.GainResourceName, Frequency = FormulaGenerator.FrequencyResourceName } },
+                { ChannelGroup = "Engine Vibration", Gain = FormulaGenerator.GainResourceName, Frequency = FormulaGenerator.FrequencyResourceName } },
             { EffectKind.EngineStart, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10012", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10022", "Engine Start")
-                { Gain = "engine-start-gain.js", Frequency = "engine-start-frequency.js", FrequencySetup = "engine-start-setup.js" } },
+                { ChannelGroup = "Engine Start FX", Gain = "engine-start-gain.js", Frequency = "engine-start-frequency.js", FrequencySetup = "engine-start-setup.js" } },
             { EffectKind.FuelPump, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10013", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10023", "Fuel Pump")
-                { Gain = "fuel-pump-gain.js", GainSetup = "fuel-pump-setup.js" } },
+                { ChannelGroup = "Fuel Pump FX", Gain = "fuel-pump-gain.js", GainSetup = "fuel-pump-setup.js" } },
             { EffectKind.RoadVibration, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10014", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10024", "Road Vibration") },
-            { EffectKind.Curbs, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10015", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10025", "Curbs")
-                { Gain = "curbs-gain.js", Frequency = "curbs-frequency.js" } },
+            { EffectKind.CurbRumble, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10015", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10025", "Curb Rumble")
+                { Gain = "curb-rumble-gain.js", Frequency = "curb-rumble-frequency.js", ChannelGroup = "Curb Rumble FX", OldName = "Curbs", OldChannelGroup = "LFX - Curbs" } },
             { EffectKind.GearShift, new Definition("c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10016", "c0a7da7a-ef5e-4c7a-9a1e-c1a55ba10026", "Gear Shift") }
         };
 
@@ -101,6 +103,12 @@ namespace User.CarDataPlugin
             public string Frequency { get; set; }
             /// <summary>Template of the code that SimHub runs once before the frequency formula, null if there is none.</summary>
             public string FrequencySetup { get; set; }
+            /// <summary>Channel group of the output, null for the default of SimHub.</summary>
+            public string ChannelGroup { get; set; }
+            /// <summary>Name in earlier versions, null if it has never changed.</summary>
+            public string OldName { get; set; }
+            /// <summary>Channel group in earlier versions, null if it has never changed.</summary>
+            public string OldChannelGroup { get; set; }
         }
 
         /// <summary>ID of the effect in every profile.</summary>
@@ -139,20 +147,21 @@ namespace User.CarDataPlugin
         }
 
         /// <summary>
-        /// Converts the profile of an earlier version: old name of the main group (a name given by the user is kept), effects without a group
+        /// Converts the profile of an earlier version: old names (a name given by the user is kept), effects without a group
         /// of their own. Saves a copy of the profile before a change. Returns whether something has changed.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public static bool UpgradeProfile(ShakeItProfile profile, Func<EffectKind, double> gainOf, string backupDirectory)
+        public static bool UpgradeProfile(ShakeItSettings settings, ShakeItProfile profile, Func<EffectKind, double> gainOf, string backupDirectory)
         {
             var group = FindGroup(profile);
-            if (group == null) { return false; }
-            var rename = group.Description == OldGroupName;
-            var convert = !HasEffectGroups(profile) && Definitions.Keys.Any(x => IsInside(FindOwn(profile, x), group));
-            if (!rename && !convert) { return false; }
+            var rename = group != null && group.Description == OldGroupName;
+            var convert = group != null && !HasEffectGroups(profile) && Definitions.Keys.Any(x => IsInside(FindOwn(profile, x), group));
+            var renamed = Definitions.Where(x => HasOldNames(profile, x.Key)).ToList();
+            if (!rename && !convert && renamed.Count == 0) { return false; }
             SaveBackup(profile, backupDirectory);
             if (rename) { group.Description = GroupName; }
             if (convert) { ConvertOldGroup(profile, group, gainOf); }
+            foreach (var x in renamed) { ReplaceOldNames(settings, profile, x.Key); }
             return true;
         }
 
@@ -297,7 +306,9 @@ namespace User.CarDataPlugin
                     // Custom effects can do anything, so only the name and the formula header are clues.
                     var custom = container as CustomEffectContainer;
                     if (custom == null) { return false; }
-                    return string.Equals((custom.Description ?? "").Trim(), Definitions[kind].Name, StringComparison.OrdinalIgnoreCase)
+                    var name = (custom.Description ?? "").Trim();
+                    return string.Equals(name, Definitions[kind].Name, StringComparison.OrdinalIgnoreCase)
+                        || Definitions[kind].OldName != null && string.Equals(name, Definitions[kind].OldName, StringComparison.OrdinalIgnoreCase)
                         || kind == EffectKind.EngineVibration && custom.FrontLeftFormula != null && FormulaGenerator.IsOwnFormula(custom.FrontLeftFormula.Expression);
             }
         }
@@ -357,6 +368,55 @@ namespace User.CarDataPlugin
             group.Gain = 100;
         }
 
+        /// <summary>Do the effect, its group or its output still have the names of an earlier version?</summary>
+        private static bool HasOldNames(ShakeItProfile profile, EffectKind kind)
+        {
+            var definition = Definitions[kind];
+            if (definition.OldName == null) { return false; }
+            var effect = FindOwn(profile, kind);
+            var group = FindGroup(profile, definition.GroupId);
+            return effect != null && (effect.Description == definition.OldName || HasOldChannelGroup(effect, definition))
+                || group != null && group.Description == definition.OldName;
+        }
+
+        private static bool HasOldChannelGroup(EffectsContainerBase effect, Definition definition)
+        {
+            return definition.OldChannelGroup != null && effect.Output != null && effect.Output.ChannelGroupName == definition.OldChannelGroup;
+        }
+
+        private static void ReplaceOldNames(ShakeItSettings settings, ShakeItProfile profile, EffectKind kind)
+        {
+            var definition = Definitions[kind];
+            var group = FindGroup(profile, definition.GroupId);
+            if (group != null && group.Description == definition.OldName) { group.Description = definition.Name; }
+            var effect = FindOwn(profile, kind);
+            if (effect == null) { return; }
+            if (effect.Description == definition.OldName) { effect.Description = definition.Name; }
+            if (!HasOldChannelGroup(effect, definition)) { return; }
+            // First the outputs, as SimHub reads them as soon as the name changes
+            CopyChannels(settings.OutputManager, effect.ContainerType + definition.OldChannelGroup, effect.ContainerType + definition.ChannelGroup);
+            CopyChannels(profile.OutputManager, effect.ContainerType + definition.OldChannelGroup, effect.ContainerType + definition.ChannelGroup);
+            effect.Output.ChannelGroupName = definition.ChannelGroup;
+        }
+
+        /// <summary>
+        /// Copies the outputs of a channel group on all sound cards. The old entry is kept, as effects of the user may have the same channel
+        /// group, and an existing entry of the new group is not overwritten.
+        /// </summary>
+        private static void CopyChannels(IOutputManager manager, string from, string to)
+        {
+            var sound = manager as SoundOutputManager;
+            if (sound == null || sound.ChannelsSettingsV3 == null) { return; }
+            foreach (var card in sound.ChannelsSettingsV3)
+            {
+                var store = card.EffectToChannelsMapStore;
+                if (store == null || !store.ContainsKey(from) || store.ContainsKey(to)) { continue; }
+                // A real copy through the format of the settings file, so that both can be changed independently
+                var copy = JsonConvert.SerializeObject(store[from]);
+                store[to] = (Dictionary<GameReaderCommon.Enums.FFBPlacement, SimHub.Plugins.DataPlugins.ShakeItV3.Settings.Common.EffectToChannelsMap>)JsonConvert.DeserializeObject(copy, store[from].GetType());
+            }
+        }
+
         private static void CreateEffect(ShakeItSettings settings, ShakeItProfile profile, GroupContainer group, EffectKind kind)
         {
             var definition = Definitions[kind];
@@ -387,21 +447,19 @@ namespace User.CarDataPlugin
         {
             var tone = effect.Output as ToneOutput;
             var gamma = effect.Filter as GammaFilter;
+            if (Definitions[kind].ChannelGroup != null) { SetChannelGroup(effect, Definitions[kind].ChannelGroup); }
             switch (kind)
             {
                 case EffectKind.EngineVibration:
                     effect.Gain = 60;
-                    SetChannelGroup(effect, "Engine Vibration");
                     break;
                 case EffectKind.EngineStart:
                     effect.Gain = 12.3;
-                    SetChannelGroup(effect, "Engine Start FX");
                     if (tone != null) { tone.Delay = 200; }
                     if (gamma != null) { gamma.GammaValue = 2.35; gamma.InputGain = 98; }
                     break;
                 case EffectKind.FuelPump:
                     effect.Gain = 5.8;
-                    SetChannelGroup(effect, "Fuel Pump FX");
                     if (tone != null) { SetFrequency(tone, 100, null); }
                     break;
                 case EffectKind.RoadVibration:
@@ -413,9 +471,8 @@ namespace User.CarDataPlugin
                     road.UseAutoThreshold = true;
                     road.AutoThresholdValue = 5;
                     break;
-                case EffectKind.Curbs:
+                case EffectKind.CurbRumble:
                     effect.Gain = 100;
-                    SetChannelGroup(effect, "LFX - Curbs");
                     break;
                 case EffectKind.GearShift:
                     effect.Gain = 84.7;

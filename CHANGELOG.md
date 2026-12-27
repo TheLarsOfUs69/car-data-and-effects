@@ -8,6 +8,18 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.7] - 2026-12-27
+
+**ShakeIt formulas:** only the name in the heading of the curb rumble has changed. Click "Update" at "Curb Rumble" once; until then, the
+effect works as before.
+
+### Changed
+
+- "Curbs" is now called "Curb Rumble" everywhere: in the plugin, in ShakeIt (effect and its group) and as channel group ("Curb Rumble FX"
+  instead of "LFX - Curbs"). Existing profiles are changed automatically at the next start, after a copy of the profile; names you have
+  given yourself are kept. The outputs are copied. Your own effects with the channel group "LFX - Curbs" are not changed.
+- "Effects": the fields of the class gain override start at the left edge of the switch.
+
 ## [0.7.6] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

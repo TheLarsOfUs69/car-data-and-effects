@@ -203,7 +203,7 @@ namespace EvHarness
         /// <summary>Umgestellte Skripte gegen die Originale des Benutzers; die Ergebnisse müssen gleich sein.</summary>
         private static void CompareEffects(string templates, string reference)
         {
-            Console.WriteLine("=== Engine Start, Fuel Pump und Curbs gegen die Originale ===");
+            Console.WriteLine("=== Engine Start, Fuel Pump und Curb Rumble gegen die Originale ===");
             Func<string, string> now = name => File.ReadAllText(Path.Combine(templates, name + ".js"));
             Func<string, string> old = name => File.ReadAllText(Path.Combine(reference, "user." + name + ".js"));
             const string raw = "GameRawData.Physics.";
@@ -274,8 +274,8 @@ namespace EvHarness
             foreach (var f in new[] { pump, oldPump }) { f.Props.Clear(); }
             Check(pump.Run() == oldPump.Run() && pump.Run().StartsWith("0.0"), "Fuel Pump ohne Rohdaten aus");
 
-            var curbs = new Formula(now("curbs-gain")); var oldCurbs = new Formula(old("curbs-gain"));
-            var tone = new Formula(now("curbs-frequency")); var oldTone = new Formula(old("curbs-frequency"));
+            var curbs = new Formula(now("curb-rumble-gain")); var oldCurbs = new Formula(old("curbs-gain"));
+            var tone = new Formula(now("curb-rumble-frequency")); var oldTone = new Formula(old("curbs-frequency"));
             var signals = new object[] { null, 0.0, 0.0005, 0.001, 0.002, 0.03f, -0.05, 0.0667, 0.1, -0.2, double.NaN, "0.04", new[] { 0.01f, -0.06f, 0.02f, 0f }, new double[0] };
             foreach (var speed in new object[] { null, 0.0, 4.9, 5.0, 30.0, 50.0, 50.1, 80.0, 125.5, 199.9, 200.0, 310.0 })
             {
@@ -287,11 +287,11 @@ namespace EvHarness
                     same(curbs, oldCurbs);
                 }
             }
-            done("Curbs Gain");
+            done("Curb Rumble Gain");
             foreach (var speed in new object[] { null, 0.0, 50.0, 50.1, 80.0, 125.5, 199.9, 200.0, 310.0 })
             {
                 tone.Props = oldTone.Props = new Dictionary<string, object> { { "SpeedKmh", speed } };
-                var a = tone.Run(); Check(a == oldTone.Run(), "Curbs Frequenz bei " + speed + ": " + a);
+                var a = tone.Run(); Check(a == oldTone.Run(), "Curb Rumble Frequenz bei " + speed + ": " + a);
             }
         }
 

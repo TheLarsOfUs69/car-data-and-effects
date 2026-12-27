@@ -421,7 +421,7 @@ namespace User.CarDataPlugin
                 if (!_checkedProfiles.Add(profile)) { continue; }
                 try
                 {
-                    if (ShakeItEffects.UpgradeProfile(profile, _active.GainOf, ProfileBackupDirectory)) { LogInfo("Effects in the ShakeIt profile \"" + profile.Name + "\" converted to the current structure"); }
+                    if (ShakeItEffects.UpgradeProfile(settings, profile, _active.GainOf, ProfileBackupDirectory)) { LogInfo("Effects in the ShakeIt profile \"" + profile.Name + "\" converted to the current structure"); }
                 }
                 catch (Exception ex) { LogWarn("The ShakeIt profile \"" + profile.Name + "\" could not be converted: " + ex.Message); }
             }

@@ -119,7 +119,7 @@ namespace User.CarDataPlugin
                     () => _plugin.Settings.EngineStartMaxHz, x => _plugin.Settings.EngineStartMaxHz = x, _plugin.ResetEngineStartRange)),
                 new EffectRow(EffectKind.FuelPump, "Effect_Pump"),
                 new EffectRow(EffectKind.RoadVibration, "Effect_Road"),
-                new EffectRow(EffectKind.Curbs, "Effect_Curbs"),
+                new EffectRow(EffectKind.CurbRumble, "Effect_CurbRumble"),
                 new EffectRow(EffectKind.GearShift, "Effect_Gear")
             };
             foreach (var row in EffectRows) { row.Override = new EffectOverride(row.Kind, _plugin.Settings, _plugin.Classes); }

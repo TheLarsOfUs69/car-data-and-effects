@@ -404,8 +404,8 @@ If the switch is off, the class gain applies. Your values are kept.</value>
   <data name="Effect_Road" xml:space="preserve">
     <value>Road Vibration</value>
   </data>
-  <data name="Effect_Curbs" xml:space="preserve">
-    <value>Curbs</value>
+  <data name="Effect_CurbRumble" xml:space="preserve">
+    <value>Curb Rumble</value>
   </data>
   <data name="Effect_Gear" xml:space="preserve">
     <value>Gear Shift</value>
