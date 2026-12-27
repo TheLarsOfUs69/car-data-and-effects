@@ -260,7 +260,8 @@ namespace UiTest
                     var from = cl.Gain; var up = cl == roadClass;
                     window.Activate(); gainBox(cl).Focus(); Pump();
                     var hadFocus = gainBox(cl).IsKeyboardFocused;
-                    for (var i = 0; i < 11; i++) { press(gainBox(cl), up ? Key.Up : Key.Down); Pump(); }
+                    // Wie beim Halten der Taste: jeder Schritt geht an das Feld, das gerade den Fokus hat
+                    for (var i = 0; i < 11; i++) { press(Keyboard.FocusedElement as TextBox ?? gainBox(cl), up ? Key.Up : Key.Down); Pump(); }
                     tune(cl.Gain == from + (up ? 11 : -11) && classRows() == "track road race formula", "Pfeiltasten sortieren um: " + classRows() + " " + cl.Gain);
                     tune(hadFocus && gainBox(cl).IsKeyboardFocused, "Fokus bleibt im Gain-Feld von " + cl.Id + " (vorher " + hadFocus + ")");
                     tune(control.ClassChoices.Skip(1).Select(x => x.Id).SequenceEqual(plugin.Classes.Select(x => x.Id)) && golf.CarClass == golfClass, "Klassenauswahl in gleicher Reihenfolge");
@@ -401,7 +402,54 @@ namespace UiTest
                 }
                 // Statuskarte
                 sim(control.ActiveCarText == plugin.Current.VehicleName && control.ActiveEngineText == plugin.Current.EngineName && control.SimulationText == "Assetto Corsa EVO" && !control.IsSimRunning, "Statuskarte: " + control.ActiveCarText + " | " + control.ActiveEngineText + " | " + control.ActiveClassText);
-                sim(control.ActiveDetailText.Contains("Idle") && !control.ActiveDetailText.Contains("{"), "Statuszeile: " + control.ActiveDetailText);
+                sim(control.ActiveIdleText == "900" && control.ActiveMaxRpmText == "7,000" && control.ActiveCarInfoText == "Default Car", "Statuskarte: " + control.ActiveIdleText + " | " + control.ActiveMaxRpmText + " | " + control.ActiveCarInfoText);
+                evoList.ManualVehicleId = "vw_golf_gti"; Pump();
+                sim(control.ActiveCarInfoText == control.ActiveCarText + Environment.NewLine + "Manually selected", "Tooltip des aktiven Fahrzeugs: " + control.ActiveCarInfoText.Replace(Environment.NewLine, " / "));
+                evoList.ManualVehicleId = ""; Pump();
+
+                // Jedes Zahlenfeld: Pfeiltasten ändern sofort um 1 (Unruhe 0,1), auch viele Schritte nacheinander wie beim Halten
+                var numbers = new List<string>();
+                foreach (var tab in new[] { 0, 1, 2, EffectsTab })
+                {
+                    main.SelectedIndex = tab; Pump();
+                    foreach (var path in FindVisualChildren<TextBox>(control).Where(b => b.IsVisible && b.IsEnabled && NumberInput.GetStep(b) != 0).Select(b => b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path).Distinct().ToList())
+                    {
+                        var box = FindVisualChildren<TextBox>(control).First(b => b.IsVisible && b.IsEnabled && NumberInput.GetStep(b) != 0 && b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path == path);
+                        Func<double> number = () => double.Parse(box.Text, System.Globalization.CultureInfo.InvariantCulture);
+                        var step = path == "RoughnessText" ? 0.1 : 1; var original = number();
+                        if (original == 0) { for (var i = 0; i < 10; i++) { press(box, Key.Up); } }
+                        var start = number();
+                        press(box, Key.Down); var down = number(); press(box, Key.Up); var back = number();
+                        for (var i = 0; i < 5; i++) { press(box, Key.Down); }
+                        for (var i = 0; i < 5; i++) { press(box, Key.Up); }
+                        var end = number(); Pump();
+                        // Am unteren Rand (Zylinder) endet das Zählen vorher
+                        var expected = path == "Cylinders" ? Math.Max(1, start - 5) + 5 : start;
+                        sim(Math.Abs(start - down - step) < 0.001 && back == start && Math.Abs(end - expected) < 0.001, "Pfeiltasten " + path + ": " + start + " -> " + down + " -> " + back + " -> " + end);
+                        while (number() > original + 0.001) { press(box, Key.Down); }
+                        numbers.Add(path);
+                    }
+                }
+                sim(numbers.Count == 13, "Alle Zahlenfelder geprüft: " + string.Join(", ", numbers));
+                // Grenzen: Min bleibt 2 Hz unter Max, Zylinder stoppen bei 1 und behalten das Layout
+                Func<string, TextBox> field = path => FindVisualChildren<TextBox>(control).First(b => b.IsVisible && b.GetBindingExpression(TextBox.TextProperty) != null && b.GetBindingExpression(TextBox.TextProperty).ParentBinding.Path.Path == path);
+                for (var i = 0; i < 70; i++) { press(field("Plugin.Settings.FrequencyMinHz"), Key.Up); }
+                sim(plugin.Settings.FrequencyMinHz == 78 && field("Plugin.Settings.FrequencyMinHz").Text == "78" && plugin.Settings.FrequencyMaxHz == 80, "Halten stoppt 2 Hz unter der oberen Grenze: " + plugin.Settings.FrequencyMinHz);
+                plugin.Settings.FrequencyMinHz = 20; Pump();
+                // Reset-Buttons liegen genau auf der Höhe der Felder
+                foreach (var path in new[] { "Plugin.Settings.FrequencyMinHz", "Plugin.Settings.EngineStartMinHz" })
+                {
+                    var box = field(path); var top = box.TranslatePoint(new Point(0, 0), control).Y;
+                    var reset = FindVisualChildren<Button>(control).Where(b => b.IsVisible && Equals(b.Content, "\uE72C")).OrderBy(b => Math.Abs(b.TranslatePoint(new Point(0, 0), control).Y - top)).First();
+                    sim(Math.Abs(reset.TranslatePoint(new Point(0, 0), control).Y - top) < 0.01 && Math.Abs(reset.ActualHeight - box.ActualHeight) < 0.01, "Reset-Button auf Höhe des Felds: " + reset.ActualHeight + " / " + box.ActualHeight);
+                }
+                main.SelectedIndex = 1; Pump();
+                var v8 = plugin.Engines.First(x => x.Id == "v8"); var v8Box = cell(v8, "Cylinders");
+                for (var i = 0; i < 12; i++) { press(v8Box, Key.Down); }
+                sim(v8.Cylinders == 1 && v8.Layout == "V", "Zylinder stoppen bei 1: " + v8.Cylinders + " " + v8.Layout);
+                v8Box.Text = "0"; press(v8Box, Key.Enter); sim(v8.Cylinders == 0 && v8.Layout == "E", "Eingetippte 0 macht weiterhin elektrisch");
+                v8.Layout = "V"; v8.Cylinders = 8; Pump();
+                main.SelectedIndex = AboutTab; Pump();
                 var link = FindVisualChildren<TextBlock>(control).SelectMany(b => b.Inlines.OfType<System.Windows.Documents.Hyperlink>()).Single();
                 sim(link.NavigateUri.AbsoluteUri == "https://github.com/TheLarsOfUs69/car-data-and-effects", "Projektlink");
                 foreach (var script in new[] { FormulaGenerator.BuildGainScript(), FormulaGenerator.BuildFrequencyScript() })

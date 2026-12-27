@@ -699,9 +699,6 @@ Your own effects in the profile are never changed. Before every change, the plug
   <data name="Live_NoName" xml:space="preserve">
     <value>(no name)</value>
   </data>
-  <data name="Status_ActiveDetail" xml:space="preserve">
-    <value>{source} · Idle {idle} RPM · Max {maxRpm} RPM · Engine Vibration {rangeMin}–{rangeMax} Hz</value>
-  </data>
   <data name="Status_WarnNoEngine" xml:space="preserve">
     <value>No valid engine is assigned to the car – until one is selected, the default engine (inline 5-cylinder) applies.</value>
   </data>

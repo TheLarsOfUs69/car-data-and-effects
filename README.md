@@ -33,10 +33,13 @@ The UI follows the SimHub language (see [Languages](#languages)) as well as its 
 ## Usage
 
 The **status card** is visible on all tabs. It shows the simulation selected in SimHub (green dot = the sim is running; the
-tooltip shows the live state), the active car, its engine and its class with the gain. Below it are the source (e.g. "Sim car
-detected", "Default car"), idle, max RPM and the frequency range. On the right is the state of the automatic saving.
+tooltip shows the live state), the active car (the tooltip shows why it is active, e.g. "Sim car detected"), its engine, idle,
+max RPM and its class with the gain. On the right is the state of the automatic saving.
 
 Longer explanations are behind the info symbol next to the heading of each section.
+
+**Number fields:** arrow up/down changes the value in steps of 1 (roughness 0.1) and applies it immediately; a held key keeps
+counting. Enter applies the input. For cylinders, the arrow keys stop at 1, as 0 means electric.
 
 ### Cars, Engine Presets, Car Classes
 
@@ -82,8 +85,8 @@ Longer explanations are behind the info symbol next to the heading of each secti
 
   The defaults apply to new presets; the predefined engines have their own tuned values for idle and max RPM.
 
-- **Live tuning:** changes to the preset of the active car take effect immediately. Enter applies the input,
-  arrow up/down changes the value in steps of 1 (roughness 0.1). This also works for the gain of the car classes.
+- **Live tuning:** changes to the preset of the active car take effect immediately, best with the arrow keys. This also works
+  for the gain of the car classes and the frequency ranges.
 - With layout `E`, roughness, gain load and gain overrun have no effect; the fields are disabled. When switching between
   electric and combustion, gain idle and gain max RPM follow the respective default unless they have been changed.
 - **Roughness** is a factor from 0 to 2 (default 1). It multiplies the value the plugin always calculates from the layout

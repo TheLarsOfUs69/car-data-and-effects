@@ -8,6 +8,21 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.2] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- Status card: idle and max RPM are separate columns between engine and class, the line below is gone. The tooltip of the active car
+  shows why it is active (e.g. "Sim car detected").
+- Arrow up/down now works in all number fields, also for the frequency ranges, idle, max RPM and cylinders. The step is 1
+  (roughness 0.1), a held key keeps counting. For cylinders, the arrow keys stop at 1.
+
+### Fixed
+
+- The reset buttons of the frequency ranges are aligned with the input fields.
+
 ## [0.7.1] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

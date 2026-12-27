@@ -699,9 +699,6 @@ Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speich
   <data name="Live_NoName" xml:space="preserve">
     <value>(ohne Namen)</value>
   </data>
-  <data name="Status_ActiveDetail" xml:space="preserve">
-    <value>{source} · Leerlauf {idle} RPM · Max {maxRpm} RPM · Engine Vibration {rangeMin}–{rangeMax} Hz</value>
-  </data>
   <data name="Status_WarnNoEngine" xml:space="preserve">
     <value>Dem Fahrzeug ist kein gültiger Motor zugeordnet – bis zur Auswahl gilt der Standardmotor (Reihe 5-Zylinder).</value>
   </data>

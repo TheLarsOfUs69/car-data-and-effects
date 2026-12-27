@@ -37,7 +37,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 
 ## Styleguide
 
-- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.2.0**. `src\CarData\Style` contains the unchanged copies of its
+- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.3.0**. `src\CarData\Style` contains the unchanged copies of its
   `components` (only the namespace differs); own styles are in `CarDataControl.xaml`.
 - Check the pictures of the UI test after every change of the look: dark, light, narrow, English and German.
 - Deliberate deviations: no main switch in the status card, it shows the state of saving instead; the active simulation has no game controller in
@@ -57,6 +57,8 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
   (exception: no fuel pump for the class ID `road`).
 - ShakeIt profiles are only changed after a click and after a backup; the only automatic change is the gain of the group.
 - Table edits take effect immediately.
+- The arrow keys change every number by 1 (also idle and max RPM), only roughness by 0.1. For cylinders they stop at 1, as 0 turns the preset
+  into an electric motor.
 - The new-car popup opens only with `GameRunning`, ignition on and `EngineStarted = 1`; stalling does not close it.
 - High idle values of race cars (about 1900-2000 RPM) are correct.
 - Hybrids in LMU have low priority.

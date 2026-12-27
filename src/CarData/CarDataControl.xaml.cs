@@ -46,7 +46,9 @@ namespace User.CarDataPlugin
         private string _activeCarText = "";
         private string _activeEngineText = "";
         private string _activeClassText = "";
-        private string _activeDetailText = "";
+        private string _activeCarInfoText = "";
+        private string _activeIdleText = "";
+        private string _activeMaxRpmText = "";
         private string _activeWarningText = "";
         private string _otherSimText = "";
         private string _rangeWarningText = "";
@@ -151,7 +153,10 @@ namespace User.CarDataPlugin
         public string ActiveCarText { get { return _activeCarText; } private set { SetText(ref _activeCarText, value); } }
         public string ActiveEngineText { get { return _activeEngineText; } private set { SetText(ref _activeEngineText, value); } }
         public string ActiveClassText { get { return _activeClassText; } private set { SetText(ref _activeClassText, value); } }
-        public string ActiveDetailText { get { return _activeDetailText; } private set { SetText(ref _activeDetailText, value); } }
+        /// <summary>Tooltip of the active car: its full name and why it is active.</summary>
+        public string ActiveCarInfoText { get { return _activeCarInfoText; } private set { SetText(ref _activeCarInfoText, value); } }
+        public string ActiveIdleText { get { return _activeIdleText; } private set { SetText(ref _activeIdleText, value); } }
+        public string ActiveMaxRpmText { get { return _activeMaxRpmText; } private set { SetText(ref _activeMaxRpmText, value); } }
         public string ActiveWarningText { get { return _activeWarningText; } private set { SetText(ref _activeWarningText, value); } }
         public string OtherSimText { get { return _otherSimText; } private set { SetText(ref _otherSimText, value); } }
         public string RangeWarningText { get { return _rangeWarningText; } private set { SetText(ref _rangeWarningText, value); } }
@@ -672,30 +677,6 @@ namespace User.CarDataPlugin
             }
         }
 
-        // ---------- Live tuning ----------
-
-        /// <summary>
-        /// Number fields for tuning: Enter applies the input, arrow up/down changes the value immediately.
-        /// The step size is stored in the field's Tag.
-        /// </summary>
-        private void TuningBox_PreviewKeyDown(object sender, KeyEventArgs e)
-        {
-            var box = (TextBox)sender;
-            if (e.Key == Key.Up || e.Key == Key.Down)
-            {
-                double value;
-                if (!NumberTextConverter.TryParse(box.Text, out value)) { return; }
-                var step = double.Parse((string)box.Tag, CultureInfo.InvariantCulture);
-                box.Text = NumberTextConverter.Format(value + (e.Key == Key.Up ? step : -step));
-            }
-            else if (e.Key != Key.Enter) { return; }
-
-            var binding = box.GetBindingExpression(TextBox.TextProperty);
-            if (binding != null) { binding.UpdateSource(); }
-            box.SelectAll();
-            e.Handled = true;
-        }
-
         // ---------- Order of the class table ----------
 
         /// <summary>Sorts the classes by gain. A moved row is created again, so the focus is put back into the same field.</summary>
@@ -1068,12 +1049,10 @@ namespace User.CarDataPlugin
             ActiveClassText = !s.HasClass ? s.ActiveClassName
                 : Loc.F("Class_ChoiceName", "name", s.ActiveClassName, "gain", s.ActiveClassGainPercent.ToString("0.#", inv));
 
-            ActiveDetailText = Loc.F("Status_ActiveDetail",
-                "source", s.ActiveSource,
-                "idle", s.ActiveIdleRpm.ToString("N0", inv),
-                "maxRpm", s.ActiveMaxRpm.ToString("N0", inv),
-                "rangeMin", s.FrequencyMinHz.ToString("0.#", inv),
-                "rangeMax", s.FrequencyMaxHz.ToString("0.#", inv));
+            ActiveCarInfoText = string.Equals(ActiveCarText, s.ActiveSource, StringComparison.CurrentCultureIgnoreCase)
+                ? ActiveCarText : ActiveCarText + Environment.NewLine + s.ActiveSource;
+            ActiveIdleText = s.ActiveIdleRpm.ToString("N0", inv);
+            ActiveMaxRpmText = s.ActiveMaxRpm.ToString("N0", inv);
 
             ActiveWarningText = s.HasEnginePreset ? "" : Loc.T("Status_WarnNoEngine");
 
