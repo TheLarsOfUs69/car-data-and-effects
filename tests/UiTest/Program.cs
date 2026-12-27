@@ -479,6 +479,9 @@ namespace UiTest
                 overrideBox("road").Text = ""; press(overrideBox("road"), Key.Enter); sim(carClass("road").GetOverride(EffectKind.GearShift) == null && overrideBox("road").Text == NumberTextConverter.Format(roadGain), "Leeres Feld folgt wieder der Klasse");
                 overrideBox("road").Text = "80"; press(overrideBox("road"), Key.Enter);
                 sim(gearOverride.Fields.Count(x => x.IsActive) <= 1 && gearOverride.Fields.All(x => x.IsActive == x.Class.IsActive) && gearOverride.Fields.Count(x => x.IsDefault) == plugin.Classes.Count - 1, "Aktive Klasse und eigene Werte gekennzeichnet");
+                var heads = FindVisualChildren<TextBlock>(control).Where(b => b.IsVisible && b.DataContext is OverrideField && b.Text == ((OverrideField)b.DataContext).Name).ToList();
+                sim(heads.Count == plugin.Classes.Count && heads.All(b => (b.FontWeight == FontWeights.Bold) == ((OverrideField)b.DataContext).IsActive && b.Opacity == heads[0].Opacity
+                    && ((string)b.ToolTip).Contains(Loc.T("UI_Override_Active_Tooltip")) == ((OverrideField)b.DataContext).IsActive) && heads.Count(b => b.FontWeight == FontWeights.Bold) == 1, "Aktive Klasse fett, gleicher Farbton, mit Tooltip");
                 var added = plugin.AddClass(); Pump(); sim(overrideBoxes().Count == plugin.Classes.Count, "Neue Klasse bekommt sofort ein Feld"); plugin.DeleteClass(added); Pump(); sim(overrideBoxes().Count == plugin.Classes.Count, "Gelöschte Klasse verschwindet");
                 var tops = overrideBoxes().Select(b => b.TranslatePoint(new Point(0, 0), control)).ToList();
                 sim(tops.All(p => Math.Abs(p.Y - tops[0].Y) < 0.01) && Math.Abs(tops[0].X - gearSwitch.TranslatePoint(new Point(0, 0), control).X) < 0.01, "Klassen nebeneinander, linksbündig mit dem Schalter");

@@ -1285,11 +1285,14 @@ namespace User.CarDataPlugin
         private string _gainText = "";
         private bool _isActive;
         private bool _isDefault;
+        private string _headTooltip = "";
 
         public OverrideField(EffectKind kind, CarClass carClass) { _kind = kind; Class = carClass; }
 
         public CarClass Class { get; }
         public string Name { get { return _name; } private set { Set(ref _name, value); } }
+        /// <summary>Full name, for the active class with the reason why it is highlighted.</summary>
+        public string HeadTooltip { get { return _headTooltip; } private set { Set(ref _headTooltip, value); } }
         /// <summary>Class of the active car.</summary>
         public bool IsActive { get { return _isActive; } private set { Set(ref _isActive, value); } }
         /// <summary>No own value, the field shows the gain of the class.</summary>
@@ -1316,6 +1319,7 @@ namespace User.CarDataPlugin
             var own = Class.GetOverride(_kind);
             Name = EngineModel.ClassName(Class);
             IsActive = Class.IsActive;
+            HeadTooltip = IsActive ? Name + Environment.NewLine + Loc.T("UI_Override_Active_Tooltip") : Name;
             IsDefault = !own.HasValue;
             Set(ref _gainText, NumberTextConverter.Format(own ?? Class.Gain), nameof(GainText));
         }

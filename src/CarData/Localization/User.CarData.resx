@@ -368,9 +368,12 @@ Your own effects in the profile are never changed. Before every change, the plug
   <data name="UI_Override_Hint" xml:space="preserve">
     <value>Gives this effect its own gain for each car class (0–200%), if the class gain makes it too strong or too weak.
 
-Paler values follow the gain of the class. Enter a value to change it for this effect only; clear the field to follow the class again. The class of the active car is highlighted.
+Paler values follow the gain of the class. Enter a value to change it for this effect only; clear the field to follow the class again. The class of the active car is bold.
 
 If the switch is off, the class gain applies. Your values are kept.</value>
+  </data>
+  <data name="UI_Override_Active_Tooltip" xml:space="preserve">
+    <value>Class of the active car</value>
   </data>
   <data name="UI_Effects_Profile" xml:space="preserve">
     <value>ShakeIt Profile</value>

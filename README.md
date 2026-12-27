@@ -120,7 +120,7 @@ Engine presets and car classes are shared by all simulations, so renaming and de
   effect is in the current profile.
 - **Class gain override:** switch in the row below every effect. If it is on, there is one field per car class with the gain of this
   effect (0-200%). Paler values have not been changed and follow the class gain; clearing a field makes it follow the class again. The
-  class of the active car is highlighted. Cars without a class always use 50%. The values are kept while the switch is off.
+  class of the active car is bold. Cars without a class always use 50%. The values are kept while the switch is off.
 - **Frequency range:** in the row below engine vibration (default 20–80 Hz) and engine start (default 30–70 Hz). Lower and upper
   limit are adjustable from 10 to 120 Hz with a distance of at least 2 Hz; inputs are clamped so that these rules always hold.
   A note appears outside the recommended shaker range of 20–80 Hz. The button next to the fields restores the default.

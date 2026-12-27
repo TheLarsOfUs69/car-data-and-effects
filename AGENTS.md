@@ -24,7 +24,8 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 - No new version for changes that affect only notes, tools, tests or `data`.
 - Add a section to `CHANGELOG.md` (English) that also states whether the formulas have to be updated in ShakeIt.
 - When the user approves the upload: commit, push, then run `tools\release.ps1`. Never change a published version or tag.
-- Short commands of the user: `los` = implement, test and install; `los+` = additionally upload, always with a release.
+- Short commands of the user: `los` = implement, test and install; `los+` = additionally upload, always with a release;
+  `los++` = `los+` and also add the change to the styleguide.
 
 ## Texts and languages
 
@@ -37,7 +38,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 
 ## Styleguide
 
-- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.5.1**. `src\CarData\Style` contains the unchanged copies of its
+- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.5.2**. `src\CarData\Style` contains the unchanged copies of its
   `components` (only the namespace differs); own styles are in `CarDataControl.xaml`.
 - Check the pictures of the UI test after every change of the look: dark, light, narrow, English and German.
 - Deliberate deviations: no main switch in the status card, it shows the state of saving instead; the active simulation has no game controller in

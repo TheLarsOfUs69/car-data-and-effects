@@ -65,7 +65,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Width="100" Margin="0,0,8,4">
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource FieldHead}" Tag="{Binding IsActive}" ToolTip="{Binding Name}" />
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource FieldHead}" Tag="{Binding IsActive}" ToolTip="{Binding HeadTooltip}" />
                                     <StackPanel Orientation="Horizontal">
                                         <TextBox Style="{StaticResource FieldOverride}" Tag="{Binding IsDefault}" Text="{Binding GainText, UpdateSourceTrigger=LostFocus}"
                                                  AutomationProperties.Name="{Binding Name}" />

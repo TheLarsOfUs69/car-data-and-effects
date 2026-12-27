@@ -467,8 +467,7 @@
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
-                <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Opacity" Value="1" />
+                <Setter Property="FontWeight" Value="Bold" />
             </DataTrigger>
         </Style.Triggers>
     </Style>

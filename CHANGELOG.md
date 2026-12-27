@@ -8,6 +8,14 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.7.8] - 2026-12-27
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Changed
+
+- Class gain override: the class of the active car is bold in the same shade as the other classes, and its tooltip says why.
+
 ## [0.7.7] - 2026-12-27
 
 **ShakeIt formulas:** only the name in the heading of the curb rumble has changed. Click "Update" at "Curb Rumble" once; until then, the

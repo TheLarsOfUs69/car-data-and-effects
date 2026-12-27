@@ -368,9 +368,12 @@ Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speich
   <data name="UI_Override_Hint" xml:space="preserve">
     <value>Gibt diesem Effekt einen eigenen Gain pro Fahrzeugklasse (0–200 %), falls der Klassen-Gain ihn zu stark oder zu schwach macht.
 
-Blassere Werte folgen dem Gain der Klasse. Trag einen Wert ein, um ihn nur für diesen Effekt zu ändern; leere das Feld, damit er wieder der Klasse folgt. Die Klasse des aktiven Fahrzeugs ist hervorgehoben.
+Blassere Werte folgen dem Gain der Klasse. Trag einen Wert ein, um ihn nur für diesen Effekt zu ändern; leere das Feld, damit er wieder der Klasse folgt. Die Klasse des aktiven Fahrzeugs ist fett.
 
 Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</value>
+  </data>
+  <data name="UI_Override_Active_Tooltip" xml:space="preserve">
+    <value>Klasse des aktiven Fahrzeugs</value>
   </data>
   <data name="UI_Effects_Profile" xml:space="preserve">
     <value>ShakeIt-Profil</value>
