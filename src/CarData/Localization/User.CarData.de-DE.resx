@@ -203,7 +203,7 @@
     <value>Wurde ein Fahrzeug manuell gewählt, gilt immer dieses Fahrzeug. Sonst wird das Fahrzeug der laufenden Sim über ID oder Name erkannt (Groß-/Kleinschreibung und Sonderzeichen sind egal), alternativ gilt das Standardfahrzeug in der ersten Zeile. Passe es für jede Simulation einmal an.
 Ein neues, unbekanntes Fahrzeug wird automatisch erkannt: ein Popup fragt direkt in der Sim die benötigten Daten ab. Fehlen bei einem Fahrzeug aus der Liste Daten, fragt das Popup nur nach diesen.
 
-Ist der Leerlauf 0, wird automatisch 11 % der Maximaldrehzahl genutzt, bei Elektro 0. Ist Max RPM 0, gilt der Wert aus der Sim, ersatzweise 7000 RPM (Elektro 16000). Liegt Max RPM nicht mindestens 100 RPM über dem Leerlauf, wird es auf Leerlauf + 1000 RPM angehoben.
+Solange Daten fehlen, gelten die Werte des Standardfahrzeugs, bei Max RPM zuerst der Wert aus der Sim. Liegt Max RPM nicht mindestens 100 RPM über dem Leerlauf, wird es auf Leerlauf + 1000 RPM angehoben.
 Die hervorgehobene Zeile markiert das Fahrzeug, dessen Daten gerade verwendet werden.</value>
   </data>
   <data name="UI_Vehicles_Col_Id" xml:space="preserve">
@@ -228,13 +228,13 @@ Die hervorgehobene Zeile markiert das Fahrzeug, dessen Daten gerade verwendet we
     <value>Leerlauf</value>
   </data>
   <data name="UI_Vehicles_Col_Idle_Tooltip" xml:space="preserve">
-    <value>Leerlaufdrehzahl in RPM. Wird über das Popup gesetzt, während der Motor im Leerlauf läuft. Solange der Wert 0 ist, gelten 11 % der Maximaldrehzahl (Elektro 0).</value>
+    <value>Leerlaufdrehzahl in RPM. Wird über das Popup gesetzt, während der Motor im Leerlauf läuft. Solange der Wert 0 ist, gilt der des Standardfahrzeugs (Elektro 0).</value>
   </data>
   <data name="UI_Vehicles_Col_MaxRpm" xml:space="preserve">
     <value>Max RPM</value>
   </data>
   <data name="UI_Vehicles_Col_MaxRpm_Tooltip" xml:space="preserve">
-    <value>Maximaldrehzahl in RPM, ermittelt aus GameData.MaxRpm. Kann kein Wert ermittelt werden, dann 7000 RPM (Elektro 16000 RPM).</value>
+    <value>Maximaldrehzahl in RPM, ermittelt aus GameData.MaxRpm. Solange der Wert 0 ist, gilt der aus der Sim, sonst der des Standardfahrzeugs.</value>
   </data>
   <data name="UI_Vehicles_Col_Gearbox" xml:space="preserve">
     <value>Gear Box</value>
@@ -396,7 +396,7 @@ Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speich
     <value>Gain pro Gear Box</value>
   </data>
   <data name="UI_Gearbox_GainHint" xml:space="preserve">
-    <value>Legt fest, wie stark der Effekt bei jeder Schaltung ist (0–100 %). Der Wert wird mit dem Klassen-Gain oder seinem Override multipliziert. 0 % schaltet den Effekt aus. Fahrzeuge ohne Angabe zählen als 100 %.</value>
+    <value>Legt fest, wie stark der Effekt bei jeder Schaltung ist (0–100 %). Der Wert wird mit dem Klassen-Gain oder seinem Override multipliziert. 0 % schaltet den Effekt aus. Für Fahrzeuge ohne Angabe gilt die Schaltung des Standardfahrzeugs.</value>
   </data>
   <data name="UI_Gearbox_Active_Tooltip" xml:space="preserve">
     <value>Schaltung des aktiven Fahrzeugs</value>
@@ -410,9 +410,18 @@ Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speich
   <data name="UI_Override_Hint" xml:space="preserve">
     <value>Gibt diesem Effekt einen eigenen Gain pro Fahrzeugklasse (0–200 %), falls der Klassen-Gain ihn zu stark oder zu schwach macht.
 
-Blassere Werte folgen dem Gain der Klasse. Trag einen Wert ein, um ihn nur für diesen Effekt zu ändern; leere das Feld, damit er wieder der Klasse folgt. Die Klasse des aktiven Fahrzeugs ist fett.
+Blassere Werte folgen dem Gain der Klasse. Trag einen Wert ein, um ihn nur für diesen Effekt zu ändern: Er bekommt dann einen gelben Rahmen. Mit dem Pfeil oder einem leeren Feld folgt er wieder der Klasse. Die Klasse des aktiven Fahrzeugs ist fett.
 
 Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</value>
+  </data>
+  <data name="UI_Override_Follows_Tooltip" xml:space="preserve">
+    <value>Folgt dem Klassen-Gain: {gain} %</value>
+  </data>
+  <data name="UI_Override_Own_Tooltip" xml:space="preserve">
+    <value>Eigener Wert. Klassen-Gain: {gain} %</value>
+  </data>
+  <data name="UI_Override_Reset_Tooltip" xml:space="preserve">
+    <value>Auf Klassen-Gain zurücksetzen ({gain} %)</value>
   </data>
   <data name="UI_Override_Active_Tooltip" xml:space="preserve">
     <value>Klasse des aktiven Fahrzeugs</value>
@@ -641,12 +650,6 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
   <data name="Choice_VehicleWithId" xml:space="preserve">
     <value>{name} (ID: {id})</value>
   </data>
-  <data name="Choice_NoEngine" xml:space="preserve">
-    <value>kein Motor (Standardmotor)</value>
-  </data>
-  <data name="Choice_NoClass" xml:space="preserve">
-    <value>keine Klasse (Gain 50 %)</value>
-  </data>
   <data name="Choice_ManualAuto" xml:space="preserve">
     <value>automatisch</value>
   </data>
@@ -783,10 +786,10 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
     <value>Motor-Preset entfernen</value>
   </data>
   <data name="Dialog_DeleteEngine_UsedOne" xml:space="preserve">
-    <value>{count} Fahrzeug (alle Simulationen gezählt) verwendet dieses Preset. Das Fahrzeug verliert die Motorzuordnung und läuft bis zur neuen Auswahl mit dem Standardmotor (Reihe 5-Zylinder).</value>
+    <value>{count} Fahrzeug (alle Simulationen gezählt) verwendet dieses Preset. Das Fahrzeug hat danach keinen Motor, bis zur neuen Auswahl gilt der des Standardfahrzeugs. Ein Standardfahrzeug bekommt ein anderes Preset.</value>
   </data>
   <data name="Dialog_DeleteEngine_UsedOther" xml:space="preserve">
-    <value>{count} Fahrzeuge (alle Simulationen gezählt) verwenden dieses Preset. Die Fahrzeuge verlieren die Motorzuordnung und laufen bis zur neuen Auswahl mit dem Standardmotor (Reihe 5-Zylinder).</value>
+    <value>{count} Fahrzeuge (alle Simulationen gezählt) verwenden dieses Preset. Die Fahrzeuge haben danach keinen Motor, bis zur neuen Auswahl gilt der des Standardfahrzeugs. Ein Standardfahrzeug bekommt ein anderes Preset.</value>
   </data>
   <data name="Dialog_ThisClass" xml:space="preserve">
     <value>diese Klasse</value>
@@ -798,10 +801,10 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
     <value>Klasse entfernen</value>
   </data>
   <data name="Dialog_DeleteClass_UsedOne" xml:space="preserve">
-    <value>{count} Fahrzeug (alle Simulationen gezählt) verwendet diese Klasse. Das Fahrzeug erhält anschließend den Standard-Gain von 50 %.</value>
+    <value>{count} Fahrzeug (alle Simulationen gezählt) verwendet diese Klasse. Das Fahrzeug hat danach keine Klasse, bis zur neuen Auswahl gilt die des Standardfahrzeugs. Ein Standardfahrzeug bekommt eine andere Klasse.</value>
   </data>
   <data name="Dialog_DeleteClass_UsedOther" xml:space="preserve">
-    <value>{count} Fahrzeuge (alle Simulationen gezählt) verwenden diese Klasse. Die Fahrzeuge erhalten anschließend den Standard-Gain von 50 %.</value>
+    <value>{count} Fahrzeuge (alle Simulationen gezählt) verwenden diese Klasse. Die Fahrzeuge haben danach keine Klasse, bis zur neuen Auswahl gilt die des Standardfahrzeugs. Ein Standardfahrzeug bekommt eine andere Klasse.</value>
   </data>
 
   <!-- Live display and diagnostics -->
@@ -827,7 +830,7 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
     <value>(ohne Namen)</value>
   </data>
   <data name="Status_WarnNoEngine" xml:space="preserve">
-    <value>Dem Fahrzeug ist kein gültiger Motor zugeordnet – bis zur Auswahl gilt der Standardmotor (Reihe 5-Zylinder).</value>
+    <value>Dem Fahrzeug ist kein gültiger Motor zugeordnet – bis zur Auswahl gilt der Motor des Standardfahrzeugs.</value>
   </data>
   <data name="Status_RangeWarning" xml:space="preserve">
     <value>Hinweis: {effect} liegt außerhalb des empfohlenen Shaker-Bereichs von 20–80 Hz. Die Formel begrenzt die Ausgabe weiterhin auf {min}–{max} Hz.</value>

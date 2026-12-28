@@ -203,7 +203,7 @@
     <value>If a car has been selected manually, that car always applies. Otherwise the car of the running sim is detected by ID or name (case and special characters do not matter), or else the default car in the first row is used. Adjust it once for every simulation.
 A new, unknown car is detected automatically: a popup asks for the required data right in the sim. If data of a car in the list is missing, the popup asks only for this data.
 
-If idle is 0, 11% of the maximum RPM is used automatically, or 0 for electric. If max RPM is 0, the value from the sim applies, otherwise 7000 RPM (electric 16000). If max RPM is not at least 100 RPM above idle, it is raised to idle + 1000 RPM.
+As long as data is missing, the values of the default car apply; for max RPM, the value from the sim comes first. If max RPM is not at least 100 RPM above idle, it is raised to idle + 1000 RPM.
 The highlighted row marks the car whose data is currently being used.</value>
   </data>
   <data name="UI_Vehicles_Col_Id" xml:space="preserve">
@@ -228,13 +228,13 @@ The highlighted row marks the car whose data is currently being used.</value>
     <value>Idle</value>
   </data>
   <data name="UI_Vehicles_Col_Idle_Tooltip" xml:space="preserve">
-    <value>Idle speed in RPM. Set via the popup while the engine is idling. As long as it is 0, 11% of the maximum RPM applies (electric 0).</value>
+    <value>Idle speed in RPM. Set via the popup while the engine is idling. As long as it is 0, the value of the default car applies (electric 0).</value>
   </data>
   <data name="UI_Vehicles_Col_MaxRpm" xml:space="preserve">
     <value>Max RPM</value>
   </data>
   <data name="UI_Vehicles_Col_MaxRpm_Tooltip" xml:space="preserve">
-    <value>Maximum RPM, taken from GameData.MaxRpm. If no value can be determined, 7000 RPM (electric 16000 RPM).</value>
+    <value>Maximum RPM, taken from GameData.MaxRpm. As long as it is 0, the value from the sim applies, otherwise that of the default car.</value>
   </data>
   <data name="UI_Vehicles_Col_Gearbox" xml:space="preserve">
     <value>Gear Box</value>
@@ -396,7 +396,7 @@ Your own effects in the profile are never changed. Before every change, the plug
     <value>Gain Per Gear Box</value>
   </data>
   <data name="UI_Gearbox_GainHint" xml:space="preserve">
-    <value>Sets how strong the gear shift is for each gear box (0–100%). The value is multiplied by the class gain or its override. 0% switches the effect off. Cars without a selected gear box count as 100%.</value>
+    <value>Sets how strong the gear shift is for each gear box (0–100%). The value is multiplied by the class gain or its override. 0% switches the effect off. Cars without a selected gear box use that of the default car.</value>
   </data>
   <data name="UI_Gearbox_Active_Tooltip" xml:space="preserve">
     <value>Gear box of the active car</value>
@@ -410,9 +410,18 @@ Your own effects in the profile are never changed. Before every change, the plug
   <data name="UI_Override_Hint" xml:space="preserve">
     <value>Gives this effect its own gain for each car class (0–200%), if the class gain makes it too strong or too weak.
 
-Paler values follow the gain of the class. Enter a value to change it for this effect only; clear the field to follow the class again. The class of the active car is bold.
+Paler values follow the gain of the class. Enter a value to change it for this effect only: it then has a yellow border. The arrow or an empty field makes it follow the class again. The class of the active car is bold.
 
 If the switch is off, the class gain applies. Your values are kept.</value>
+  </data>
+  <data name="UI_Override_Follows_Tooltip" xml:space="preserve">
+    <value>Follows the class gain: {gain}%</value>
+  </data>
+  <data name="UI_Override_Own_Tooltip" xml:space="preserve">
+    <value>Own value. Class gain: {gain}%</value>
+  </data>
+  <data name="UI_Override_Reset_Tooltip" xml:space="preserve">
+    <value>Reset to class gain ({gain}%)</value>
   </data>
   <data name="UI_Override_Active_Tooltip" xml:space="preserve">
     <value>Class of the active car</value>
@@ -641,12 +650,6 @@ If the switch is off, the class gain applies. Your values are kept.</value>
   <data name="Choice_VehicleWithId" xml:space="preserve">
     <value>{name} (ID: {id})</value>
   </data>
-  <data name="Choice_NoEngine" xml:space="preserve">
-    <value>no engine (default engine)</value>
-  </data>
-  <data name="Choice_NoClass" xml:space="preserve">
-    <value>no class (gain 50%)</value>
-  </data>
   <data name="Choice_ManualAuto" xml:space="preserve">
     <value>automatic</value>
   </data>
@@ -783,10 +786,10 @@ If the switch is off, the class gain applies. Your values are kept.</value>
     <value>Remove engine preset</value>
   </data>
   <data name="Dialog_DeleteEngine_UsedOne" xml:space="preserve">
-    <value>{count} car (counting all simulations) uses this preset. The car loses its engine assignment and runs with the default engine (inline 5-cylinder) until a new one is selected.</value>
+    <value>{count} car (counting all simulations) uses this preset. The car then has no engine and uses the one of the default car until a new one is selected. A default car gets another preset.</value>
   </data>
   <data name="Dialog_DeleteEngine_UsedOther" xml:space="preserve">
-    <value>{count} cars (counting all simulations) use this preset. The cars lose their engine assignment and run with the default engine (inline 5-cylinder) until a new one is selected.</value>
+    <value>{count} cars (counting all simulations) use this preset. The cars then have no engine and use the one of the default car until a new one is selected. A default car gets another preset.</value>
   </data>
   <data name="Dialog_ThisClass" xml:space="preserve">
     <value>this class</value>
@@ -798,10 +801,10 @@ If the switch is off, the class gain applies. Your values are kept.</value>
     <value>Remove class</value>
   </data>
   <data name="Dialog_DeleteClass_UsedOne" xml:space="preserve">
-    <value>{count} car (counting all simulations) uses this class. The car will then get the default gain of 50%.</value>
+    <value>{count} car (counting all simulations) uses this class. The car then has no class and uses the one of the default car until a new one is selected. A default car gets another class.</value>
   </data>
   <data name="Dialog_DeleteClass_UsedOther" xml:space="preserve">
-    <value>{count} cars (counting all simulations) use this class. The cars will then get the default gain of 50%.</value>
+    <value>{count} cars (counting all simulations) use this class. The cars then have no class and use the one of the default car until a new one is selected. A default car gets another class.</value>
   </data>
 
   <!-- Live display and diagnostics -->
@@ -827,7 +830,7 @@ If the switch is off, the class gain applies. Your values are kept.</value>
     <value>(no name)</value>
   </data>
   <data name="Status_WarnNoEngine" xml:space="preserve">
-    <value>No valid engine is assigned to the car – until one is selected, the default engine (inline 5-cylinder) applies.</value>
+    <value>No valid engine is assigned to the car – until one is selected, the engine of the default car applies.</value>
   </data>
   <data name="Status_RangeWarning" xml:space="preserve">
     <value>Note: {effect} is outside the recommended shaker range of 20–80 Hz. The formula still limits the output to {min}–{max} Hz.</value>

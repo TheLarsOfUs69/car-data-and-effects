@@ -16,13 +16,15 @@ using User.CarDataPlugin;
 
 namespace UiTest
 {
-    internal static class Program
+    internal static partial class Program
     {
         private static readonly List<string> BindingMessages = new List<string>();
 
         [STAThread]
         private static int Main(string[] args)
         {
+            var screenshots = args.Length == 3 && args[0] == "--screenshots";
+            if (screenshots) { args = new[] { args[2], args[1] }; }
             var outDir = args.Length > 0 ? args[0] : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "shots");
             Directory.CreateDirectory(outDir);
 
@@ -35,6 +37,8 @@ namespace UiTest
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             AddBrushes(app.Resources);
             UseTheme(app.Resources, true, "#E88A1A");
+
+            if (screenshots) { return TakeScreenshots(app, args[1], outDir); }
 
             // Eigener Sprachordner mit einer kleinen englischen Datei; "Loc.Activate" entspricht dem Wechsel in SimHub
             var langDir = Path.Combine(outDir, "Languages");
@@ -145,11 +149,12 @@ namespace UiTest
                     Pump();
                     Console.WriteLine("  Nach Modellwechsel auf 'v6': Combo.SelectedValue='" + vehicleCombo.SelectedValue + "' (Binding " + (Equals(vehicleCombo.SelectedValue, "v6") ? "OK" : "VERLOREN") + ")");
                     if (!Equals(vehicleCombo.SelectedValue, "v6")) { uiFailures++; }
+                    // Es gibt keinen Eintrag für "kein Motor"
                     vehicleCombo.SelectedValue = "";
                     Pump();
-                    Console.WriteLine("  Sentinel '' -> Motor='" + v.Engine + "' (erwartet '')");
-                    if (v.Engine != "") { uiFailures++; }
-                    v.Engine = "v6"; Pump();
+                    Console.WriteLine("  Leere Auswahl -> Motor='" + v.Engine + "' (bleibt 'v6')");
+                    if (v.Engine != "v6") { uiFailures++; }
+                    v.Engine = "i6"; Pump(); v.Engine = "v6"; Pump();
                 }
                 var manualCombo = combos.FirstOrDefault(c => ReferenceEquals(c.ItemsSource, control.ManualChoices));
                 manualCombo.SelectedValue = "porsche_992_gt3_cup"; Pump();
@@ -194,11 +199,27 @@ namespace UiTest
                     Console.WriteLine("  Hervorgehobene Zeile: " + f.Count + "x '" + (f.Count > 0 ? ((Vehicle)f[0].DataContext).Id : "-") + "' -> " + (ok ? "OK" : "FEHLER"));
                     if (!ok) { uiFailures++; }
                 }
-                foreach (var first in new[] { control.ManualChoices[0], control.EngineChoices[0], control.ClassChoices[0] })
+                // Keine leere Auswahl für Motor und Klasse; ohne Wert bleibt das Feld leer
+                Action<bool, string> unset = (ok, msg) => { if (!ok) { uiFailures++; } Console.WriteLine("  Ohne Wert: " + msg + " -> " + (ok ? "OK" : "FEHLER")); };
+                unset(control.EngineChoices.Concat(control.ClassChoices).All(x => x.Source != null && x.Id != ""), "nur echte Motoren und Klassen in den Listen");
+                Func<Vehicle, object, ComboBox> fieldOf = (v, items) => FindVisualChildren<ComboBox>(control).First(c => ReferenceEquals(c.DataContext, v) && ReferenceEquals(c.ItemsSource, items));
+                var tempEngine = plugin.AddEngine(); var tempClass = plugin.AddClass(); Pump();
+                var blankCar = plugin.ActiveList.Vehicles.First(x => x.Id == "vw_golf_gti"); var defCar = plugin.ActiveList.DefaultCar;
+                var keep = new[] { blankCar.Engine, blankCar.CarClass, blankCar.Gearbox, defCar.Engine, defCar.CarClass, defCar.Gearbox };
+                foreach (var v in new[] { blankCar, defCar })
                 {
-                    Console.WriteLine("  Auswahltext: '" + first.Name + "'");
-                    if (first.Name.StartsWith("–") || first.Name.EndsWith("–")) { uiFailures++; }
+                    fieldOf(v, control.EngineChoices).SelectedValue = tempEngine.Id; fieldOf(v, control.ClassChoices).SelectedValue = tempClass.Id; Pump();
+                    unset(v.Engine == tempEngine.Id && v.CarClass == tempClass.Id, "gewählt: " + v.Id);
                 }
+                plugin.ActiveList.ManualVehicleId = blankCar.Id;
+                plugin.DeleteEngine(tempEngine); plugin.DeleteClass(tempClass); Pump();
+                unset(blankCar.Engine == "" && blankCar.CarClass == "" && fieldOf(blankCar, control.EngineChoices).SelectedItem == null && fieldOf(blankCar, control.ClassChoices).SelectedItem == null, "nach dem Löschen sind die Felder leer");
+                unset(Equals(fieldOf(defCar, control.EngineChoices).SelectedValue, "i6") && Equals(fieldOf(defCar, control.ClassChoices).SelectedValue, "track"), "Default Car zeigt i6 und track");
+                unset(plugin.Current.EngineId == "i6" && plugin.Current.ClassId == "track" && control.ActiveWarningText == Loc.T("Status_WarnNoEngine"), "es gelten die Werte des Default Car, mit Hinweis: " + control.ActiveWarningText);
+                Save(window, control, Path.Combine(outDir, "missing-engine-class.png"));
+                blankCar.Engine = keep[0]; blankCar.CarClass = keep[1]; blankCar.Gearbox = keep[2]; defCar.Engine = keep[3]; defCar.CarClass = keep[4]; defCar.Gearbox = keep[5];
+                plugin.ActiveList.ManualVehicleId = ""; Pump();
+                unset(Equals(fieldOf(blankCar, control.EngineChoices).SelectedValue, keep[0]) && Equals(fieldOf(blankCar, control.ClassChoices).SelectedValue, keep[1]) && control.ActiveWarningText == "", "Felder folgen dem Fahrzeug wieder");
 
                 // Motor-Presets: Layout-Combo (inkl. EV-Kopplung) und Bindung
                 inner.SelectedIndex = 1;
@@ -257,7 +278,7 @@ namespace UiTest
                 tune(marked() == golfEngine, "Zeile des Motors: " + marked());
                 Save(window, control, Path.Combine(outDir, "active-engine.png"));
                 golf.Engine = "v10"; Pump(); tune(marked() == "v10", "Hervorhebung wandert zum neuen Motor: " + marked());
-                golf.Engine = ""; Pump(); tune(marked() == "", "Ohne Motor keine Hervorhebung: " + marked());
+                golf.Engine = ""; Pump(); tune(marked() == plugin.ActiveList.DefaultCar.Engine, "Ohne Motor ist der des Default Car hervorgehoben: " + marked());
                 golf.Engine = golfEngine; inner.SelectedIndex = 2; Pump();
                 tune(marked() == golfClass, "Zeile der Klasse: " + marked());
                 Save(window, control, Path.Combine(outDir, "active-class.png"));
@@ -277,7 +298,7 @@ namespace UiTest
                     for (var i = 0; i < 11; i++) { press(Keyboard.FocusedElement as TextBox ?? gainBox(cl), up ? Key.Up : Key.Down); Pump(); }
                     tune(cl.Gain == from + (up ? 11 : -11) && classRows() == "track road race formula", "Pfeiltasten sortieren um: " + classRows() + " " + cl.Gain);
                     tune(hadFocus && gainBox(cl).IsKeyboardFocused, "Fokus bleibt im Gain-Feld von " + cl.Id + " (vorher " + hadFocus + ")");
-                    tune(control.ClassChoices.Skip(1).Select(x => x.Id).SequenceEqual(plugin.Classes.Select(x => x.Id)) && golf.CarClass == golfClass, "Klassenauswahl in gleicher Reihenfolge");
+                    tune(control.ClassChoices.Select(x => x.Id).SequenceEqual(plugin.Classes.Select(x => x.Id)) && golf.CarClass == golfClass, "Klassenauswahl in gleicher Reihenfolge");
                     Save(window, control, Path.Combine(outDir, "class-sorted.png"));
                     cl.Gain = from; Pump();
                     tune(classRows() == "road track race formula", "Zurücksetzen sortiert zurück: " + classRows());
@@ -290,7 +311,7 @@ namespace UiTest
                 plugin.ActiveList.ManualVehicleId = ""; Pump();
 
                 // Auswahltext der Motoren entspricht exakt der Spalte "Name"
-                var choiceNames = control.EngineChoices.Skip(1).Select(c => c.Name).ToList();
+                var choiceNames = control.EngineChoices.Select(c => c.Name).ToList();
                 if (!choiceNames.SequenceEqual(plugin.Engines.Select(x => x.Name))) { uiFailures++; Console.WriteLine("  FEHLER: Motor-Auswahl weicht von den Namen ab"); }
                 // Andere Simulation anzeigen: nur die Anzeige wechselt, das aktive Fahrzeug bleibt
                 Action<bool, string> sim = (ok, msg) => { if (!ok) { uiFailures++; } Console.WriteLine("  Sim: " + msg + " -> " + (ok ? "OK" : "FEHLER")); };
@@ -509,7 +530,22 @@ namespace UiTest
                 carClass("race").Gain = raceGain - 5; Pump(); sim(overrideBox("race").Text == NumberTextConverter.Format(raceGain - 5) && overrideBox("road").Text == "200", "Unverändertes Feld folgt dem Klassen-Gain, eigener Wert bleibt");
                 carClass("race").Gain = raceGain; Pump();
                 overrideBox("road").Text = ""; press(overrideBox("road"), Key.Enter); sim(carClass("road").GetOverride(EffectKind.GearShift) == null && overrideBox("road").Text == NumberTextConverter.Format(roadGain), "Leeres Feld folgt wieder der Klasse");
-                overrideBox("road").Text = "80"; press(overrideBox("road"), Key.Enter);
+                // Eigener Wert: gelber Rahmen, Pfeil und Tooltip mit dem Klassen-Gain
+                Func<string, Button> resetOf = id => FindVisualChildren<Button>(control).SingleOrDefault(b => b.IsVisible && b.DataContext is OverrideField && ((OverrideField)b.DataContext).Class.Id == id);
+                Func<string, bool> yellow = id => FindVisualChildren<Border>(overrideBox(id)).Any(b => b.IsVisible && b.BorderBrush is SolidColorBrush && ((SolidColorBrush)b.BorderBrush).Color == Color.FromRgb(0xD2, 0x99, 0x22));
+                Func<string, string> tip = id => (string)overrideBox(id).ToolTip; var roadText = NumberTextConverter.Format(roadGain);
+                sim(resetOf("road") == null && !yellow("road") && tip("road") == "Follows the class gain: " + roadText + "%", "Folgt der Klasse: kein Rahmen, kein Pfeil, " + tip("road"));
+                var yBefore = overrideBox("road").TranslatePoint(new Point(0, 0), control);
+                overrideBox("road").Text = "80"; press(overrideBox("road"), Key.Enter); Pump();
+                sim(resetOf("road") != null && yellow("road") && !yellow("race") && tip("road") == "Own value. Class gain: " + roadText + "%" && (string)resetOf("road").ToolTip == "Reset to class gain (" + roadText + "%)", "Eigener Wert: gelb, mit Pfeil, " + tip("road"));
+                sim(overrideBox("road").TranslatePoint(new Point(0, 0), control) == yBefore, "Das Feld verschiebt sich nicht");
+                var resetButton = resetOf("road"); Click(resetButton); Pump();
+                sim(carClass("road").GetOverride(EffectKind.GearShift) == null && overrideBox("road").Text == roadText && resetOf("road") == null && !yellow("road"), "Pfeil setzt auf den Klassen-Gain zurück");
+                carClass("road").Gain = roadGain + 7; Pump(); sim(overrideBox("road").Text == NumberTextConverter.Format(roadGain + 7), "Danach folgt es wieder der Klasse"); carClass("road").Gain = roadGain; Pump();
+                overrideBox("road").Text = "80"; press(overrideBox("road"), Key.Enter); overrideBox("road").Text = roadText; press(overrideBox("road"), Key.Enter); Pump();
+                sim(carClass("road").GetOverride(EffectKind.GearShift) == null && !yellow("road"), "Klassen-Gain eingetippt: folgt wieder der Klasse");
+                overrideBox("road").Text = "80"; press(overrideBox("road"), Key.Enter); carClass("road").Gain = 80; Pump(); press(overrideBox("road"), Key.Enter); Pump();
+                sim(carClass("road").GetOverride(EffectKind.GearShift) == 80 && yellow("road"), "Klasse später gleich: bleibt ein eigener Wert"); carClass("road").Gain = roadGain; Pump();
                 sim(gearOverride.Fields.Count(x => x.IsActive) <= 1 && gearOverride.Fields.All(x => x.IsActive == x.Class.IsActive) && gearOverride.Fields.Count(x => x.IsDefault) == plugin.Classes.Count - 1, "Aktive Klasse und eigene Werte gekennzeichnet");
                 var heads = FindVisualChildren<TextBlock>(control).Where(b => b.IsVisible && b.DataContext is OverrideField && b.Text == ((OverrideField)b.DataContext).Name).ToList();
                 sim(heads.Count == plugin.Classes.Count && heads.All(b => (b.FontWeight == FontWeights.Bold) == ((OverrideField)b.DataContext).IsActive && b.Opacity == heads[0].Opacity
@@ -807,6 +843,11 @@ namespace UiTest
             check(!texts.Any(t => t.Contains("Fehlende Daten")), "Kein 'Fehlende Daten' mehr im Popup");
             var rootBorderA = popup.FindName("RootBorder") as FrameworkElement;
             check(rootBorderA != null && rootBorderA.Cursor == Cursors.SizeAll, "Popup-Rahmen ist zum Verschieben eingerichtet");
+            // Runde Ecken und Schatten: durchsichtiger Rand, der Inhalt ist weiterhin 480 breit
+            check(popup.AllowsTransparency && rootBorderA.ActualWidth == 480 && ((Border)popup.FindName("Shadow")).Effect is System.Windows.Media.Effects.DropShadowEffect, "Popup mit Schatten: " + rootBorderA.ActualWidth);
+            var corners = new RenderTargetBitmap((int)popup.ActualWidth, (int)popup.ActualHeight, 96, 96, PixelFormats.Pbgra32); corners.Render((FrameworkElement)popup.Content);
+            Func<int, int, byte> alpha = (x, y) => { var pixel = new byte[4]; corners.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0); return pixel[3]; };
+            check(alpha(0, 0) == 0 && alpha(24, 20) < 255 && alpha(264, 40) == 255 && alpha(264, (int)popup.ActualHeight - 24) > 0 && alpha(264, (int)popup.ActualHeight - 1) < 8, "Rand durchsichtig, Ecke rund, Schatten nicht abgeschnitten: " + alpha(0, 0) + " " + alpha(24, 20) + " " + alpha(264, (int)popup.ActualHeight - 24) + " " + alpha(264, (int)popup.ActualHeight - 1));
             check(texts.Contains("Let the engine idle, then click OK"), "Zeile 5: Hinweistext mit korrekter Groß-/Kleinschreibung (war: " + string.Join(" | ", texts) + ")");
             var maxTextA = PopupText(popup, "MaxRpmText");
             var idleTextA = PopupText(popup, "IdleRpmText");
@@ -1050,7 +1091,7 @@ namespace UiTest
                 Accept(popupOff);
             }
             var offVeh = plugin.ActiveList.Vehicles.FirstOrDefault(v => v.Id == "engine_off_car");
-            check(offVeh != null && offVeh.IdleRpm == 0 && offVeh.MaxRpm == 7000 && plugin.Current.IdleRpm == 770, "Motor aus: Leerlauf fehlt weiter, es gelten 770 (war " + (offVeh != null ? offVeh.IdleRpm.ToString() : "-") + ")");
+            check(offVeh != null && offVeh.IdleRpm == 0 && offVeh.MaxRpm == 7000 && plugin.Current.IdleRpm == plugin.ActiveList.DefaultCar.IdleRpm, "Motor aus: Leerlauf fehlt weiter, es gilt der des Default Car (war " + (offVeh != null ? offVeh.IdleRpm.ToString() : "-") + ")");
             plugin.CheckForNewCar(); Pump();
             check(OpenPopups().Count == 0, "Nach OK kein sofortiges Popup für den fehlenden Leerlauf");
             Update(plugin, MakeData(true, "known_car", "Bekanntes Auto", "", 7000, 800)); plugin.CheckForNewCar();

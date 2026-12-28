@@ -93,7 +93,7 @@ namespace User.CarDataPlugin
 
         public static Vehicle CreateDefaultCar()
         {
-            return new Vehicle { IsDefault = true, Id = EngineModel.DefaultCarId, Name = Loc.T("Default_CarName"), Engine = "i6", IdleRpm = 900, MaxRpm = 7000, Gearbox = EngineModel.GearboxSequential, CarClass = "track" };
+            return new Vehicle { IsDefault = true, Id = EngineModel.DefaultCarId, Name = Loc.T("Default_CarName"), Engine = EngineModel.DefaultCarEngine, IdleRpm = 900, MaxRpm = 7000, Gearbox = EngineModel.GearboxSequential, CarClass = EngineModel.DefaultCarClass };
         }
     }
 
@@ -646,7 +646,8 @@ namespace User.CarDataPlugin
         public double LiveMaxRpm { get; set; }
         public bool HasLiveCar { get; set; }
 
-        public bool HasEnginePreset { get; set; }
+        /// <summary>See <see cref="ActiveEngineData.HasOwnEngine"/>.</summary>
+        public bool HasOwnEngine { get; set; }
         public bool HasClass { get; set; }
         public string ActiveVehicleId { get; set; } = "";
         public string ActiveVehicleName { get; set; } = "";
@@ -684,9 +685,9 @@ namespace User.CarDataPlugin
         /// <summary>Number of cylinders; 0 = electric.</summary>
         public int Cylinders { get; set; }
         public string Layout { get; set; } = "I";
-        /// <summary>Effective idle RPM (vehicle value or automatic, electric 0).</summary>
+        /// <summary>Effective idle RPM (vehicle, default car or automatic; electric 0).</summary>
         public int IdleRpm { get; set; }
-        /// <summary>Effective maximum RPM (vehicle value, game value or default).</summary>
+        /// <summary>Effective maximum RPM (vehicle, game, default car or automatic).</summary>
         public int MaxRpm { get; set; }
         /// <summary>Effective roughness: automatic value times factor (0 = smooth, at most 1.8).</summary>
         public double Roughness { get; set; }
@@ -701,7 +702,7 @@ namespace User.CarDataPlugin
         /// <summary>Own gains in percent of the effects whose override is switched on.</summary>
         public Dictionary<EffectKind, double> GainOverrides { get; } = new Dictionary<EffectKind, double>();
 
-        /// <summary>Gear box: manual, sequential, dualclutch, automatic, ev, or empty if the car has none yet.</summary>
+        /// <summary>Gear box: manual, sequential, dualclutch, automatic, ev, or empty if neither the car nor the default car has a suitable one.</summary>
         public string Gearbox { get; set; } = "";
         /// <summary>Gain of the gear shift in percent for this gear box.</summary>
         public double GearShiftGainPercent { get; set; } = 100;
@@ -714,7 +715,9 @@ namespace User.CarDataPlugin
             return kind == EffectKind.GearShift ? Math.Round(value * GearShiftGainPercent / 100, 2) : value;
         }
 
-        public bool HasEnginePreset { get; set; }
+        /// <summary>False if the car itself has no valid engine and the one of the default car applies.</summary>
+        public bool HasOwnEngine { get; set; }
+        /// <summary>False only if neither the car nor the default car has a valid class.</summary>
         public bool HasClass { get; set; }
         public string VehicleId { get; set; } = "";
         public string VehicleName { get; set; } = "";
@@ -866,9 +869,12 @@ namespace User.CarDataPlugin
     {
         /// <summary>Fixed ID of the default car in every simulation, also used for the manual selection.</summary>
         public const string DefaultCarId = "default-car";
+        /// <summary>Engine and class of a new default car, also if its previous one has been deleted.</summary>
+        public const string DefaultCarEngine = "i6";
+        public const string DefaultCarClass = "track";
         public const int FallbackCylinders = 5;
         public const string FallbackLayout = "I";
-        /// <summary>Display name of the default engine (vehicle without a preset) in the current UI language.</summary>
+        /// <summary>Display name of the built-in engine in the current UI language. It only applies if there are no presets at all.</summary>
         public static string FallbackEngineName { get { return Loc.T("Engine_FallbackName"); } }
         public const double IdleShare = 0.11;
         public const double FallbackMaxRpmIce = 7000;
@@ -882,7 +888,7 @@ namespace User.CarDataPlugin
         public const double MinRangeGapHz = 2.0;
         public const double MinGainPercent = 0.0;
         public const double MaxGainPercent = 200.0;
-        /// <summary>Class gain for vehicles without a class.</summary>
+        /// <summary>Class gain if there are no classes at all.</summary>
         public const double NoClassGainPercent = 50.0;
         public const int MaxCylinders = 24;
         public const int MaxRpmLimit = 30000;
@@ -924,7 +930,7 @@ namespace User.CarDataPlugin
 
         /// <summary>
         /// Idle RPM taken from the sim car: the current RPM value (DataCorePlugin.GameData.Rpms) if plausible.
-        /// Otherwise (e.g. engine off) 0 = still missing; until then the automatic value applies (11% of the maximum RPM).
+        /// Otherwise (e.g. engine off) 0 = still missing; until then the idle speed of the default car applies.
         /// For electric vehicles, idle is always 0.
         /// </summary>
         public static int ComputeIdleRpm(EnginePreset selectedEngine, double liveRpms, double liveMaxRpm, bool engineStarted)

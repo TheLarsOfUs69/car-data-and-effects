@@ -11,6 +11,8 @@ SimHub plugin (`User.CarData.dll`, C#/WPF, net48) with two ShakeIt formulas. See
    only for changes they have asked for. It asks for administrator rights and restarts SimHub. Check `Logs\SimHub.txt` in
    the SimHub folder afterwards.
 4. Run `tools\update-data.ps1` before every commit, so that `data` contains the current vehicles and engines.
+5. Run `tools\screenshots.ps1` only when the user has approved an upload, directly before its commit, and check the pictures. They show the current ACE data
+   with the Audi RS 3 as the active car, and the completed popup for a new car. Only in the theme and accent color selected in SimHub, no light picture. At most 4 thumbnails per row in the README; long lists may run out of the picture.
 
 Never overwrite the user's live data in `PluginsData\Common` or their edits to the installed language files without a backup.
 
@@ -42,7 +44,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 
 ## Styleguide
 
-- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.9.0**. `src\CarData\Style` contains the unchanged copies of its
+- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.10.0**. `src\CarData\Style` contains the unchanged copies of its
   `components` (only the namespace differs); own styles are in `CarDataControl.xaml`.
 - Check the pictures of the UI test after every change of the look: dark, light, narrow, English and German.
 - Deliberate deviations: no main switch in the status card, it shows the state of saving instead; the active simulation has no game controller in
@@ -52,6 +54,10 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 
 - One vehicle list per simulation; the active one always follows `DataCorePlugin.CurrentGame`. Engines and classes are shared.
 - Vehicle resolution: manual selection, else detected sim car, else the default car of the simulation (fixed first row, fixed ID). No other fallback.
+- Missing data (engine, class with its overrides, gear box, idle, max RPM) comes from the default car of the simulation, only for the calculation: it is
+  never written to the car, the field stays blank and the popup still asks. Max RPM of the sim comes first. RPM values and gear box are not
+  shared between electric and combustion cars. There is no choice "no engine" or "no class". A default car always has a valid engine and class
+  (`RepairDefaultCarsLocked`: i6 and track, else the first entry).
 - Formulas are ES5 only (Jint) and read single `CarData.*` properties. Tell the user when a formula change means clicking
   "Update" at "Engine Vibration" on the tab "Effects" again.
 - Effects are set up directly in ShakeIt, not via the clipboard. Every effect is in a group of its own inside the
@@ -59,7 +65,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
   group, not inside the formulas. The gain of the main group belongs to the user: 100% when created or converted, never changed afterwards.
 - Gear box: the values manual, sequential, dualclutch, automatic and ev: the gear box of the car, not how the user shifts. The UI does not explain
   the types. Gear shift has a gain per gear box (0-100%, settings; defaults 0, 100, 70 and 20%), multiplied by the class gain or its override and applied
-  through the gain of its inner group like these; ev is always off, a car without a gear box counts as 100%.
+  through the gain of its inner group like these; ev is always off, a car without a gear box uses that of the default car.
 - Class gain override: switch per effect (settings), values per class (stored in the class). A class without its own value follows the class gain.
 - The main group is always created at the top level of the profile. The buttons only create, update and delete the plugin's own effects
   (fixed IDs, never change them); effects of the user are never moved or changed.

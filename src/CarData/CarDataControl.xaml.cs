@@ -570,7 +570,7 @@ namespace User.CarDataPlugin
             }
         }
 
-        // ---------- Drop-down lists ----------
+        // ---------- Drop-down lists (without a valid engine or class, the field of the car stays blank) ----------
 
         private static string VehicleChoiceName(Vehicle v)
         {
@@ -585,15 +585,7 @@ namespace User.CarDataPlugin
         private void SyncEngineChoices()
         {
             if (_plugin == null) { return; }
-            if (EngineChoices.Count == 0 || EngineChoices[0].Source != null)
-            {
-                EngineChoices.Insert(0, new Choice { Id = "", Name = Loc.T("Choice_NoEngine"), Source = null });
-            }
-            else
-            {
-                EngineChoices[0].Name = Loc.T("Choice_NoEngine");
-            }
-            for (var i = EngineChoices.Count - 1; i >= 1; i--)
+            for (var i = EngineChoices.Count - 1; i >= 0; i--)
             {
                 if (!_plugin.Engines.Any(x => ReferenceEquals(x, EngineChoices[i].Source))) { EngineChoices.RemoveAt(i); }
             }
@@ -614,15 +606,7 @@ namespace User.CarDataPlugin
         private void SyncClassChoices()
         {
             if (_plugin == null) { return; }
-            if (ClassChoices.Count == 0 || ClassChoices[0].Source != null)
-            {
-                ClassChoices.Insert(0, new Choice { Id = "", Name = Loc.T("Choice_NoClass"), Source = null });
-            }
-            else
-            {
-                ClassChoices[0].Name = Loc.T("Choice_NoClass");
-            }
-            for (var i = ClassChoices.Count - 1; i >= 1; i--)
+            for (var i = ClassChoices.Count - 1; i >= 0; i--)
             {
                 if (!_plugin.Classes.Any(x => ReferenceEquals(x, ClassChoices[i].Source))) { ClassChoices.RemoveAt(i); }
             }
@@ -641,7 +625,7 @@ namespace User.CarDataPlugin
             for (var i = 0; i < _plugin.Classes.Count; i++)
             {
                 var from = ClassChoices.IndexOf(ClassChoices.First(x => ReferenceEquals(x.Source, _plugin.Classes[i])));
-                if (from != i + 1) { ClassChoices.Move(from, i + 1); }
+                if (from != i) { ClassChoices.Move(from, i); }
             }
         }
 
@@ -1038,6 +1022,12 @@ namespace User.CarDataPlugin
 
         // ---------- Effects in ShakeIt ----------
 
+        private void ResetOverride_Click(object sender, RoutedEventArgs e)
+        {
+            var field = ((FrameworkElement)sender).DataContext as OverrideField;
+            if (field != null) { field.Reset(); }
+        }
+
         private void SetUpEffect_Click(object sender, RoutedEventArgs e)
         {
             var row = (EffectRow)((FrameworkElement)sender).DataContext;
@@ -1150,7 +1140,7 @@ namespace User.CarDataPlugin
             ActiveCarText = !string.IsNullOrWhiteSpace(s.ActiveVehicleName) ? s.ActiveVehicleName.Trim()
                 : (!string.IsNullOrWhiteSpace(s.ActiveVehicleId) ? s.ActiveVehicleId.Trim() : Loc.T("Live_NoName"));
             ActiveEngineText = s.ActiveEngineName;
-            // Without a class, the name already contains the gain.
+            // Without any class, the name already contains the gain.
             ActiveClassText = !s.HasClass ? s.ActiveClassName
                 : Loc.F("Class_ChoiceName", "name", s.ActiveClassName, "gain", s.ActiveClassGainPercent.ToString("0.#", inv));
 
@@ -1159,7 +1149,7 @@ namespace User.CarDataPlugin
             ActiveIdleText = s.ActiveIdleRpm.ToString("N0", inv);
             ActiveMaxRpmText = s.ActiveMaxRpm.ToString("N0", inv);
 
-            ActiveWarningText = s.HasEnginePreset ? "" : Loc.T("Status_WarnNoEngine");
+            ActiveWarningText = s.HasOwnEngine ? "" : Loc.T("Status_WarnNoEngine");
 
             RefreshEffects();
 
@@ -1446,6 +1436,8 @@ namespace User.CarDataPlugin
         private bool _isActive;
         private bool _isDefault;
         private string _headTooltip = "";
+        private string _gainTooltip = "";
+        private string _resetTooltip = "";
 
         public OverrideField(EffectKind kind, CarClass carClass) { _kind = kind; Class = carClass; }
 
@@ -1456,9 +1448,21 @@ namespace User.CarDataPlugin
         /// <summary>Class of the active car.</summary>
         public bool IsActive { get { return _isActive; } private set { Set(ref _isActive, value); } }
         /// <summary>No own value, the field shows the gain of the class.</summary>
-        public bool IsDefault { get { return _isDefault; } private set { Set(ref _isDefault, value); } }
+        public bool IsDefault { get { return _isDefault; } private set { if (Set(ref _isDefault, value)) { Raise(nameof(IsOwn)); } } }
+        /// <summary>Own value, highlighted and with an arrow to reset it.</summary>
+        public bool IsOwn { get { return !_isDefault; } }
+        /// <summary>Whether the value is an own one, with the gain of the class.</summary>
+        public string GainTooltip { get { return _gainTooltip; } private set { Set(ref _gainTooltip, value); } }
+        public string ResetTooltip { get { return _resetTooltip; } private set { Set(ref _resetTooltip, value); } }
 
-        /// <summary>Accepts comma and dot; empty = follow the gain of the class again, invalid text is discarded.</summary>
+        /// <summary>Follows the gain of the class again.</summary>
+        public void Reset()
+        {
+            Class.SetOverride(_kind, null);
+            Refresh();
+        }
+
+        /// <summary>Accepts comma and dot; empty or the gain of the class = follow the class again, invalid text is discarded.</summary>
         public string GainText
         {
             get { return _gainText; }
@@ -1466,8 +1470,11 @@ namespace User.CarDataPlugin
             {
                 double number;
                 if (string.IsNullOrWhiteSpace(value)) { Class.SetOverride(_kind, null); }
-                // Confirming the unchanged gain of the class does not make it an own value.
-                else if (NumberTextConverter.TryParse(value, out number) && (!IsDefault || number != Class.Gain)) { Class.SetOverride(_kind, number); }
+                // An own value that already equals the class (as the class was changed later) is kept when it is only confirmed.
+                else if (NumberTextConverter.TryParse(value, out number) && value.Trim() != _gainText)
+                {
+                    Class.SetOverride(_kind, EngineModel.RoundClassGain(number) == Class.Gain ? (double?)null : number);
+                }
                 Refresh();
                 // Always, so that a corrected or discarded input does not remain in the field.
                 Raise();
@@ -1481,7 +1488,10 @@ namespace User.CarDataPlugin
             IsActive = Class.IsActive;
             HeadTooltip = IsActive ? Name + Environment.NewLine + Loc.T("UI_Override_Active_Tooltip") : Name;
             IsDefault = !own.HasValue;
-            Set(ref _gainText, NumberTextConverter.Format(own ?? Class.Gain), nameof(GainText));
+            var classGain = NumberTextConverter.Format(Class.Gain);
+            GainTooltip = Loc.F(IsDefault ? "UI_Override_Follows_Tooltip" : "UI_Override_Own_Tooltip", "gain", classGain);
+            ResetTooltip = Loc.F("UI_Override_Reset_Tooltip", "gain", classGain);
+            Set(ref _gainText, own.HasValue ? NumberTextConverter.Format(own.Value) : classGain, nameof(GainText));
         }
     }
 

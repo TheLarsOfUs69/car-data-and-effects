@@ -572,6 +572,7 @@ namespace User.CarDataPlugin
                     _dirtyParts |= DataPart.Vehicles;
                 }
             }
+            RepairDefaultCarsLocked();
 
             // Only after the references have been normalized, as they may contain the previous names.
             _dirtyParts |= LocalizeStandardNames();
@@ -702,6 +703,7 @@ namespace User.CarDataPlugin
                     list = new SimVehicleList { Simulation = simulation, Name = name, StoreName = storeName, IsDirty = true };
                     InsertSimListLocked(list);
                     _dirtyParts |= DataPart.Vehicles;
+                    RepairDefaultCarsLocked();
                 }
                 _activeList = list;
                 _resolutionDirty = true;
@@ -745,17 +747,23 @@ namespace User.CarDataPlugin
             string source;
             SelectVehicleLocked(out vehicle, out source);
 
-            EnginePreset preset = FindEngineLocked(vehicle.Engine);
-            CarClass cls = FindClassLocked(vehicle.CarClass);
-            // Without a valid preset, the default engine applies.
+            // Data that is missing comes from the default car of the simulation. It is only used for the calculation and never written to the vehicle.
+            var defaultCar = _activeList.DefaultCar;
+            var ownPreset = FindEngineLocked(vehicle.Engine);
+            var defaultPreset = FindEngineLocked(defaultCar.Engine);
+            var preset = ownPreset ?? defaultPreset;
+            var cls = FindClassLocked(vehicle.CarClass) ?? FindClassLocked(defaultCar.CarClass);
+            // Only if there are no presets at all, the built-in engine applies.
             var engine = preset ?? new EnginePreset { Cylinders = EngineModel.FallbackCylinders, Layout = EngineModel.FallbackLayout };
             var electric = EngineModel.IsElectric(engine);
+            // RPM values and gear box of an electric car do not fit a combustion engine and vice versa.
+            var useDefaults = electric == EngineModel.IsElectric(defaultPreset);
 
             var d = new ActiveEngineData
             {
                 VehicleId = vehicle.Id ?? "",
                 VehicleName = vehicle.Name ?? "",
-                HasEnginePreset = preset != null,
+                HasOwnEngine = ownPreset != null,
                 EngineId = preset != null ? (preset.Id ?? "") : "",
                 EngineName = preset != null ? DisplayName(preset.Name, preset.Id, Loc.T("Engine_Unnamed")) : EngineModel.FallbackEngineName,
                 HasClass = cls != null,
@@ -771,7 +779,7 @@ namespace User.CarDataPlugin
                 GainMaxRpm = engine.GainMaxRpm,
                 GainLoad = electric ? 0 : engine.GainLoad,
                 GainOverrun = electric ? 0 : engine.GainOverrun,
-                Gearbox = vehicle.Gearbox.Length > 0 ? vehicle.Gearbox : electric ? EngineModel.GearboxEv : ""
+                Gearbox = vehicle.Gearbox.Length > 0 ? vehicle.Gearbox : electric ? EngineModel.GearboxEv : useDefaults ? defaultCar.Gearbox : ""
             };
             d.GearShiftGainPercent = _settings.GetGearShiftGain(d.Gearbox);
 
@@ -782,12 +790,18 @@ namespace User.CarDataPlugin
                 if (gain.HasValue) { d.GainOverrides[kind] = gain.Value; }
             }
 
-            // Effective RPM values: vehicle value, else game value, else default; idle without a value is a share of max.
-            var vehicleMax = vehicle.MaxRpm;
-            var vehicleIdle = vehicle.IdleRpm;
+            // Effective RPM values: vehicle, else game (max only), else default car, else automatic.
             var gameMax = _gameRunning ? _liveMaxRpm : 0;
-            var max = vehicleMax > 500 ? vehicleMax : (gameMax > 500 ? gameMax : (d.IsElectric ? EngineModel.FallbackMaxRpmEv : EngineModel.FallbackMaxRpmIce));
-            var idle = d.IsElectric ? 0 : (vehicleIdle > 0 ? vehicleIdle : max * EngineModel.IdleShare);
+            var defaultMax = useDefaults ? defaultCar.MaxRpm : 0;
+            var defaultIdle = useDefaults ? defaultCar.IdleRpm : 0;
+            var max = vehicle.MaxRpm > 500 ? vehicle.MaxRpm
+                : gameMax > 500 ? gameMax
+                : defaultMax > 500 ? defaultMax
+                : electric ? EngineModel.FallbackMaxRpmEv : EngineModel.FallbackMaxRpmIce;
+            var idle = electric ? 0
+                : vehicle.IdleRpm > 0 ? vehicle.IdleRpm
+                : defaultIdle > 0 ? defaultIdle
+                : max * EngineModel.IdleShare;
             if (max <= idle + 100) { max = idle + 1000; }
             d.MaxRpm = (int)Math.Round(max);
             d.IdleRpm = (int)Math.Round(idle);
@@ -797,6 +811,29 @@ namespace User.CarDataPlugin
             foreach (var c in _classes) { c.IsActive = ReferenceEquals(c, cls); }
 
             _active = d;
+        }
+
+        /// <summary>
+        /// The default cars supply missing data, so they always need a valid engine and class: the standard one, or the first in the list.
+        /// </summary>
+        private void RepairDefaultCarsLocked()
+        {
+            foreach (var car in AllVehicles().Where(x => x.IsDefault).ToList())
+            {
+                if (_engines.Count > 0 && FindEngineLocked(car.Engine) == null)
+                {
+                    var engine = FindEngineLocked(EngineModel.DefaultCarEngine) ?? _engines[0];
+                    car.Engine = engine.Id ?? "";
+                    EngineModel.AdjustGearbox(car, engine);
+                    if (car.Gearbox.Length == 0) { car.Gearbox = EngineModel.GearboxSequential; }
+                    _dirtyParts |= DataPart.Vehicles;
+                }
+                if (_classes.Count > 0 && FindClassLocked(car.CarClass) == null)
+                {
+                    car.CarClass = (FindClassLocked(EngineModel.DefaultCarClass) ?? _classes[0]).Id ?? "";
+                    _dirtyParts |= DataPart.Vehicles;
+                }
+            }
         }
 
         private void SelectVehicleLocked(out Vehicle vehicle, out string source)
@@ -996,12 +1033,13 @@ namespace User.CarDataPlugin
                     Layout = "I"
                 };
                 _engines.Add(e);
+                RepairDefaultCarsLocked();
             }
             DataEdited(DataPart.Engines);
             return e;
         }
 
-        /// <summary>Removes an engine preset; affected vehicles lose their engine assignment.</summary>
+        /// <summary>Removes an engine preset; affected vehicles lose their engine assignment, default cars get another one.</summary>
         public bool DeleteEngine(EnginePreset engine)
         {
             if (engine == null) { return false; }
@@ -1020,6 +1058,7 @@ namespace User.CarDataPlugin
                             parts |= DataPart.Vehicles;
                         }
                     }
+                    RepairDefaultCarsLocked();
                 }
             }
             if (removed) { DataEdited(parts); }
@@ -1040,6 +1079,7 @@ namespace User.CarDataPlugin
                 };
                 // Classes are always ordered by gain; a new one follows those with the same gain.
                 _classes.Insert(_classes.Count(x => x.Gain <= c.Gain), c);
+                RepairDefaultCarsLocked();
             }
             DataEdited(DataPart.Classes);
             return c;
@@ -1061,7 +1101,7 @@ namespace User.CarDataPlugin
             return moved;
         }
 
-        /// <summary>Removes a vehicle class; affected vehicles end up without a class (gain 50%).</summary>
+        /// <summary>Removes a vehicle class; affected vehicles end up without a class, default cars get another one.</summary>
         public bool DeleteClass(CarClass carClass)
         {
             if (carClass == null) { return false; }
@@ -1080,6 +1120,7 @@ namespace User.CarDataPlugin
                             parts |= DataPart.Vehicles;
                         }
                     }
+                    RepairDefaultCarsLocked();
                 }
             }
             if (removed) { DataEdited(parts); }
@@ -1383,7 +1424,7 @@ namespace User.CarDataPlugin
                     LiveGameClass = _liveCarClass,
                     LiveMaxRpm = _liveMaxRpm,
                     HasLiveCar = _liveCarId.Length > 0 || _liveCarModel.Length > 0,
-                    HasEnginePreset = d.HasEnginePreset,
+                    HasOwnEngine = d.HasOwnEngine,
                     HasClass = d.HasClass,
                     ActiveVehicleId = d.VehicleId,
                     ActiveVehicleName = d.VehicleName,

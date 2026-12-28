@@ -477,6 +477,16 @@
         </Setter>
     </Style>
 
+    <!-- Background of an own popup with its shadow. It is a separate Border below the content, so that the text stays sharp. The transparent window
+         needs a margin of 24,20,24,28 around it. -->
+    <Style TargetType="Border" x:Key="PopupBack">
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource WhiteBrush}" />
+        <Setter Property="Effect">
+            <Setter.Value><DropShadowEffect Color="Black" BlurRadius="20" ShadowDepth="4" Direction="270" Opacity="0.55" /></Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Input field -->
     <Style TargetType="TextBox" x:Key="Field">
         <Setter Property="Foreground" Value="{DynamicResource BlackBrush}" />
@@ -510,7 +520,7 @@
     </Style>
 
     <!-- Several fields side by side that belong to a switch: title (Tag = True: the active one) above a field (Tag = True: it only shows
-         the default, no own value) -->
+         the default, no own value). An own value has a yellow border and HeadReset behind the title. -->
     <Style TargetType="TextBlock" x:Key="FieldHead" BasedOn="{StaticResource Small}">
         <Setter Property="Margin" Value="1,0,0,3" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -520,7 +530,50 @@
             </DataTrigger>
         </Style.Triggers>
     </Style>
+    <!-- Small arrow behind the title of a field that resets its own value, in a DockPanel with a height of 18 -->
+    <Style TargetType="Button" x:Key="HeadReset">
+        <Setter Property="Foreground" Value="{DynamicResource BlackBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="0,0,0,3" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="ToolTipService.InitialShowDelay" Value="150" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="Transparent" Padding="6,1,4,1">
+                        <TextBlock x:Name="Symbol" Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="11" Opacity="0.55" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Symbol" Property="Opacity" Value="1" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Symbol" Property="Opacity" Value="1" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style TargetType="TextBox" x:Key="FieldOverride" BasedOn="{StaticResource FieldNumber}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid x:Name="Root" Height="28">
+                        <Border CornerRadius="5" Background="{DynamicResource BlackBrush}" Opacity="0.07" />
+                        <Border x:Name="Edge" CornerRadius="5" BorderThickness="1" BorderBrush="#D29922" />
+                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="4,0" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                            <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource BlackBrush}" />
+                            <Setter TargetName="Edge" Property="Opacity" Value="0.25" />
+                        </DataTrigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource AccentColorBrush}" />
+                            <Setter TargetName="Edge" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Root" Property="Opacity" Value="0.4" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
         <Style.Triggers>
             <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True"><Setter Property="Opacity" Value="0.55" /></DataTrigger>
             <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Opacity" Value="1" /></Trigger>

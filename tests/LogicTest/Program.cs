@@ -84,7 +84,7 @@ namespace LogicTest
             Console.WriteLine("=== 0. Sprachen und Standardnamen ===");
             var embedded = (System.Collections.IDictionary)typeof(Loc).GetField("Embedded", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var en = (Dictionary<string, string>)embedded["en"]; var de = (Dictionary<string, string>)embedded["de-DE"];
-            Check(en.Count == 218 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
+            Check(en.Count == 219 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
             var oldWord = en.Where(x => x.Value.Replace("{vehicle}", "").IndexOf("vehicle", StringComparison.OrdinalIgnoreCase) >= 0).Select(x => x.Key).ToList();
             Check(oldWord.Count == 0, "Englische Texte sagen car statt vehicle: " + string.Join(", ", oldWord));
             Check(new[] { en, de }.All(x => x["Status_OtherSim"].Contains("{shown}") && x["Class_ChoiceName"].Contains("{gain}")), "Platzhalter unverändert");
@@ -200,7 +200,7 @@ namespace LogicTest
             Check(sp.Current.VehicleId == "default-car" && sp.Current.EngineId == "v8", "Manuell gewähltes Default Car übersteuert das Sim-Fahrzeug");
             Check(sp.Engines.Single(x => x.IsActive).Id == "v8" && sp.Classes.Single(x => x.IsActive).Id == "track", "Genau ein Motor und eine Klasse sind als aktiv markiert");
             sp.DeleteEngine(sp.Engines.First(x => x.Id == "v8"));
-            Check(evo.DefaultCar.Engine == "" && sp.Engines.All(x => !x.IsActive), "Motor löschen leert auch das Default Car, kein Motor mehr markiert");
+            Check(evo.DefaultCar.Engine == "i6" && sp.Engines.Single(x => x.IsActive).Id == "i6", "Motor des Default Car gelöscht: es bekommt i6, dieser ist markiert");
             evo.ManualVehicleId = "missing"; sp.DataEdited(DataPart.Vehicles);
             Check(sp.Current.VehicleId == "car", "Unbekannte manuelle Wahl: Erkennung gilt");
 
@@ -256,17 +256,31 @@ namespace LogicTest
             Check(!p.GetUiState().GameRunning && p.GetUiState().LiveCarId == "" && p.GetUiState().LiveCarModel == "", "Spiel beendet leert Live-Daten");
             Check(p.Current.VehicleId == "default-car" && p.Current.Source == "Standardfahrzeug", "Nach Spielende Default Car");
 
-            Console.WriteLine("=== 3. MaxRpm-Priorität (Fahrzeug > Spiel > 7000) ===");
-            // v1 (bmw): Fahrzeug-MaxRpm 7000, Fahrzeug-Idle 0 -> 770
+            Console.WriteLine("=== 3. MaxRpm-Priorität (Fahrzeug > Spiel > Default Car > 7000) ===");
+            // v1 (bmw): Fahrzeug-MaxRpm 7000, Fahrzeug-Idle 0 -> Leerlauf des Default Car
+            var dc = p.ActiveList.DefaultCar;
             p.ActiveList.ManualVehicleId = "bmw_m4_gt3"; p.DataEdited(DataPart.Vehicles);
-            Check(p.Current.MaxRpm == 7000 && p.Current.IdleRpm == 770, "bmw 7000/770");
+            Check(p.Current.MaxRpm == 7000 && p.Current.IdleRpm == 900 && v1.IdleRpm == 0, "bmw 7000, Leerlauf 900 vom Default Car, nicht gespeichert");
+            dc.IdleRpm = 0; p.DataEdited(DataPart.Vehicles);
+            Check(p.Current.IdleRpm == 770, "Default Car ohne Leerlauf: 11 % = 770");
+            dc.IdleRpm = 900;
             // Fahrzeug mit MaxRpm 0 -> Spielwert
             v1.MaxRpm = 0;
             p.DataEdited(DataPart.Vehicles);
             Update(p, MakeData(true, "AssettoCorsaEVO", "bmw_m4_gt3", "BMW M4 GT3", "", 8200));
             Check(p.Current.MaxRpm == 8200, "MaxRpm 0 -> Spielwert 8200, war " + p.Current.MaxRpm);
             Update(p, MakeData(false, "", "", "", "", 0));
-            Check(p.Current.MaxRpm == 7000, "Ohne Spiel und Fahrzeugwert -> 7000");
+            dc.MaxRpm = 6400; p.DataEdited(DataPart.Vehicles);
+            Check(p.Current.MaxRpm == 6400 && v1.MaxRpm == 0, "Ohne Spiel und Fahrzeugwert -> 6400 vom Default Car");
+            v1.Engine = "ev"; p.DataEdited(DataPart.Vehicles);
+            Check(p.Current.MaxRpm == 16000 && p.Current.IdleRpm == 0 && p.Current.Gearbox == "ev", "Elektro übernimmt keine Drehzahl vom Verbrenner");
+            v1.Engine = "i6"; dc.Engine = "ev"; dc.Gearbox = "ev"; dc.MaxRpm = 16000; dc.IdleRpm = 0; p.DataEdited(DataPart.Vehicles);
+            Check(p.Current.MaxRpm == 7000 && p.Current.IdleRpm == 770 && p.Current.Gearbox == "", "Verbrenner übernimmt nichts von einem elektrischen Default Car");
+            v1.Engine = "ev"; dc.MaxRpm = 14000; p.DataEdited(DataPart.Vehicles);
+            Check(p.Current.MaxRpm == 14000, "Elektro übernimmt Max RPM vom elektrischen Default Car");
+            v1.Engine = "i6"; dc.Engine = "i6"; dc.Gearbox = "sequential"; dc.IdleRpm = 900; dc.MaxRpm = 0; p.DataEdited(DataPart.Vehicles);
+            Check(p.Current.MaxRpm == 7000, "Auch Default Car ohne Max RPM -> 7000");
+            dc.MaxRpm = 7000;
 
             Console.WriteLine("=== 4. Motor-/Klassen-Zuordnung ===");
             v1.MaxRpm = 7000;
@@ -277,8 +291,16 @@ namespace LogicTest
             v1.Engine = "gibts_nicht"; v1.CarClass = "gibts_nicht";
             p.DataEdited(DataPart.Vehicles);
             Console.WriteLine("  Unbekannter Motor: " + p.Current.EngineName + " | " + p.Current.EngineName + " | " + p.Current.ClassName);
-            Check(p.Current.Cylinders == 5 && p.Current.EngineId == "" && !p.Current.HasEnginePreset, "Unbekannter Motor -> Reihen-5er-Fallback");
-            Check(p.Current.ClassGainPercent == 50 && !p.Current.HasClass, "Unbekannte Klasse -> Gain 50");
+            Check(p.Current.EngineId == "i6" && !p.Current.HasOwnEngine && v1.Engine == "gibts_nicht", "Unbekannter Motor -> Motor des Default Car");
+            Check(p.Current.ClassId == "track" && p.Current.ClassGainPercent == 60, "Unbekannte Klasse -> Klasse des Default Car");
+            Check(p.Current.Gearbox == "sequential" && v1.Gearbox == "", "Ohne Gear Box -> die des Default Car");
+            var trackClass = p.Classes.First(c => c.Id == "track");
+            trackClass.SetOverride(EffectKind.CurbRumble, 25); p.Settings.SetOverridden(EffectKind.CurbRumble, true); p.DataEdited(DataPart.All);
+            Check(p.Current.GainOf(EffectKind.CurbRumble) == 25, "Auch der Override der Klasse des Default Car gilt");
+            p.Settings.SetOverridden(EffectKind.CurbRumble, false);
+            dc.Engine = "v8"; dc.CarClass = "formula"; p.DataEdited(DataPart.Vehicles);
+            Check(p.Current.EngineId == "v8" && p.Current.ClassId == "formula", "Änderung am Default Car wirkt sofort");
+            dc.Engine = "i6"; dc.CarClass = "race";
             v1.Engine = "i6"; v1.CarClass = "race";
             p.DataEdited(DataPart.Vehicles);
 
@@ -287,12 +309,19 @@ namespace LogicTest
             Check(p.CountEngineUsage(i6) == 2, "i6 wird von 1 Fahrzeug und dem Default Car genutzt");
             p.DeleteEngine(i6);
             Check(v1.Engine == "" && p.Engines.All(e => e.Id != "i6"), "Motor gelöscht -> Fahrzeug-Verweis geleert");
-            Check(p.Current.Cylinders == 5 && !p.Current.HasEnginePreset && p.Current.EngineId == "", "Aktives Fahrzeug fällt auf Fallback-Motor");
+            Check(dc.Engine == p.Engines[0].Id && p.Current.EngineId == dc.Engine && !p.Current.HasOwnEngine, "Default Car bekommt den ersten Motor, er gilt für das aktive Fahrzeug: " + dc.Engine);
+            dc.Engine = "ev"; dc.Gearbox = "ev"; var evOld = p.Engines.First(e => e.Id == "ev"); p.DeleteEngine(evOld);
+            Check(dc.Engine == "i3" && dc.Gearbox == "sequential", "Elektromotor des Default Car gelöscht: Verbrenner mit Sequential");
+            p.Engines.Add(evOld);
             p.DeleteEngine(i6); // bereits gelöscht -> false
             var race = p.Classes.First(c => c.Id == "race");
-            Check(p.CountClassUsage(race) == 2, "race wird von 2 Fahrzeugen genutzt");
+            Check(p.CountClassUsage(race) == 3, "race wird von 2 Fahrzeugen und dem Default Car genutzt");
             p.DeleteClass(race);
-            Check(v1.CarClass == "" && v3.CarClass == "", "Klasse gelöscht -> Verweise geleert");
+            Check(v1.CarClass == "" && v3.CarClass == "" && dc.CarClass == "track", "Klasse gelöscht -> Verweise geleert, Default Car bekommt track");
+            var none0 = NewPlugin(); foreach (var x in none0.Engines.ToList()) { none0.DeleteEngine(x); } foreach (var x in none0.Classes.ToList()) { none0.DeleteClass(x); }
+            Check(none0.Current.Cylinders == 5 && none0.Current.ClassGainPercent == 50 && none0.ActiveList.DefaultCar.Engine == "", "Ganz ohne Presets und Klassen: eingebaute Vorgabe");
+            var firstEngine = none0.AddEngine(); var firstClass = none0.AddClass();
+            Check(none0.ActiveList.DefaultCar.Engine == firstEngine.Id && none0.ActiveList.DefaultCar.CarClass == firstClass.Id, "Erster neuer Motor und erste neue Klasse gehen an das Default Car");
             p.ActiveList.ManualVehicleId = "vw_golf_gti";
             p.DataEdited(DataPart.Settings);
             p.DeleteVehicle(p.ActiveList, v2);
@@ -389,18 +418,18 @@ namespace LogicTest
             var changedResult = p.AcceptNewCar("dallara_exp", "i4", "road");
             Check(changedResult.Status == NewCarAcceptStatus.CarChanged && p.ActiveList.Vehicles.Count == beforeCount + 1, "Auto gewechselt -> nicht das alte Auto anlegen");
             var createdEmpty = p.AcceptNewCar("x1", "", "");
-            Check(createdEmpty.Status == NewCarAcceptStatus.Created && createdEmpty.Vehicle.Engine == "" && createdEmpty.Vehicle.CarClass == "", "Ohne Motor/Klasse anlegbar (Fallback/50 %)");
+            Check(createdEmpty.Status == NewCarAcceptStatus.Created && createdEmpty.Vehicle.Engine == "" && createdEmpty.Vehicle.CarClass == "", "Ohne Motor/Klasse anlegbar (es gilt das Default Car)");
             Check(createdEmpty.Vehicle.IdleRpm == 850 && createdEmpty.Vehicle.MaxRpm == 7000, "Leerlauf/Max für x1");
 
             Update(p, MakeData(true, "AssettoCorsaEVO", "x2", "Auto X2", "", 7200, 5000));
             var createdHigh = p.AcceptNewCar("x2", "i4", "road");
-            Check(createdHigh.Status == NewCarAcceptStatus.Created && createdHigh.Vehicle.IdleRpm == 0 && (createdHigh.Missing & MissingData.IdleRpm) != 0 && p.Current.IdleRpm == 792, "Zu hoher RPM wird nicht übernommen, fehlt weiter; es gelten 11 % von 7200 = 792 (war " + (createdHigh.Vehicle != null ? createdHigh.Vehicle.IdleRpm : -1) + ")");
+            Check(createdHigh.Status == NewCarAcceptStatus.Created && createdHigh.Vehicle.IdleRpm == 0 && (createdHigh.Missing & MissingData.IdleRpm) != 0 && p.Current.IdleRpm == 900, "Zu hoher RPM wird nicht übernommen, fehlt weiter; es gelten 900 vom Default Car (war " + (createdHigh.Vehicle != null ? createdHigh.Vehicle.IdleRpm : -1) + ")");
             Update(p, MakeData(true, "AssettoCorsaEVO", "x3", "Auto X3", "", 7200, 100));
             var createdLow = p.AcceptNewCar("x3", "i4", "road");
             Check(createdLow.Status == NewCarAcceptStatus.Created && createdLow.Vehicle.IdleRpm == 0, "Zu niedriger RPM wird nicht übernommen");
             Update(p, MakeData(true, "AssettoCorsaEVO", "x4", "Auto X4", "", 7000, 0));
             var createdOff = p.AcceptNewCar("x4", "i4", "road");
-            Check(createdOff.Status == NewCarAcceptStatus.Created && createdOff.Vehicle.IdleRpm == 0 && p.Current.IdleRpm == 770, "Motor aus (0 RPM): nichts gespeichert, es gelten 11 % von 7000 = 770 (war " + (createdOff.Vehicle != null ? createdOff.Vehicle.IdleRpm : -1) + ")");
+            Check(createdOff.Status == NewCarAcceptStatus.Created && createdOff.Vehicle.IdleRpm == 0 && p.Current.IdleRpm == 900, "Motor aus (0 RPM): nichts gespeichert, es gelten 900 vom Default Car (war " + (createdOff.Vehicle != null ? createdOff.Vehicle.IdleRpm : -1) + ")");
             Update(p, MakeData(true, "AssettoCorsaEVO", "ev_auto", "E-Auto", "", 16000, 900));
             var createdEv = p.AcceptNewCar("ev_auto", "ev", "road");
             Check(createdEv.Status == NewCarAcceptStatus.Created && createdEv.Vehicle.IdleRpm == 0 && createdEv.Vehicle.Engine == "ev", "EV: Leerlauf 0");
@@ -463,9 +492,9 @@ namespace LogicTest
 
             // Gain von Gear Shift = Klassen-Gain oder Override mal Gear Box
             Func<string, double> shift = gb => { fresh.Vehicle.Gearbox = gb; mp.DataEdited(DataPart.All); return mp.Current.GainOf(EffectKind.GearShift); };
-            Check(shift("manual") == 0 && shift("sequential") == 60 && shift("dualclutch") == 42 && shift("automatic") == 12 && shift("") == 60 && shift("ev") == 0, "Standard: 0, 100, 70, 20 %, EV aus, ohne Angabe 100 %");
+            Check(shift("manual") == 0 && shift("sequential") == 60 && shift("dualclutch") == 42 && shift("automatic") == 12 && shift("") == 60 && shift("ev") == 0, "Standard: 0, 100, 70, 20 %, EV aus, ohne Angabe wie das Default Car");
             mp.Settings.GearShiftManual = 50; mp.Settings.GearShiftSequential = 0;
-            Check(shift("manual") == 30 && shift("sequential") == 0 && shift("") == 60, "50 % halbiert, 0 % schaltet aus, ohne Angabe 100 %");
+            Check(shift("manual") == 30 && shift("sequential") == 0 && shift("") == 0, "50 % halbiert, 0 % schaltet aus, ohne Angabe wie das Default Car (Sequential)");
             Check(shift("manual") == 30 && mp.Current.GainOf(EffectKind.RoadVibration) == 60 && mp.Current.ClassGainPercent == 60 && mp.Current.Gearbox == "manual", "Andere Effekte bleiben");
             mp.Classes.First(x => x.Id == "track").SetOverride(EffectKind.GearShift, 80); mp.Settings.SetOverridden(EffectKind.GearShift, true); Check(shift("manual") == 40, "Override 80 % mal 50 % = 40 %");
             fresh.Vehicle.Engine = "ev"; Check(shift("") == 0 && mp.Current.Gearbox == "ev", "Elektromotor ohne Angabe zählt als EV");

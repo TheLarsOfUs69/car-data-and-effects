@@ -13,6 +13,18 @@ properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shak
 
 ---
 
+## Screenshots
+
+Click a picture to enlarge it.
+
+| Cars | Engine Presets | Car Classes | Effects |
+| :---: | :---: | :---: | :---: |
+| <a href="docs/screenshots/cars.png"><img src="docs/screenshots/cars.png" width="210" alt="Cars"></a> | <a href="docs/screenshots/engine-presets.png"><img src="docs/screenshots/engine-presets.png" width="210" alt="Engine Presets"></a> | <a href="docs/screenshots/car-classes.png"><img src="docs/screenshots/car-classes.png" width="210" alt="Car Classes"></a> | <a href="docs/screenshots/effects.png"><img src="docs/screenshots/effects.png" width="210" alt="Effects"></a> |
+| **New Car Detected** | **Current Data** | **About** | |
+| <a href="docs/screenshots/popup-new-car.png"><img src="docs/screenshots/popup-new-car.png" width="210" alt="Popup for a new car"></a> | <a href="docs/screenshots/current-data.png"><img src="docs/screenshots/current-data.png" width="210" alt="Current Data"></a> | <a href="docs/screenshots/about.png"><img src="docs/screenshots/about.png" width="210" alt="About"></a> | |
+
+---
+
 ## Installation and Activation
 
 1. Close SimHub.
@@ -67,14 +79,15 @@ again. An invalid input restores the previous value. A changed ID applies when t
 - Columns: car ID, car name, engine (drop-down list with the preset names), idle, max RPM, gear box, car class
   (drop-down list), remove (trash icon, only while the mouse is over the row). A tint and a bar in the accent color mark the
   row of the active car; on the other two tabs they mark the engine preset and the class of that car.
+- **Missing values:** a field without a valid value stays blank (idle and max RPM: 0). Until a value is selected, the one of the default car applies.
+  It is only used for the calculation and never entered for the car, see [Car Assignment](#car-assignment) and [RPM Logic](#rpm-logic).
 - **Sorting:** a click on a column header sorts the table in ascending order, another click in descending order. Cars
   with the same value are always ordered by name A-Z, and cars without an engine or class are last. After the start of
   SimHub, the table is sorted by name. Rows do not move while editing; a car added with the button is at the end until
   the next click. Only the display is sorted, not the stored list.
 - A **new, unknown sim car** is detected automatically; a popup then asks for the engine preset and car class
   (see [Automatic Detection of New Cars](#automatic-detection-of-new-cars)).
-- Idle `0` = automatic (11% of the maximum RPM, 0 for electric). Max RPM `0` = game value from SimHub,
-  otherwise 7000 RPM (electric 16000).
+- Idle `0` = idle of the default car (0 for electric). Max RPM `0` = game value from SimHub, otherwise the value of the default car.
 - Engine preset and car class are assigned by ID or name.
 - **Gear box:** `Manual`, `Sequential`, `Dual Clutch`, `Automatic` or `EV`.
   Choose the gear box of the car, not your shift settings or driving aids. Selecting an electric engine sets it to `EV`; changing back to
@@ -112,12 +125,13 @@ again. An invalid input restores the previous value. A changed ID applies when t
 - The table and the class drop-down lists are always sorted by gain in ascending order, also after adding a class or
   changing a gain. Classes with the same gain keep their order.
 - The **gain** (0-200%) is the final multiplier for the effects of the plugin in ShakeIt (see
-  [Effects in ShakeIt](#effects-in-shakeit)), unless an effect has an override. Without a class: 50%.
+  [Effects in ShakeIt](#effects-in-shakeit)), unless an effect has an override. A car without a class uses the one of the default car.
 
 **Automatic saving:** every change is saved after a short delay (450 ms); critical actions (adding – also via the popup –,
 removing, resetting the frequency range, closing the page) are saved immediately. Data is also saved when SimHub closes.
 Renaming an ID automatically updates the references in cars, default cars and manual selection; deleting an
-engine or class clears the affected references, deleting a car clears the manual selection.
+engine or class clears the affected references, deleting a car clears the manual selection. A default car always keeps a valid engine and class: if its
+own is deleted, it gets the inline 6-cylinder or track, or else the first entry of the list.
 Engine presets and car classes are shared by all simulations, so renaming and deleting them affects all lists.
 
 ### Effects
@@ -129,11 +143,12 @@ Engine presets and car classes are shared by all simulations, so renaming and de
   switched off. A button is only active if a click would change something. "Delete Effect" next to it is visible as soon as the
   effect is in the current profile.
 - **Class gain override:** switch in the row below every effect. If it is on, there is one field per car class with the gain of this
-  effect (0-200%). Paler values have not been changed and follow the class gain; clearing a field makes it follow the class again. The
-  class of the active car is bold. Cars without a class always use 50%. The values are kept while the switch is off.
+  effect (0-200%). Paler values have not been changed and follow the class gain. Own values have a yellow border; the small arrow next to the name of
+  the class, clearing the field or entering the class gain makes it follow the class again. The tooltip shows the class gain. The
+  class of the active car is bold. Cars without a class use the values of the default car's class. The values are kept while the switch is off.
 - **Gain per gear box:** in the row below gear shift, one field each (0-100%) for manual (default 0%), sequential (100%), dual clutch (70%) and automatic (20%). The class gain or its override
   is multiplied by this value: with a class gain of 90%, 50% results in 45%, and 0% switches the effect off. For electric cars, the effect is always
-  off. Cars without a gear box count as 100%. The gear box of the active car is bold.
+  off. Cars without a gear box use the one of the default car. The gear box of the active car is bold.
 - **Frequency range:** in the row below engine vibration (default 20–80 Hz) and engine start (default 30–70 Hz). Lower and upper
   limit are adjustable from 10 to 120 Hz with a distance of at least 2 Hz; inputs are clamped so that these rules always hold.
   A note appears outside the recommended shaker range of 20–80 Hz. The button next to the fields restores the default.
@@ -156,9 +171,10 @@ Order of resolution within the list of the simulation selected in SimHub:
    If the game briefly provides no car data, the last assignment is kept.
 3. **Default car** of the simulation (`DefaultCar` of the list) in all other cases.
 
-Engine preset: the car's `Engine` is checked against preset `Id` and `Name`; unknown → default engine
-(inline 5-cylinder). Car class: the car's `CarClass` is checked against class `Id` and `Name`; the class comes
-only from the car (not from the game); unknown → "Default (50%)".
+Engine preset: the car's `Engine` is checked against preset `Id` and `Name`; missing or unknown → engine of the default car.
+Car class: the car's `CarClass` is checked against class `Id` and `Name`; the class comes only from the car (not from the game);
+missing or unknown → class of the default car, including its overrides. Gear box: missing → the one of the default car, but not between
+electric and combustion cars. Only if there are no presets or classes at all, a built-in inline 5-cylinder and 50% apply.
 
 ## Automatic Detection of New Cars
 
@@ -176,7 +192,7 @@ electric car, no popup appears; add the car manually in that case.
 While the
 ignition is off, no popup is opened and an open popup closes; a dismissal via Cancel/ESC is kept (as with a short data
 dropout). The popup is a topmost window that also stays above the game and can only be closed via its buttons or ESC.
-It has no border and can be moved with the left mouse button by dragging the title, texts, background or edge
+It has rounded corners with a soft shadow, no title bar, and can be moved with the left mouse button by dragging the title, texts, background or edge
 (the cursor shows a move arrow there):
 
 1. Title **Car Data & Effects**
@@ -197,10 +213,10 @@ the engine is idling).
 
 - **OK** adds the car and saves it immediately: ID = `CarId` (otherwise `CarModel`, made unique if necessary),
   name = `CarModel` (otherwise `CarId`), selected engine, class and gear box, max RPM = current game value (otherwise
-  0 = automatic). Idle is taken from the current RPM value (`DataCorePlugin.GameData.Rpms`) if it is plausible
-  (at least 300 RPM and at most 40% of the maximum RPM). Without a plausible value (e.g. engine off), it stays 0 (automatic) and
+  0 = missing). Idle is taken from the current RPM value (`DataCorePlugin.GameData.Rpms`) if it is plausible
+  (at least 300 RPM and at most 40% of the maximum RPM). Without a plausible value (e.g. engine off), it stays 0 and
   counts as missing; 0 is correct for an electric motor. The car
-  is active immediately. If there are no engines/classes, the respective selection stays empty (default engine or 50%).
+  is active immediately. If there are no engines/classes, the respective selection stays empty.
 - **Cancel** or **ESC** closes the popup without adding anything. This car is not offered again until the car changes
   (or a new game session starts). If a drop-down list is open, ESC closes the list first. **Alt+F4** and any other
   attempt to close from outside are ignored. **Enter** confirms (unless a drop-down list is open).
@@ -224,8 +240,9 @@ appears if the idle speed is missing. Existing data is never changed.
 ## RPM Logic
 
 - **Max RPM:** car value if > 500; otherwise game value (`DataCorePlugin.GameData.MaxRpm`) if > 500; otherwise
-  7000 RPM (electric 16000).
-- **Idle:** car value if > 0; otherwise 11% of the max value (electric 0).
+  the value of the default car if > 500; otherwise 7000 RPM (electric 16000).
+- **Idle:** car value if > 0; otherwise the value of the default car if > 0; otherwise 11% of the max value. Electric cars always have 0.
+- Electric cars only use the values of an electric default car, combustion cars only those of a default car with a combustion engine.
 - If max RPM is not at least 100 RPM above idle, it is raised to idle + 1000 RPM.
 - Only the plugin calculates this; `ActiveIdleRpm` and `ActiveMaxRpm` contain the final values.
 
@@ -307,11 +324,11 @@ All properties are located under `CarData.*`:
 | `ActiveLayout` | layout `I`, `V`, `W`, `B` or `E` |
 | `ActiveIsElectric` | electric car yes/no |
 | `ActiveIdleRpm`, `ActiveMaxRpm` | computed RPM values (see [RPM Logic](#rpm-logic)) |
-| `ActiveGearbox` | gear box of the car: `manual`, `sequential`, `dualclutch`, `automatic`, `ev`, or empty if it is not set |
+| `ActiveGearbox` | gear box of the car: `manual`, `sequential`, `dualclutch`, `automatic`, `ev`, or empty if neither the car nor the default car has a suitable one |
 | `ActiveRoughness` | final engine roughness: automatic value times factor (0 to at most 1.8) |
 | `ActiveGainIdle`, `ActiveGainMaxRpm` | strength at idle and at max RPM (0–100) from the engine preset |
 | `ActiveGainLoad`, `ActiveGainOverrun` | additional strength under load and on overrun (0–100), electric 0 |
-| `ActiveClassGain` | class gain as a factor: 1.0 = 100%, 0.6 = 60% (0 to 2, 0.5 without a class). For dashboards and for custom effects outside the groups of the plugin; overrides are not included, e.g. `* $prop('CarData.ActiveClassGain')` |
+| `ActiveClassGain` | class gain as a factor: 1.0 = 100%, 0.6 = 60% (0 to 2). For dashboards and for custom effects outside the groups of the plugin; overrides are not included, e.g. `* $prop('CarData.ActiveClassGain')` |
 | `FrequencyMinHz`, `FrequencyMaxHz` | configured frequency range of the engine vibration |
 | `EngineStartMinHz`, `EngineStartMaxHz` | configured frequency range of the engine start |
 | `ActiveCarId`, `ActiveCarName` | active car |
@@ -417,6 +434,7 @@ Run in PowerShell from the project folder, e.g. `powershell -ExecutionPolicy Byp
 | `tools\test.ps1` | builds the plugin and runs all tests; SimHub is not changed |
 | `tools\install.ps1` | installs the built plugin and restarts SimHub, even if a sim is running (effects and dashboards pause briefly) |
 | `tools\release.ps1` | publishes the pushed state as a GitHub release with tag and ZIP |
+| `tools\screenshots.ps1` | creates the pictures of this README in `docs\screenshots` with the current data; SimHub is not changed |
 | `tools\update-data.ps1` | copies the current cars, engines, classes and settings from SimHub to `data` |
 
 The plugin updates its language files itself. `tools\install.ps1 -UpdateLanguages` also replaces edited ones, after a backup.
@@ -435,6 +453,7 @@ header of copied formulas. The changes of every version are listed in [CHANGELOG
 | `tests\FormulaTest` | all formulas, including a comparison with the tuned originals in `reference` |
 | `tests\ShakeItTest` | setting up the effects with the real ShakeIt classes, including an in-memory copy of the installed profiles |
 | `tests\UiTest` | settings page and popup, with screenshots in `tests\UiTest\bin\shots` |
+| `docs\screenshots` | pictures of this README |
 | `data` | snapshot of the SimHub data; to restore, close SimHub and copy the files to `PluginsData\Common` |
 
 ### Source files

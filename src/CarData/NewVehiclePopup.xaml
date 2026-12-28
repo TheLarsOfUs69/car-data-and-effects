@@ -4,14 +4,15 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:User.CarDataPlugin"
         Title="Car Data &amp; Effects"
-        Width="480"
+        Width="528"
         SizeToContent="Height"
         WindowStyle="None"
+        AllowsTransparency="True"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         Topmost="True"
         WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource WhiteBrush}"
+        Background="Transparent"
         Foreground="{DynamicResource BlackBrush}"
         FontFamily="Segoe UI"
         FontSize="13.5"
@@ -30,9 +31,12 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <Grid x:Name="RootBorder" Background="{DynamicResource WhiteBrush}" Cursor="SizeAll" MouseLeftButtonDown="Root_MouseLeftButtonDown">
-        <Border Background="{DynamicResource AccentColorBrush}" Opacity="0.03" />
-        <Border BorderThickness="1" BorderBrush="{DynamicResource AccentColorBrush}" />
+    <!-- The transparent margin has room for the shadow -->
+    <Grid>
+    <Grid x:Name="RootBorder" Margin="24,20,24,28" Cursor="SizeAll" MouseLeftButtonDown="Root_MouseLeftButtonDown">
+        <Border x:Name="Shadow" Style="{StaticResource PopupBack}" />
+        <Border CornerRadius="10" Background="{DynamicResource AccentColorBrush}" Opacity="0.03" />
+        <Border CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource AccentColorBrush}" Opacity="0.6" />
         <StackPanel Margin="22,18">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE804;" FontSize="18" Foreground="{DynamicResource AccentColorBrush}" Margin="0,1,11,0" />
@@ -79,5 +83,6 @@
                 <TextBlock x:Name="HintText" Text="{loc:Loc Popup_Hint}" TextWrapping="Wrap" Opacity="0.75" VerticalAlignment="Center" Margin="0,0,14,0" FontSize="12.5" />
             </DockPanel>
         </StackPanel>
+    </Grid>
     </Grid>
 </Window>

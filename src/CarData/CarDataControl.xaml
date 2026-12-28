@@ -53,7 +53,7 @@
                 </StackPanel>
             </DataTemplate>
 
-            <!-- Class gain override of an effect: switch, below it one field per class while it is on -->
+            <!-- Class gain override of an effect: switch, below it one field per class while it is on. An own value has a yellow border and an arrow to reset it. -->
             <DataTemplate DataType="{x:Type loc:EffectOverride}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
@@ -65,10 +65,14 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Width="100" Margin="0,0,8,4">
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource FieldHead}" Tag="{Binding IsActive}" ToolTip="{Binding HeadTooltip}" />
+                                    <DockPanel HorizontalAlignment="Left" Height="18">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource HeadReset}" Click="ResetOverride_Click" ToolTip="{Binding ResetTooltip}"
+                                                AutomationProperties.Name="{Binding ResetTooltip}" Visibility="{Binding IsOwn, Converter={StaticResource BoolToVis}}" />
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource FieldHead}" Tag="{Binding IsActive}" ToolTip="{Binding HeadTooltip}" />
+                                    </DockPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBox Style="{StaticResource FieldOverride}" Tag="{Binding IsDefault}" Text="{Binding GainText, UpdateSourceTrigger=LostFocus}"
-                                                 AutomationProperties.Name="{Binding Name}" />
+                                                 ToolTip="{Binding GainTooltip}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding GainTooltip}" />
                                         <TextBlock Text="%" Style="{StaticResource Label}" Margin="7,0,0,0" />
                                     </StackPanel>
                                 </StackPanel>

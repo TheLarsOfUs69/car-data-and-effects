@@ -1,1 +1,1 @@
-{"SetupExpanded":false,"AskForMissingData":true,"GearShiftManual":0.0,"GearShiftSequential":100.0,"GearShiftDualClutch":70.0,"GearShiftAutomatic":20.0,"OverriddenEffects":[],"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0,"EngineStartMinHz":20.0,"EngineStartMaxHz":60.0}
+{"SetupExpanded":false,"AskForMissingData":true,"GearShiftManual":0.0,"GearShiftSequential":100.0,"GearShiftDualClutch":70.0,"GearShiftAutomatic":20.0,"OverriddenEffects":["EngineVibration"],"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0,"EngineStartMinHz":20.0,"EngineStartMaxHz":60.0}

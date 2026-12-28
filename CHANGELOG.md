@@ -8,6 +8,25 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.9.1] - 2026-12-28
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- **Class gain override:** own values are easier to see. They have a yellow border, and the tooltip of every field shows the class gain.
+- A small arrow next to the name of the class resets its own value, so that it follows the class gain again.
+
+### Changed
+
+- Entering exactly the class gain makes the field follow the class again.
+- The popup for new cars and missing data has rounded corners and a soft shadow, the popup for updates has the shadow as well.
+- **Missing data of a car now comes from the default car** of the simulation: engine, class, gear box, idle and max RPM (for max RPM, the value from
+  the sim comes first). Before, fixed values applied, e.g. an inline 5-cylinder and 50%. The values are only used for the calculation: the fields of
+  the car stay blank, and the popup still asks for them.
+- The choices "no engine" and "no class" are gone from the car list.
+- If the engine or class of a default car is deleted, it gets the inline 6-cylinder or track, or else the first entry of the list.
+
 ## [0.9.0] - 2026-12-28
 
 **ShakeIt formulas:** no change, nothing to update.
