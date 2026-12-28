@@ -504,6 +504,14 @@ namespace ShakeItTest
             plugin.SaveParts(DataPart.All);
             var again = new CarDataPlugin { PluginManager = manager }; typeof(CarDataPlugin).GetMethod("LoadAllLocked", Any).Invoke(again, null);
             Check(again.Settings.IsOverridden(EffectKind.GearShift) && again.Classes.Single(x => x.Id == "race").GetOverride(EffectKind.GearShift) == 40, "Override nach dem Neustart erhalten");
+            // Gear Box: Gain der Untergruppe von Gear Shift = Override oder Klassen-Gain mal Wert der Schaltung
+            vehicle.Gearbox = "manual"; plugin.Settings.GearShiftManual = 50; Check(Near(gainNow(EffectKind.GearShift), 20) && Near(otherGroup.Gain, 20) && Near(gainNow(EffectKind.CurbRumble), 85), "Manual 50 %: Override 40 % wird 20 %, andere Effekte bleiben");
+            vehicle.Gearbox = "sequential"; Check(Near(gainNow(EffectKind.GearShift), 40), "Sequential 100 %");
+            vehicle.Gearbox = "ev"; Check(Near(gainNow(EffectKind.GearShift), 0), "EV: Gear Shift aus");
+            vehicle.Gearbox = "manual"; plugin.Settings.AskForMissingData = false; plugin.Settings.GearShiftDualClutch = 60; plugin.Settings.GearShiftAutomatic = 30; plugin.DataEdited(DataPart.All); plugin.SaveParts(DataPart.All);
+            again = new CarDataPlugin { PluginManager = manager }; typeof(CarDataPlugin).GetMethod("LoadAllLocked", Any).Invoke(again, null);
+            Check(again.Settings.GearShiftManual == 50 && again.Settings.GearShiftSequential == 100 && again.Settings.GearShiftDualClutch == 60 && again.Settings.GearShiftAutomatic == 30 && !again.Settings.AskForMissingData, "Gear Box und Schalter nach dem Neustart erhalten");
+            plugin.Settings.GearShiftManual = 100; plugin.Settings.AskForMissingData = true;
             plugin.Settings.SetOverridden(EffectKind.GearShift, false); Check(Near(gainNow(EffectKind.GearShift), 85) && race.GetOverride(EffectKind.GearShift) == 40, "Schalter aus: Klassen-Gain gilt, Wert bleibt gespeichert");
             ShakeItEffects.PrepareDelete(s, EffectKind.CurbRumble, _backups)();
             Check(plugin.GetShakeItStatus().Effects[EffectKind.GearShift] == EffectState.Ready, "Status über das Plugin");

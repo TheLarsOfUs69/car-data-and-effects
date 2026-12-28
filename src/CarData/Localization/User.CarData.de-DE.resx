@@ -201,7 +201,7 @@
   </data>
   <data name="UI_Vehicles_AssignmentHint" xml:space="preserve">
     <value>Wurde ein Fahrzeug manuell gewählt, gilt immer dieses Fahrzeug. Sonst wird das Fahrzeug der laufenden Sim über ID oder Name erkannt (Groß-/Kleinschreibung und Sonderzeichen sind egal), alternativ gilt das Standardfahrzeug in der ersten Zeile. Passe es für jede Simulation einmal an.
-Ein neues, unbekanntes Fahrzeug wird automatisch erkannt: ein Popup fragt direkt in der Sim die benötigten Daten ab.
+Ein neues, unbekanntes Fahrzeug wird automatisch erkannt: ein Popup fragt direkt in der Sim die benötigten Daten ab. Fehlen bei einem Fahrzeug aus der Liste Daten, fragt das Popup nur nach diesen.
 
 Ist der Leerlauf 0, wird automatisch 11 % der Maximaldrehzahl genutzt, bei Elektro 0. Ist Max RPM 0, gilt der Wert aus der Sim, ersatzweise 7000 RPM (Elektro 16000). Liegt Max RPM nicht mindestens 100 RPM über dem Leerlauf, wird es auf Leerlauf + 1000 RPM angehoben.
 Die hervorgehobene Zeile markiert das Fahrzeug, dessen Daten gerade verwendet werden.</value>
@@ -228,13 +228,43 @@ Die hervorgehobene Zeile markiert das Fahrzeug, dessen Daten gerade verwendet we
     <value>Leerlauf</value>
   </data>
   <data name="UI_Vehicles_Col_Idle_Tooltip" xml:space="preserve">
-    <value>Leerlaufdrehzahl in RPM. Wird bei der Erkennung des Fahrzeugs über das Popup gesetzt. Kann kein Wert ermittelt werden, wird 11 % der Maximaldrehzahl gesetzt.</value>
+    <value>Leerlaufdrehzahl in RPM. Wird über das Popup gesetzt, während der Motor im Leerlauf läuft. Solange der Wert 0 ist, gelten 11 % der Maximaldrehzahl (Elektro 0).</value>
   </data>
   <data name="UI_Vehicles_Col_MaxRpm" xml:space="preserve">
     <value>Max RPM</value>
   </data>
   <data name="UI_Vehicles_Col_MaxRpm_Tooltip" xml:space="preserve">
     <value>Maximaldrehzahl in RPM, ermittelt aus GameData.MaxRpm. Kann kein Wert ermittelt werden, dann 7000 RPM (Elektro 16000 RPM).</value>
+  </data>
+  <data name="UI_Vehicles_Col_Gearbox" xml:space="preserve">
+    <value>Gear Box</value>
+  </data>
+  <data name="UI_Gearbox_Hint" xml:space="preserve">
+    <value>Wähle die Schaltung des Fahrzeugs, nicht deine Schalteinstellungen oder Fahrhilfen.</value>
+  </data>
+  <data name="Gearbox_manual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="Gearbox_sequential" xml:space="preserve">
+    <value>Sequential</value>
+  </data>
+  <data name="Gearbox_dualclutch" xml:space="preserve">
+    <value>Dual Clutch</value>
+  </data>
+  <data name="Gearbox_automatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="Gearbox_ev" xml:space="preserve">
+    <value>EV</value>
+  </data>
+  <data name="UI_Vehicles_Missing_Label" xml:space="preserve">
+    <value>Fehlende Daten</value>
+  </data>
+  <data name="UI_Vehicles_Missing_Switch" xml:space="preserve">
+    <value>Bei fehlenden Daten per Popup nachfragen</value>
+  </data>
+  <data name="UI_Vehicles_Missing_Tooltip" xml:space="preserve">
+    <value>Steht das erkannte Fahrzeug schon in der Liste, aber es fehlen Daten, fragt ein Popup danach, sobald der Motor läuft. Gilt für alle Simulationen. Das Popup für neue Fahrzeuge erscheint immer.</value>
   </data>
   <data name="UI_Vehicles_Col_Class" xml:space="preserve">
     <value>Fahrzeugklasse</value>
@@ -358,9 +388,21 @@ Wird eine Klasse gelöscht, verlieren die betroffenen Fahrzeuge die Klassenzuord
     <value>Auf 30–70 Hz zurücksetzen</value>
   </data>
   <data name="UI_Effects_Hint" xml:space="preserve">
-    <value>Jeder Button legt seinen Effekt im aktuellen ShakeIt-Profil an. Alle Effekte liegen in einer Gruppe, jeder davon in einer eigenen Untergruppe. Den Gain der Untergruppen stellt das Plugin auf den Klassen-Gain des aktiven Fahrzeugs oder auf den Override des Effekts.
+    <value>Jeder Button legt seinen Effekt im aktuellen ShakeIt-Profil an. Alle Effekte liegen in einer Gruppe, jeder davon in einer eigenen Untergruppe. Den Gain der Untergruppen stellt das Plugin auf den Klassen-Gain des aktiven Fahrzeugs oder auf den Override des Effekts. Bei „Gear Shift“ wird er mit dem Gain der Gear Box multipliziert.
 
 Deine eigenen Effekte im Profil bleiben unverändert. Vor jeder Änderung speichert das Plugin eine Kopie des Profils.</value>
+  </data>
+  <data name="UI_Gearbox_Label" xml:space="preserve">
+    <value>Gain pro Gear Box</value>
+  </data>
+  <data name="UI_Gearbox_GainHint" xml:space="preserve">
+    <value>Legt fest, wie stark der Effekt bei jeder Schaltung ist (0–100 %). Der Wert wird mit dem Klassen-Gain oder seinem Override multipliziert. 0 % schaltet den Effekt aus. Fahrzeuge ohne Angabe zählen als 100 %.</value>
+  </data>
+  <data name="UI_Gearbox_Active_Tooltip" xml:space="preserve">
+    <value>Schaltung des aktiven Fahrzeugs</value>
+  </data>
+  <data name="UI_Gearbox_Off" xml:space="preserve">
+    <value>off</value>
   </data>
   <data name="UI_Override_Label" xml:space="preserve">
     <value>Klassen-Gain-Override</value>
@@ -554,6 +596,9 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
   </data>
   <data name="Popup_NewCar" xml:space="preserve">
     <value>Neues Fahrzeug</value>
+  </data>
+  <data name="Popup_MissingData" xml:space="preserve">
+    <value>Fehlende Daten</value>
   </data>
   <data name="Popup_Hint" xml:space="preserve">
     <value>Lass den Motor im Leerlauf laufen und klicke dann auf OK</value>

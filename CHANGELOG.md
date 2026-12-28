@@ -8,6 +8,34 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.9.0] - 2026-12-28
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- **Gear box:** new column "Gear Box" for every car with the values Manual, Sequential, Dual Clutch, Automatic and EV. Choose the gear box
+  of the car, not your shift settings or driving aids. An electric motor sets it to EV.
+- **Gear Shift** has its own gain per gear box (0-100%), which is multiplied by the class gain or its override. Defaults: Manual 0%, Sequential 100%,
+  Dual Clutch 70%, Automatic 20%; always off for electric cars. **This means that the effect is off for cars set to Manual until you raise the value**
+  on the tab "Effects". Cars without a selected gear box are not reduced.
+- **Missing data:** if data of a car in your list is missing, a popup asks for exactly this data as soon as the engine is running. It can be
+  switched off next to the car selection. As the gear box is new, it asks once for each of your cars.
+- New property `CarData.ActiveGearbox`.
+
+### Changed
+
+- The popup for new cars also asks for the gear box.
+- A field never stays empty any more. Idle and max RPM become 0, so the popup asks for them again. Other fields get their default or their previous
+  value, a name gets the ID. Invalid inputs restore the previous value.
+- Inputs also apply when you change to another window, e.g. the sim. A changed ID applies when you leave the field or press Enter.
+- If the engine is not idling when you confirm the popup, no idle speed is saved. It stays 0 (automatic) and is asked for again later. Before, 11% of
+  the maximum RPM was saved as if it had been measured.
+
+### Fixed
+
+- Clearing the ID of an engine or class and entering a new one no longer removes it from the cars that use it.
+
 ## [0.8.2] - 2026-12-27
 
 **ShakeIt formulas:** no change, nothing to update.

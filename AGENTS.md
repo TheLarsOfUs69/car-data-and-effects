@@ -42,7 +42,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 
 ## Styleguide
 
-- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.8.1**. `src\CarData\Style` contains the unchanged copies of its
+- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.9.0**. `src\CarData\Style` contains the unchanged copies of its
   `components` (only the namespace differs); own styles are in `CarDataControl.xaml`.
 - Check the pictures of the UI test after every change of the look: dark, light, narrow, English and German.
 - Deliberate deviations: no main switch in the status card, it shows the state of saving instead; the active simulation has no game controller in
@@ -57,6 +57,9 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 - Effects are set up directly in ShakeIt, not via the clipboard. Every effect is in a group of its own inside the
   main group (fixed IDs in `ShakeItEffects.cs`, never change them). The class gain or its override applies only through the gain of this inner
   group, not inside the formulas. The gain of the main group belongs to the user: 100% when created or converted, never changed afterwards.
+- Gear box: the values manual, sequential, dualclutch, automatic and ev: the gear box of the car, not how the user shifts. The UI does not explain
+  the types. Gear shift has a gain per gear box (0-100%, settings; defaults 0, 100, 70 and 20%), multiplied by the class gain or its override and applied
+  through the gain of its inner group like these; ev is always off, a car without a gear box counts as 100%.
 - Class gain override: switch per effect (settings), values per class (stored in the class). A class without its own value follows the class gain.
 - The main group is always created at the top level of the profile. The buttons only create, update and delete the plugin's own effects
   (fixed IDs, never change them); effects of the user are never moved or changed.
@@ -69,9 +72,13 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
   with a copy of the default outputs of SimHub; an existing group is never overwritten.
 - An effect is only deleted after the user has confirmed the same dialog as in ShakeIt (`SHMessageBox` with the texts of SimHub). Its inner
   group is deleted as well if it is empty then; the main group stays, as it may contain effects of the user.
-- Table edits take effect immediately.
+- Table edits take effect immediately, IDs only when the field is left (or with Enter), so that references follow a new ID.
+- A field that is left empty gets: idle, max RPM and the gains per gear box 0; roughness, gains of an engine and frequency limits their default; cylinders, class gain and
+  ID the previous value; a name the ID; an override follows its class again. An invalid input restores the previous value. Ask the user for new fields.
 - The arrow keys change every number by 1 (also idle and max RPM), only roughness by 0.1. For cylinders they stop at 1, as 0 turns the preset
   into an electric motor.
 - The new-car popup opens only with `GameRunning`, ignition on and `EngineStarted = 1`; stalling does not close it.
+- The same popup asks for missing data of the active, detected car, only for the missing fields and without a preselection; existing data is never
+  changed. Switch "Missing Data" (default on, for all sims); new cars are always asked for. RPM values that are not plausible are never saved.
 - High idle values of race cars (about 1900-2000 RPM) are correct.
 - Hybrids in LMU have low priority.

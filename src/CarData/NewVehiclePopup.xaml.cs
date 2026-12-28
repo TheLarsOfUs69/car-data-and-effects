@@ -14,9 +14,10 @@ using System.Windows.Media;
 namespace User.CarDataPlugin
 {
     /// <summary>
-    /// Popup for a newly detected, still unknown sim car:
-    /// title, vehicle name, engine selection, class selection, hint,
-    /// detected max/idle RPM, OK/Cancel.
+    /// Popup for a newly detected, still unknown sim car, or for a known one with missing data:
+    /// title, vehicle name, selection of engine, class and gear box, detected max/idle RPM, hint, OK/Cancel.
+    /// For a known car, only the missing fields are shown and nothing is preselected.
+    /// OK is only possible once every shown field has a selection.
     /// A separate topmost window that also stays above the game.
     /// Can only be closed via OK, Cancel or ESC (Alt+F4 is ignored).
     /// </summary>
@@ -53,6 +54,8 @@ namespace User.CarDataPlugin
         private bool _allowClose;
         private bool _finished;
         private Application _app;
+        private bool _isNew;
+        private MissingData _missing;
 
         /// <summary>Key of the sim car this popup was opened for (CarId or CarModel).</summary>
         public string CarKey { get; private set; }
@@ -63,7 +66,7 @@ namespace User.CarDataPlugin
         /// <summary>Raised when Cancel or ESC was chosen. The receiver closes the popup.</summary>
         public event EventHandler Cancelled;
 
-        public NewVehiclePopup(string carKey, string carName, IEnumerable<Choice> engines, IEnumerable<Choice> classes)
+        public NewVehiclePopup(string carKey, string carName, IEnumerable<Choice> engines, IEnumerable<Choice> classes, bool isNew, MissingData missing)
         {
             InitializeComponent();
             UseDefaultBrush("BlackBrush", Colors.White);
@@ -74,16 +77,23 @@ namespace User.CarDataPlugin
             _carName = (carName ?? "").Trim();
             EngineCombo.ItemsSource = engines ?? Enumerable.Empty<Choice>();
             ClassCombo.ItemsSource = classes ?? Enumerable.Empty<Choice>();
-            EngineCombo.SelectedIndex = EngineCombo.Items.Count > 0 ? 0 : -1;
-            ClassCombo.SelectedIndex = ClassCombo.Items.Count > 0 ? 0 : -1;
+            GearboxCombo.ItemsSource = EngineModel.Gearboxes.Select(x => new Choice { Id = x, Name = EngineModel.GearboxName(x) }).ToList();
+            if (isNew)
+            {
+                // The gear box is never preselected: it does not show if the first one is wrong.
+                EngineCombo.SelectedIndex = EngineCombo.Items.Count > 0 ? 0 : -1;
+                ClassCombo.SelectedIndex = ClassCombo.Items.Count > 0 ? 0 : -1;
+            }
 
+            ShowFields(isNew, missing);
             UpdateCarName(_carName);
             UpdateLiveValues(0, 0, false);
             Loc.LanguageChanged += Loc_LanguageChanged;
 
             Loaded += delegate
             {
-                OkButton.Focus();
+                var open = Selections.FirstOrDefault(x => IsAsked(x) && x.SelectedItem == null);
+                if (open != null) { open.Focus(); } else { OkButton.Focus(); }
                 Activate();
                 AttachAppEvents();
             };
@@ -109,6 +119,8 @@ namespace User.CarDataPlugin
         private void RefreshLocalizedLines()
         {
             if (_finished) { return; }
+            foreach (var x in GearboxCombo.Items.OfType<Choice>()) { x.Name = EngineModel.GearboxName(x.Id); }
+            ShowFields(_isNew, _missing);
             UpdateCarName(_carName);
             UpdateLiveValues(_lastMaxRpm, _lastRpms, _lastEngineStarted);
         }
@@ -153,6 +165,55 @@ namespace User.CarDataPlugin
             }
         }
 
+        public string SelectedGearbox
+        {
+            get
+            {
+                var choice = GearboxCombo.SelectedItem as Choice;
+                return choice != null ? (choice.Id ?? "") : "";
+            }
+        }
+
+        private ComboBox[] Selections { get { return new[] { EngineCombo, ClassCombo, GearboxCombo }; } }
+
+        /// <summary>Whether the field is shown and has something to choose.</summary>
+        private static bool IsAsked(ComboBox combo)
+        {
+            return ((FrameworkElement)combo.Parent).Visibility == Visibility.Visible && combo.Items.Count > 0;
+        }
+
+        /// <summary>Shows the fields for the missing data; what has been selected so far is kept.</summary>
+        public void ShowFields(bool isNew, MissingData missing)
+        {
+            _isNew = isNew;
+            _missing = missing;
+            ReasonText.Text = Loc.T(isNew ? "Popup_NewCar" : "Popup_MissingData");
+            Action<UIElement, MissingData> show = (element, data) => element.Visibility = (missing & data) != 0 ? Visibility.Visible : Visibility.Collapsed;
+            show(EnginePanel, MissingData.Engine);
+            show(ClassPanel, MissingData.Class);
+            show(GearboxPanel, MissingData.Gearbox);
+            show(MaxRpmPanel, MissingData.MaxRpm);
+            show(IdleRpmPanel, MissingData.IdleRpm);
+            show(RpmPanel, MissingData.MaxRpm | MissingData.IdleRpm);
+            show(HintText, MissingData.IdleRpm);
+            UpdateOk();
+        }
+
+        /// <summary>An electric motor has no other gear box than EV, a combustion engine never has it.</summary>
+        private void Engine_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var choice = EngineCombo.SelectedItem as Choice;
+            var electric = choice != null && EngineModel.IsElectric(choice.Source as EnginePreset);
+            if (electric) { GearboxCombo.SelectedIndex = Array.IndexOf(EngineModel.Gearboxes, EngineModel.GearboxEv); }
+            else if (!GearboxCombo.IsEnabled) { GearboxCombo.SelectedIndex = -1; }
+            GearboxCombo.IsEnabled = !electric;
+            UpdateOk();
+        }
+
+        private void Selection_Changed(object sender, SelectionChangedEventArgs e) { UpdateOk(); }
+
+        private void UpdateOk() { OkButton.IsEnabled = Selections.All(x => !IsAsked(x) || x.SelectedItem != null); }
+
         /// <summary>Updates the car name in case the game provides the model name later.</summary>
         public void UpdateCarName(string carName)
         {
@@ -165,7 +226,8 @@ namespace User.CarDataPlugin
         /// <summary>
         /// Updates the detected live values: max RPM (DataCorePlugin.GameData.MaxRpm) and
         /// idle RPM (DataCorePlugin.GameData.Rpms). Plausible values have a green dot,
-        /// 0 or implausible values a red one. An idle RPM of 0 is green while the engine is started (electric car).
+        /// 0 or implausible values a red one. An idle RPM of 0 is green while the engine is started (electric car),
+        /// unless the car is already known to have a combustion engine.
         /// </summary>
         public void UpdateLiveValues(double liveMaxRpm, double liveRpms, bool engineStarted)
         {
@@ -175,7 +237,8 @@ namespace User.CarDataPlugin
             MaxRpmText.Text = FormatRpm(liveMaxRpm);
             MaxRpmDot.Fill = EngineModel.IsPlausibleLiveMaxRpm(liveMaxRpm) ? PlausibleBrush : ImplausibleBrush;
             IdleRpmText.Text = FormatRpm(liveRpms);
-            IdleRpmDot.Fill = EngineModel.IsPlausibleLiveIdleRpm(liveRpms, liveMaxRpm, engineStarted) ? PlausibleBrush : ImplausibleBrush;
+            var maybeElectric = (_missing & MissingData.Engine) != 0;
+            IdleRpmDot.Fill = EngineModel.IsPlausibleLiveIdleRpm(liveRpms, liveMaxRpm, engineStarted && maybeElectric) ? PlausibleBrush : ImplausibleBrush;
         }
 
         private static string FormatRpm(double value)
@@ -247,7 +310,7 @@ namespace User.CarDataPlugin
 
         private void Accept()
         {
-            if (_finished) { return; }
+            if (_finished || !OkButton.IsEnabled) { return; }
             _finished = true;
             var handler = Accepted;
             if (handler != null) { handler(this, EventArgs.Empty); }
@@ -267,15 +330,15 @@ namespace User.CarDataPlugin
         {
             if (e.Key == Key.Escape)
             {
-                if (EngineCombo.IsDropDownOpen) { EngineCombo.IsDropDownOpen = false; e.Handled = true; return; }
-                if (ClassCombo.IsDropDownOpen) { ClassCombo.IsDropDownOpen = false; e.Handled = true; return; }
                 e.Handled = true;
+                var open = Selections.FirstOrDefault(x => x.IsDropDownOpen);
+                if (open != null) { open.IsDropDownOpen = false; return; }
                 Cancel();
             }
             else if (e.Key == Key.Enter)
             {
                 // While a drop-down list is open, the item itself handles the Enter key.
-                if (EngineCombo.IsDropDownOpen || ClassCombo.IsDropDownOpen) { return; }
+                if (Selections.Any(x => x.IsDropDownOpen)) { return; }
                 var focused = Keyboard.FocusedElement;
                 // On "Cancel" (or any other button), Enter should trigger that button.
                 if (focused is ButtonBase && !ReferenceEquals(focused, OkButton)) { return; }

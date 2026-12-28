@@ -1,1 +1,1 @@
-{"Simulation":"AssettoCorsaRally","Name":"Assetto Corsa Rally","ManualVehicleId":"","FallbackVehicleId":"","Vehicles":[{"Id":"Skoda Fabia RS Rally2","Name":"Skoda Fabia RS Rally2","Engine":"i4","IdleRpm":1609,"MaxRpm":7500,"CarClass":"race"}]}
+{"Simulation":"AssettoCorsaRally","Name":"Assetto Corsa Rally","ManualVehicleId":"","DefaultCar":{"Id":"default-car","Name":"Default Car","Engine":"i6","IdleRpm":900,"MaxRpm":7000,"CarClass":"track"},"Vehicles":[{"Id":"Skoda Fabia RS Rally2","Name":"Skoda Fabia RS Rally2","Engine":"i4","IdleRpm":1609,"MaxRpm":7500,"CarClass":"race"}]}

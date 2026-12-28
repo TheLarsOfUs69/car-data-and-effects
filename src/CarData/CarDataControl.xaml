@@ -41,10 +41,10 @@
                             <TextBlock Style="{StaticResource Info}" ToolTip="{Binding HintText}" />
                         </StackPanel>
                         <TextBlock Text="{loc:Loc UI_Range_MinLabel}" Style="{StaticResource Label}" Opacity="0.75" Margin="0,0,8,0" />
-                        <TextBox Style="{StaticResource FieldNumber}" Text="{Binding MinHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                        <TextBox Style="{StaticResource FieldNumber}" Text="{Binding MinHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" loc:EmptyInput.Value="{Binding DefaultMin, Mode=OneTime}" />
                         <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,20,0" />
                         <TextBlock Text="{loc:Loc UI_Range_MaxLabel}" Style="{StaticResource Label}" Opacity="0.75" Margin="0,0,8,0" />
-                        <TextBox Style="{StaticResource FieldNumber}" Text="{Binding MaxHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
+                        <TextBox Style="{StaticResource FieldNumber}" Text="{Binding MaxHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" loc:EmptyInput.Value="{Binding DefaultMax, Mode=OneTime}" />
                         <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,14,0" />
                         <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="0" Click="ResetRange_Click"
                                 ToolTip="{Binding ResetText}" AutomationProperties.Name="{Binding ResetText}" />
@@ -70,6 +70,31 @@
                                         <TextBox Style="{StaticResource FieldOverride}" Tag="{Binding IsDefault}" Text="{Binding GainText, UpdateSourceTrigger=LostFocus}"
                                                  AutomationProperties.Name="{Binding Name}" />
                                         <TextBlock Text="%" Style="{StaticResource Label}" Margin="7,0,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </DataTemplate>
+
+            <!-- Gain of the gear shift for each gear box, in the same look as the fields of the override -->
+            <DataTemplate DataType="{x:Type loc:EffectGearbox}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{loc:Loc UI_Gearbox_Label}" Opacity="0.75" VerticalAlignment="Center" />
+                        <TextBlock Style="{StaticResource Info}" ToolTip="{loc:Loc UI_Gearbox_GainHint}" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Fields}" Focusable="False" Margin="0,8,0,0">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Width="100" Margin="0,0,8,4">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource FieldHead}" Tag="{Binding IsActive}" ToolTip="{Binding HeadTooltip}" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox Style="{StaticResource FieldNumber}" IsEnabled="{Binding IsEditable, Mode=OneTime}" Text="{Binding GainText, UpdateSourceTrigger=Explicit}" loc:EmptyInput.Value="0"
+                                                 AutomationProperties.Name="{Binding Name}" />
+                                        <TextBlock Text="%" Style="{StaticResource Label}" Margin="7,0,0,0" Visibility="{Binding IsEditable, Mode=OneTime, Converter={StaticResource BoolToVis}}" />
                                     </StackPanel>
                                 </StackPanel>
                             </DataTemplate>
@@ -178,20 +203,26 @@
                         <StackPanel>
                             <!-- Simulation whose list is displayed, and the selection that belongs to this list -->
                             <WrapPanel>
-                                <StackPanel Margin="0,0,16,0" ToolTip="{loc:Loc UI_Sim_Tooltip}">
+                                <StackPanel Margin="0,0,16,8" ToolTip="{loc:Loc UI_Sim_Tooltip}">
                                     <TextBlock Text="{loc:Loc UI_Sim_Label}" Style="{StaticResource FieldLabel}" />
                                     <ComboBox x:Name="SimulationCombo" Width="230" ItemsSource="{Binding Plugin.SimLists}" DisplayMemberPath="Name"
                                               SelectedItem="{Binding DisplayedList, Mode=TwoWay}" />
                                 </StackPanel>
-                                <StackPanel ToolTip="{loc:Loc UI_Status_ManualVehicle_Tooltip}">
+                                <StackPanel Margin="0,0,16,8" ToolTip="{loc:Loc UI_Status_ManualVehicle_Tooltip}">
                                     <TextBlock Text="{loc:Loc UI_Status_ManualVehicle}" Style="{StaticResource FieldLabel}" />
                                     <ComboBox x:Name="ManualVehicleCombo" Width="230" ItemsSource="{Binding ManualChoices}" DisplayMemberPath="Name" SelectedValuePath="Id"
                                               SelectedValue="{Binding DisplayedList.ManualVehicleId, Mode=OneWay}" SelectionChanged="ManualVehicle_SelectionChanged" />
                                 </StackPanel>
+                                <StackPanel Margin="0,0,0,8" Background="Transparent" ToolTip="{loc:Loc UI_Vehicles_Missing_Tooltip}">
+                                    <TextBlock Text="{loc:Loc UI_Vehicles_Missing_Label}" Style="{StaticResource FieldLabel}" />
+                                    <Grid Height="28">
+                                        <CheckBox x:Name="MissingDataSwitch" Style="{StaticResource Switch}" Content="{loc:Loc UI_Vehicles_Missing_Switch}" IsChecked="{Binding Plugin.Settings.AskForMissingData}" />
+                                    </Grid>
+                                </StackPanel>
                             </WrapPanel>
-                            <TextBlock Text="{Binding OtherSimText}" Style="{StaticResource Warn}" Margin="0,10,0,0" />
+                            <TextBlock Text="{Binding OtherSimText}" Style="{StaticResource Warn}" Margin="0,2,0,8" />
 
-                            <loc:WideTable Columns="120*3,150*4,170,70,80,180" Margin="0,16,0,0">
+                            <loc:WideTable Columns="120*3,150*4,170,70,80,110,180" Margin="0,8,0,0">
                                 <StackPanel>
                                     <loc:TableCells Margin="8,0,4,6">
                                         <Button Grid.Column="0" Style="{StaticResource SortHead}" Tag="Id" CommandParameter="{Binding SortMarks[Id]}" Click="SortVehicles_Click"
@@ -204,7 +235,9 @@
                                                 Content="{loc:Loc UI_Vehicles_Col_Idle}" ToolTip="{loc:Loc UI_Vehicles_Col_Idle_Tooltip}" />
                                         <Button Grid.Column="4" Style="{StaticResource SortHead}" Tag="MaxRpm" CommandParameter="{Binding SortMarks[MaxRpm]}" Click="SortVehicles_Click" HorizontalContentAlignment="Right"
                                                 Content="{loc:Loc UI_Vehicles_Col_MaxRpm}" ToolTip="{loc:Loc UI_Vehicles_Col_MaxRpm_Tooltip}" />
-                                        <Button Grid.Column="5" Style="{StaticResource SortHead}" Tag="CarClass" CommandParameter="{Binding SortMarks[CarClass]}" Click="SortVehicles_Click"
+                                        <Button Grid.Column="5" Style="{StaticResource SortHead}" Tag="Gearbox" CommandParameter="{Binding SortMarks[Gearbox]}" Click="SortVehicles_Click"
+                                                Content="{loc:Loc UI_Vehicles_Col_Gearbox}" ToolTip="{loc:Loc UI_Gearbox_Hint}" />
+                                        <Button Grid.Column="6" Style="{StaticResource SortHead}" Tag="CarClass" CommandParameter="{Binding SortMarks[CarClass]}" Click="SortVehicles_Click"
                                                 Content="{loc:Loc UI_Vehicles_Col_Class}" ToolTip="{loc:Loc UI_Vehicles_Sort_Tooltip}" />
                                     </loc:TableCells>
                                     <ItemsControl ItemsSource="{Binding VehicleRows}" Focusable="False">
@@ -214,9 +247,9 @@
                                                     <ContentControl Style="{StaticResource TableRow}" Tag="{Binding IsActive}"
                                                                     ToolTip="{loc:Loc UI_Vehicles_Active_Tooltip}" ToolTipService.IsEnabled="{Binding IsActive}">
                                                         <loc:TableCells>
-                                                            <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}"
+                                                            <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=Explicit}" loc:EmptyInput.Previous="True"
                                                                      Visibility="{Binding IsRegular, Converter={StaticResource BoolToVis}}" />
-                                                            <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                            <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" loc:EmptyInput.Value="{Binding Id}"
                                                                      Visibility="{Binding IsRegular, Converter={StaticResource BoolToVis}}" />
                                                             <!-- Default car: fixed name instead of the input fields -->
                                                             <DockPanel Grid.ColumnSpan="2" Margin="9,0,8,0" Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}">
@@ -227,9 +260,13 @@
                                                                       ItemsSource="{Binding EngineChoices, RelativeSource={RelativeSource AncestorType={x:Type loc:CarDataControl}}}"
                                                                       DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding Engine, Mode=OneWay}"
                                                                       SelectionChanged="VehicleEngine_SelectionChanged" />
-                                                            <TextBox Grid.Column="3" Style="{StaticResource CellNumber}" Text="{Binding IdleRpm, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
-                                                            <TextBox Grid.Column="4" Style="{StaticResource CellNumber}" Text="{Binding MaxRpm, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
-                                                            <DockPanel Grid.Column="5">
+                                                            <TextBox Grid.Column="3" Style="{StaticResource CellNumber}" Text="{Binding IdleRpm, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" loc:EmptyInput.Value="0" />
+                                                            <TextBox Grid.Column="4" Style="{StaticResource CellNumber}" Text="{Binding MaxRpm, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" loc:EmptyInput.Value="0" />
+                                                            <ComboBox Grid.Column="5" Style="{StaticResource CellCombo}"
+                                                                      ItemsSource="{Binding GearboxChoices, RelativeSource={RelativeSource AncestorType={x:Type loc:CarDataControl}}}"
+                                                                      DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding Gearbox, Mode=OneWay}"
+                                                                      SelectionChanged="VehicleGearbox_SelectionChanged" />
+                                                            <DockPanel Grid.Column="6">
                                                                 <Button DockPanel.Dock="Right" Style="{StaticResource VehicleRemove}" Click="DeleteVehicle_Click" ToolTip="{loc:Loc UI_Button_Remove}"
                                                                         AutomationProperties.Name="{loc:Loc UI_Button_Remove}" />
                                                                 <ComboBox Style="{StaticResource CellCombo}"
@@ -276,8 +313,8 @@
                                                 <ContentControl Style="{StaticResource TableRow}" Tag="{Binding IsActive}"
                                                                 ToolTip="{loc:Loc UI_Engines_Active_Tooltip}" ToolTipService.IsEnabled="{Binding IsActive}">
                                                     <loc:TableCells>
-                                                        <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}" />
-                                                        <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                                        <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=Explicit}" loc:EmptyInput.Previous="True" />
+                                                        <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" loc:EmptyInput.Value="{Binding Id}" />
                                                         <TextBox Grid.Column="2" Style="{StaticResource CellNumber}" loc:NumberInput.Minimum="1" Text="{Binding Cylinders, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" />
                                                         <ComboBox Grid.Column="3" Style="{StaticResource CellCombo}" ToolTip="{loc:Loc UI_Engines_Col_Layout_Tooltip}"
                                                                   ItemsSource="{Binding LayoutChoices, RelativeSource={RelativeSource AncestorType={x:Type loc:CarDataControl}}}"
@@ -286,16 +323,16 @@
                                                         <TextBox Grid.Column="4" Style="{StaticResource CellNumber}" loc:NumberInput.Step="0.1" IsEnabled="{Binding IsCombustion}" ToolTip="{loc:Loc UI_Engines_Col_Roughness_Tooltip}"
                                                                  Text="{Binding RoughnessText, UpdateSourceTrigger=LostFocus}" />
                                                         <TextBox Grid.Column="5" Style="{StaticResource CellNumber}" ToolTip="{loc:Loc UI_Engines_Col_GainIdle_Tooltip}"
-                                                                 Text="{Binding GainIdle, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
+                                                                 Text="{Binding GainIdle, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" loc:EmptyInput.Value="{Binding DefaultGainIdle}" />
                                                         <TextBox Grid.Column="6" Style="{StaticResource CellNumber}" ToolTip="{loc:Loc UI_Engines_Col_GainMaxRpm_Tooltip}"
-                                                                 Text="{Binding GainMaxRpm, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
+                                                                 Text="{Binding GainMaxRpm, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" loc:EmptyInput.Value="{Binding DefaultGainMaxRpm}" />
                                                         <TextBox Grid.Column="7" Style="{StaticResource CellNumber}" IsEnabled="{Binding IsCombustion}" ToolTip="{loc:Loc UI_Engines_Col_GainLoad_Tooltip}"
-                                                                 Text="{Binding GainLoad, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
+                                                                 Text="{Binding GainLoad, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" loc:EmptyInput.Value="{x:Static loc:EngineModel.DefaultGainLoadText}" />
                                                         <DockPanel Grid.Column="8">
                                                             <Button DockPanel.Dock="Right" Style="{StaticResource RowRemove}" Click="DeleteEngine_Click" ToolTip="{loc:Loc UI_Button_Remove}"
                                                                     AutomationProperties.Name="{loc:Loc UI_Button_Remove}" />
                                                             <TextBox Style="{StaticResource CellNumber}" IsEnabled="{Binding IsCombustion}" ToolTip="{loc:Loc UI_Engines_Col_GainOverrun_Tooltip}"
-                                                                     Text="{Binding GainOverrun, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" />
+                                                                     Text="{Binding GainOverrun, UpdateSourceTrigger=LostFocus, Converter={StaticResource NumberText}}" loc:EmptyInput.Value="{x:Static loc:EngineModel.DefaultGainOverrunText}" />
                                                         </DockPanel>
                                                     </loc:TableCells>
                                                 </ContentControl>
@@ -328,8 +365,8 @@
                                                 <ContentControl Style="{StaticResource TableRow}" Tag="{Binding IsActive}"
                                                                 ToolTip="{loc:Loc UI_Classes_Active_Tooltip}" ToolTipService.IsEnabled="{Binding IsActive}">
                                                     <loc:TableCells>
-                                                        <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}" />
-                                                        <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                                                        <TextBox Grid.Column="0" Style="{StaticResource Cell}" Text="{Binding Id, UpdateSourceTrigger=Explicit}" loc:EmptyInput.Previous="True" />
+                                                        <TextBox Grid.Column="1" Style="{StaticResource Cell}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" loc:EmptyInput.Value="{Binding Id}" />
                                                         <DockPanel Grid.Column="2">
                                                             <Button DockPanel.Dock="Right" Style="{StaticResource RowRemove}" Click="DeleteClass_Click" ToolTip="{loc:Loc UI_Button_Remove}"
                                                                     AutomationProperties.Name="{loc:Loc UI_Button_Remove}" />
@@ -436,6 +473,7 @@
                                                 </DockPanel>
                                             </ContentControl>
                                             <ContentControl Style="{StaticResource SubRow}" Content="{Binding Range}" />
+                                            <ContentControl Style="{StaticResource SubRow}" Content="{Binding Gearbox}" />
                                             <ContentControl Style="{StaticResource SubRow}" Content="{Binding Override}" />
                                             </StackPanel>
                                         </DataTemplate>

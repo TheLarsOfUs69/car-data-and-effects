@@ -10,6 +10,7 @@ namespace User.CarDataPlugin
     /// Keyboard of number fields: arrow up/down changes the value by <c>Step</c> and applies it immediately, Enter applies the input.
     /// A held key keeps counting, with the delay and the speed of the keyboard settings of Windows.
     /// The limits of a value belong to its property, which corrects the text through the binding.
+    /// An empty or invalid input never remains in the field, see EmptyInput.cs.
     /// </summary>
     public static class NumberInput
     {
@@ -31,7 +32,9 @@ namespace User.CarDataPlugin
             var box = sender as TextBox;
             if (box == null) { return; }
             box.PreviewKeyDown -= Box_PreviewKeyDown;
-            if ((double)e.NewValue != 0) { box.PreviewKeyDown += Box_PreviewKeyDown; }
+            if ((double)e.NewValue == 0) { return; }
+            box.PreviewKeyDown += Box_PreviewKeyDown;
+            EmptyInput.Attach(box);
         }
 
         private static void Box_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -47,8 +50,7 @@ namespace User.CarDataPlugin
             }
             else if (e.Key != Key.Enter) { return; }
 
-            var binding = box.GetBindingExpression(TextBox.TextProperty);
-            if (binding != null) { binding.UpdateSource(); }
+            EmptyInput.Apply(box);
             box.SelectAll();
             e.Handled = true;
         }

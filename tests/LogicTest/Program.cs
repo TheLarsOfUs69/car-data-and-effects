@@ -84,7 +84,7 @@ namespace LogicTest
             Console.WriteLine("=== 0. Sprachen und Standardnamen ===");
             var embedded = (System.Collections.IDictionary)typeof(Loc).GetField("Embedded", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var en = (Dictionary<string, string>)embedded["en"]; var de = (Dictionary<string, string>)embedded["de-DE"];
-            Check(en.Count == 203 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
+            Check(en.Count == 218 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
             var oldWord = en.Where(x => x.Value.Replace("{vehicle}", "").IndexOf("vehicle", StringComparison.OrdinalIgnoreCase) >= 0).Select(x => x.Key).ToList();
             Check(oldWord.Count == 0, "Englische Texte sagen car statt vehicle: " + string.Join(", ", oldWord));
             Check(new[] { en, de }.All(x => x["Status_OtherSim"].Contains("{shown}") && x["Class_ChoiceName"].Contains("{gain}")), "Platzhalter unverändert");
@@ -368,12 +368,12 @@ namespace LogicTest
             Check(EngineModel.IsPlausibleLiveIdleRpm(0, 16000, true) && !EngineModel.IsPlausibleLiveIdleRpm(0, 16000, false), "0 RPM ist nur bei laufendem Motor richtig (Elektro)");
             Check(!EngineModel.IsPlausibleLiveIdleRpm(100, 7000, true) && !EngineModel.IsPlausibleLiveIdleRpm(5000, 7000, true) && !EngineModel.IsPlausibleLiveIdleRpm(double.NaN, 7000, true), "Andere unplausible Werte bleiben auch bei laufendem Motor rot");
             var verbrenner = new EnginePreset { Id = "t", Cylinders = 4, Layout = "I" };
-            Check(EngineModel.ComputeIdleRpm(verbrenner, 0, 16000, true) == 0 && EngineModel.ComputeIdleRpm(verbrenner, 0, 7000, false) == 770, "0 RPM: laufend -> 0 gespeichert, aus -> 11 %");
+            Check(EngineModel.ComputeIdleRpm(verbrenner, 0, 16000, true) == 0 && EngineModel.ComputeIdleRpm(verbrenner, 0, 7000, false) == 0, "0 RPM: 0 gespeichert, der Wert fehlt weiterhin");
 
             Console.WriteLine("=== 6b. Fahrzeug aus Popup übernehmen (AcceptNewCar) ===");
             var beforeCount = p.ActiveList.Vehicles.Count;
             Update(p, MakeData(true, "AssettoCorsaEVO", "dallara_exp", "Dallara EXP", "Rennwagen", 7200, 900));
-            var created = p.AcceptNewCar("dallara_exp", "i4", "road");
+            var created = p.AcceptNewCar("dallara_exp", "i4", "road", "sequential");
             Check(created.Status == NewCarAcceptStatus.Created && created.Vehicle != null, "Fahrzeug aus Live angelegt");
             Check(created.Vehicle != null && created.Vehicle.Id == "dallara_exp" && created.Vehicle.Name == "Dallara EXP", "ID/Name aus CarId/CarModel");
             Check(created.Vehicle != null && created.Vehicle.Engine == "i4" && created.Vehicle.CarClass == "road", "Gewählter Motor und gewählte Klasse übernommen");
@@ -394,13 +394,13 @@ namespace LogicTest
 
             Update(p, MakeData(true, "AssettoCorsaEVO", "x2", "Auto X2", "", 7200, 5000));
             var createdHigh = p.AcceptNewCar("x2", "i4", "road");
-            Check(createdHigh.Status == NewCarAcceptStatus.Created && createdHigh.Vehicle.IdleRpm == 792, "Zu hoher RPM wird nicht übernommen -> Vorschlag 11 % von 7200 = 792 (war " + (createdHigh.Vehicle != null ? createdHigh.Vehicle.IdleRpm : -1) + ")");
+            Check(createdHigh.Status == NewCarAcceptStatus.Created && createdHigh.Vehicle.IdleRpm == 0 && (createdHigh.Missing & MissingData.IdleRpm) != 0 && p.Current.IdleRpm == 792, "Zu hoher RPM wird nicht übernommen, fehlt weiter; es gelten 11 % von 7200 = 792 (war " + (createdHigh.Vehicle != null ? createdHigh.Vehicle.IdleRpm : -1) + ")");
             Update(p, MakeData(true, "AssettoCorsaEVO", "x3", "Auto X3", "", 7200, 100));
             var createdLow = p.AcceptNewCar("x3", "i4", "road");
-            Check(createdLow.Status == NewCarAcceptStatus.Created && createdLow.Vehicle.IdleRpm == 792, "Zu niedriger RPM wird nicht übernommen -> Vorschlag 792");
+            Check(createdLow.Status == NewCarAcceptStatus.Created && createdLow.Vehicle.IdleRpm == 0, "Zu niedriger RPM wird nicht übernommen");
             Update(p, MakeData(true, "AssettoCorsaEVO", "x4", "Auto X4", "", 7000, 0));
             var createdOff = p.AcceptNewCar("x4", "i4", "road");
-            Check(createdOff.Status == NewCarAcceptStatus.Created && createdOff.Vehicle.IdleRpm == 770, "Motor aus (0 RPM) -> Vorschlag 11 % von 7000 = 770 (war " + (createdOff.Vehicle != null ? createdOff.Vehicle.IdleRpm : -1) + ")");
+            Check(createdOff.Status == NewCarAcceptStatus.Created && createdOff.Vehicle.IdleRpm == 0 && p.Current.IdleRpm == 770, "Motor aus (0 RPM): nichts gespeichert, es gelten 11 % von 7000 = 770 (war " + (createdOff.Vehicle != null ? createdOff.Vehicle.IdleRpm : -1) + ")");
             Update(p, MakeData(true, "AssettoCorsaEVO", "ev_auto", "E-Auto", "", 16000, 900));
             var createdEv = p.AcceptNewCar("ev_auto", "ev", "road");
             Check(createdEv.Status == NewCarAcceptStatus.Created && createdEv.Vehicle.IdleRpm == 0 && createdEv.Vehicle.Engine == "ev", "EV: Leerlauf 0");
@@ -415,17 +415,15 @@ namespace LogicTest
             var i4 = p.Engines.First(e => e.Id == "i4");
             var evEngine = p.Engines.First(e => e.Id == "ev");
             Check(EngineModel.ComputeIdleRpm(i4, 900, 0, false) == 900, "Ohne MaxRpm: 900 plausibel (Fallback-Max 7000)");
-            Check(EngineModel.ComputeIdleRpm(i4, double.NaN, 7000, false) == 770, "NaN -> Vorschlag 770 (11 % von 7000)");
-            Check(EngineModel.ComputeIdleRpm(i4, 0, 7000, false) == 770, "0 RPM (Motor aus) -> Vorschlag 770");
+            Check(EngineModel.ComputeIdleRpm(i4, double.NaN, 7000, false) == 0, "NaN zählt nicht");
+            Check(EngineModel.ComputeIdleRpm(i4, 0, 7000, false) == 0, "0 RPM (Motor aus) bleibt 0");
             Check(EngineModel.ComputeIdleRpm(i4, 300, 7000, false) == 300, "Untere Grenze 300 zählt");
-            Check(EngineModel.ComputeIdleRpm(i4, 299, 7000, false) == 770, "Unter 300 -> Vorschlag 770");
+            Check(EngineModel.ComputeIdleRpm(i4, 299, 7000, false) == 0, "Unter 300 zählt nicht");
             Check(EngineModel.ComputeIdleRpm(i4, 2800, 7000, false) == 2800, "40 % von Max zählt");
-            Check(EngineModel.ComputeIdleRpm(i4, 2801, 7000, false) == 770, "Über 40 % -> Vorschlag 770");
-            Check(EngineModel.ComputeIdleRpm(i4, -5, 7000, false) == 770, "Negativer RPM -> Vorschlag 770");
-            Check(EngineModel.ComputeIdleRpm(i4, 0, 7200, false) == 792, "Vorschlag mit Live-Max 7200 -> 792");
-            Check(EngineModel.ComputeIdleRpm(i4, 0, 8000, false) == 880, "Vorschlag mit Live-Max 8000 -> 880");
-            Check(EngineModel.ComputeIdleRpm(i4, 0, 400, false) == 770, "Live-Max unter 500 zählt nicht -> 770");
-            Check(EngineModel.ComputeIdleRpm(null, 0, 7000, false) == 770, "Ohne Preset (Fallback) -> Vorschlag 770");
+            Check(EngineModel.ComputeIdleRpm(i4, 2801, 7000, false) == 0, "Über 40 % zählt nicht");
+            Check(EngineModel.ComputeIdleRpm(i4, -5, 7000, false) == 0, "Negativer RPM zählt nicht");
+            Check(EngineModel.ComputeIdleRpm(i4, 2800, 400, false) == 2800, "Live-Max unter 500 zählt nicht, Grenze aus 7000");
+            Check(EngineModel.ComputeIdleRpm(null, 900, 7000, false) == 900, "Ohne Preset zählt der Wert auch");
             Check(EngineModel.ComputeIdleRpm(evEngine, 0, 16000, false) == 0, "EV ohne RPM -> 0");
             Check(EngineModel.ComputeIdleRpm(evEngine, 900, 16000, false) == 0, "EV mit RPM -> 0");
             Check(EngineModel.IsPlausibleLiveMaxRpm(7000) && !EngineModel.IsPlausibleLiveMaxRpm(0) && !EngineModel.IsPlausibleLiveMaxRpm(500) && EngineModel.IsPlausibleLiveMaxRpm(501), "Max-RPM-Plausibilität (> 500)");
@@ -437,6 +435,49 @@ namespace LogicTest
             var unique = EngineModel.MakeUniqueId("x1", new[] { "x1", "X1" });
             Console.WriteLine("  MakeUniqueId(x1): " + unique);
             Check(!string.Equals(unique, "x1", StringComparison.OrdinalIgnoreCase) && unique.StartsWith("x1"), "MakeUniqueId vergibt eindeutige ID");
+
+            Console.WriteLine("=== 6c. Fehlende Daten und Gear Box ===");
+            var mp = NewPlugin();
+            Func<Vehicle, MissingData> missingOf = v => (MissingData)typeof(CarData).GetMethod("GetMissingLocked", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(mp, new object[] { v });
+            var half = AddVeh(mp, "half", "Half", "", 0, 0, "");
+            Check(missingOf(half) == MissingData.All, "Leeres Fahrzeug: alles fehlt: " + missingOf(half));
+            half.Engine = "i4"; half.CarClass = "road"; half.MaxRpm = 7000; half.IdleRpm = 800;
+            Check(missingOf(half) == MissingData.Gearbox, "Fahrzeug aus 0.8.2: nur die Gear Box fehlt");
+            half.Gearbox = "Manual "; Check(half.Gearbox == "manual" && missingOf(half) == MissingData.None, "Vollständig, Schreibweise egal");
+            half.Gearbox = "DSG"; Check(half.Gearbox == "", "Unbekannte Gear Box zählt als leer");
+            half.Engine = "weg"; half.CarClass = "weg"; half.MaxRpm = 400; Check(missingOf(half) == (MissingData.Engine | MissingData.Class | MissingData.Gearbox | MissingData.MaxRpm), "Ungültige Verweise und Max RPM bis 500 fehlen: " + missingOf(half));
+            half.Engine = "ev"; half.IdleRpm = 0; half.MaxRpm = 16000; half.CarClass = "road"; Check(missingOf(half) == MissingData.None, "Elektro braucht weder Leerlauf noch Gear Box");
+
+            half.Engine = "i4"; half.CarClass = "race"; half.Gearbox = ""; half.MaxRpm = 6000;
+            Update(mp, MakeData(true, "AssettoCorsaEVO", "half", "Half", "", 7300, 5000));
+            var part = mp.AcceptNewCar("half", "v8", "road", "sequential");
+            Check(part.Status == NewCarAcceptStatus.Completed && ReferenceEquals(part.Vehicle, half) && half.Engine == "i4" && half.CarClass == "race" && half.MaxRpm == 6000 && half.Gearbox == "sequential", "Nur Fehlendes ergänzt, Vorhandenes bleibt");
+            Check(part.Missing == MissingData.IdleRpm && half.IdleRpm == 0 && mp.ActiveList.Vehicles.Count == 1, "Unplausibler Leerlauf fehlt weiter");
+            Update(mp, MakeData(true, "AssettoCorsaEVO", "half", "Half", "", 7300, 900));
+            Check(mp.AcceptNewCar("half", "", "", "").Missing == MissingData.None && half.IdleRpm == 900, "Später mit plausiblem Leerlauf vollständig");
+            Check(mp.AcceptNewCar("half", "v8", "road", "manual").Status == NewCarAcceptStatus.AlreadyKnown && half.Gearbox == "sequential", "Vollständiges Fahrzeug bleibt unverändert");
+            half.Engine = ""; half.Gearbox = "manual"; mp.AcceptNewCar("half", "ev", "", ""); Check(half.Engine == "ev" && half.Gearbox == "ev", "Elektromotor macht aus Manual EV");
+            half.Engine = ""; mp.AcceptNewCar("half", "v8", "", ""); Check(half.Engine == "v8" && half.Gearbox == "", "Verbrenner behält EV nicht");
+            Update(mp, MakeData(true, "AssettoCorsaEVO", "neu", "Neu", "", 7300, 900));
+            var fresh = mp.AcceptNewCar("neu", "i6", "track", "manual"); Check(fresh.Status == NewCarAcceptStatus.Created && fresh.Vehicle.Gearbox == "manual" && fresh.Missing == MissingData.None, "Neues Fahrzeug mit Gear Box");
+
+            // Gain von Gear Shift = Klassen-Gain oder Override mal Gear Box
+            Func<string, double> shift = gb => { fresh.Vehicle.Gearbox = gb; mp.DataEdited(DataPart.All); return mp.Current.GainOf(EffectKind.GearShift); };
+            Check(shift("manual") == 0 && shift("sequential") == 60 && shift("dualclutch") == 42 && shift("automatic") == 12 && shift("") == 60 && shift("ev") == 0, "Standard: 0, 100, 70, 20 %, EV aus, ohne Angabe 100 %");
+            mp.Settings.GearShiftManual = 50; mp.Settings.GearShiftSequential = 0;
+            Check(shift("manual") == 30 && shift("sequential") == 0 && shift("") == 60, "50 % halbiert, 0 % schaltet aus, ohne Angabe 100 %");
+            Check(shift("manual") == 30 && mp.Current.GainOf(EffectKind.RoadVibration) == 60 && mp.Current.ClassGainPercent == 60 && mp.Current.Gearbox == "manual", "Andere Effekte bleiben");
+            mp.Classes.First(x => x.Id == "track").SetOverride(EffectKind.GearShift, 80); mp.Settings.SetOverridden(EffectKind.GearShift, true); Check(shift("manual") == 40, "Override 80 % mal 50 % = 40 %");
+            fresh.Vehicle.Engine = "ev"; Check(shift("") == 0 && mp.Current.Gearbox == "ev", "Elektromotor ohne Angabe zählt als EV");
+            mp.Settings.GearShiftManual = 150; mp.Settings.GearShiftSequential = -5; Check(mp.Settings.GearShiftManual == 100 && mp.Settings.GearShiftSequential == 0, "Auf 0-100 begrenzt");
+            mp.Settings.GearShiftManual = 33.3; mp.Settings.GearShiftDualClutch = 55; mp.Settings.GearShiftAutomatic = 11; mp.Settings.AskForMissingData = false;
+            foreach (var x in new[] { EngineModel.Clone(mp.Settings), Newtonsoft.Json.JsonConvert.DeserializeObject<PluginSettings>(Newtonsoft.Json.JsonConvert.SerializeObject(mp.Settings)) })
+            {
+                Check(x.GearShiftManual == 33.3 && x.GearShiftSequential == 0 && x.GearShiftDualClutch == 55 && x.GearShiftAutomatic == 11 && !x.AskForMissingData, "Einstellungen überstehen Speichern und Kopie");
+            }
+            var before090 = Newtonsoft.Json.JsonConvert.DeserializeObject<PluginSettings>("{}"); Check(before090.AskForMissingData && before090.GearShiftManual == 0 && before090.GearShiftSequential == 100 && before090.GearShiftDualClutch == 70 && before090.GearShiftAutomatic == 20, "Alte Einstellungen: Nachfragen an, Standardwerte");
+            Check(Newtonsoft.Json.JsonConvert.DeserializeObject<SimVehicleList>("{\"DefaultCar\":{\"Engine\":\"i6\"}}").DefaultCar.Gearbox == "sequential", "Standardfahrzeug aus 0.8.2: Sequential");
+            var carJson = Newtonsoft.Json.JsonConvert.SerializeObject(new Vehicle { Id = "a", Gearbox = "sequential" }); Check(carJson.Contains("\"Gearbox\":\"sequential\"") && Newtonsoft.Json.JsonConvert.DeserializeObject<Vehicle>(carJson).Gearbox == "sequential" && Newtonsoft.Json.JsonConvert.DeserializeObject<Vehicle>("{\"Gearbox\":null}").Gearbox == "", "Gear Box in der Datei");
 
             Console.WriteLine("=== 7. Frequenzbereich ===");
             p.ResetFrequencyRange();
@@ -492,8 +533,8 @@ namespace LogicTest
             // Reihenfolge der Fahrzeugtabelle
             var cars = new List<Vehicle>
             {
-                new Vehicle { Id = "3", Name = "Zonda", CarClass = "race", Engine = "v12", MaxRpm = 900 },
-                new Vehicle { Id = "1", Name = "audi", CarClass = "road", Engine = "i5", MaxRpm = 7200 },
+                new Vehicle { Id = "3", Name = "Zonda", Gearbox = "sequential", CarClass = "race", Engine = "v12", MaxRpm = 900 },
+                new Vehicle { Id = "1", Name = "audi", Gearbox = "manual", CarClass = "road", Engine = "i5", MaxRpm = 7200 },
                 new Vehicle { Id = "2", Name = "BMW", CarClass = "race", Engine = "", MaxRpm = 7000 },
                 new Vehicle { Id = "4", Name = "Dacia", CarClass = "", Engine = "i5", MaxRpm = 7000 },
                 new Vehicle { Id = "5", Name = "Caterham", CarClass = "road", Engine = "i5", MaxRpm = 10000 }
@@ -507,6 +548,7 @@ namespace LogicTest
             sort.Click(VehicleColumn.MaxRpm); Check(order() == "Zonda BMW Dacia audi Caterham", "Max RPM als Zahl: " + order());
             sort.Click(VehicleColumn.Engine); sort.Click(VehicleColumn.Engine); Check(order() == "Zonda audi Caterham Dacia BMW", "Motor absteigend: " + order());
             sort.Click(VehicleColumn.Id); Check(order() == "audi BMW Zonda Dacia Caterham", "Nach ID: " + order());
+            sort.Click(VehicleColumn.Gearbox); sort.Click(VehicleColumn.Gearbox); Check(order() == "Zonda audi BMW Caterham Dacia", "Gear Box absteigend, ohne Angabe am Ende: " + order());
             p.DataEdited(DataPart.Settings);
             Console.WriteLine("=== 8. EV und Sonderfälle ===");
             v3.Engine = "ev"; v3.IdleRpm = 0; v3.MaxRpm = 18000; v3.CarClass = "formula";

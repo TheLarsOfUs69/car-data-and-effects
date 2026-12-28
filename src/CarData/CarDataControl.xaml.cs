@@ -102,6 +102,7 @@ namespace User.CarDataPlugin
         public ObservableCollection<Choice> EngineChoices { get; private set; }
         public ObservableCollection<Choice> ClassChoices { get; private set; }
         public ObservableCollection<Choice> LayoutChoices { get; private set; }
+        public ObservableCollection<Choice> GearboxChoices { get; private set; }
         public ObservableCollection<Choice> ManualChoices { get; private set; }
         public List<EffectRow> EffectRows { get; private set; }
         /// <summary>All properties exposed to SimHub, in the two columns of the tab "Current Data".</summary>
@@ -121,25 +122,26 @@ namespace User.CarDataPlugin
             ClassChoices = new ObservableCollection<Choice>();
             ManualChoices = new ObservableCollection<Choice>();
             LayoutChoices = new ObservableCollection<Choice>(EngineModel.Layouts.Select(x => new Choice { Id = x, Name = x }));
+            GearboxChoices = new ObservableCollection<Choice>(EngineModel.Gearboxes.Select(x => new Choice { Id = x, Name = EngineModel.GearboxName(x) }));
 
             EffectRows = new List<EffectRow>
             {
                 new EffectRow(EffectKind.EngineVibration, "Effect_Engine", new EffectRange("UI_Range_EngineHint", "UI_Range_ResetButton",
                     () => _plugin.Settings.FrequencyMinHz, x => _plugin.Settings.FrequencyMinHz = x,
-                    () => _plugin.Settings.FrequencyMaxHz, x => _plugin.Settings.FrequencyMaxHz = x, _plugin.ResetFrequencyRange)),
+                    () => _plugin.Settings.FrequencyMaxHz, x => _plugin.Settings.FrequencyMaxHz = x, _plugin.ResetFrequencyRange) { DefaultMin = EngineModel.DefaultMinHz, DefaultMax = EngineModel.DefaultMaxHz }),
                 new EffectRow(EffectKind.EngineStart, "Effect_Start", new EffectRange("UI_Range_StartHint", "UI_Range_ResetStartButton",
                     () => _plugin.Settings.EngineStartMinHz, x => _plugin.Settings.EngineStartMinHz = x,
-                    () => _plugin.Settings.EngineStartMaxHz, x => _plugin.Settings.EngineStartMaxHz = x, _plugin.ResetEngineStartRange)),
+                    () => _plugin.Settings.EngineStartMaxHz, x => _plugin.Settings.EngineStartMaxHz = x, _plugin.ResetEngineStartRange) { DefaultMin = EngineModel.DefaultStartMinHz, DefaultMax = EngineModel.DefaultStartMaxHz }),
                 new EffectRow(EffectKind.FuelPump, "Effect_Pump"),
                 new EffectRow(EffectKind.RoadVibration, "Effect_Road"),
                 new EffectRow(EffectKind.CurbRumble, "Effect_CurbRumble"),
-                new EffectRow(EffectKind.GearShift, "Effect_Gear")
+                new EffectRow(EffectKind.GearShift, "Effect_Gear") { Gearbox = new EffectGearbox(_plugin.Settings, () => _plugin.Current.Gearbox) }
             };
             foreach (var row in EffectRows) { row.Override = new EffectOverride(row.Kind, _plugin.Settings, _plugin.Classes); }
 
             PropertyGroupsLeft = new List<PropertyGroup>
             {
-                new PropertyGroup("UI_Status_ActiveCar", "ActiveCarId", "ActiveCarName", "ActiveEngineName", "ActiveClassId", "ActiveClassName", "ActiveClassGain", "ActiveSource"),
+                new PropertyGroup("UI_Status_ActiveCar", "ActiveCarId", "ActiveCarName", "ActiveEngineName", "ActiveGearbox", "ActiveClassId", "ActiveClassName", "ActiveClassGain", "ActiveSource"),
                 new PropertyGroup("UI_Sim_Label", "GameRunning", "GameCarId", "GameCarModel", "GameCarClass", "GameMaxRpm")
             };
             PropertyGroupsRight = new List<PropertyGroup>
@@ -698,7 +700,21 @@ namespace User.CarDataPlugin
             if (!string.Equals(vehicle.Engine ?? "", choice.Id ?? "", StringComparison.Ordinal))
             {
                 vehicle.Engine = choice.Id ?? "";
+                EngineModel.AdjustGearbox(vehicle, choice.Source as EnginePreset);
                 RebindSelection(combo, "Engine");
+            }
+        }
+
+        private void VehicleGearbox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var combo = sender as ComboBox;
+            var vehicle = combo != null ? combo.DataContext as Vehicle : null;
+            var choice = combo != null ? combo.SelectedItem as Choice : null;
+            if (vehicle == null || choice == null) { return; }
+            if (vehicle.Gearbox != choice.Id)
+            {
+                vehicle.Gearbox = choice.Id;
+                RebindSelection(combo, "Gearbox");
             }
         }
 
@@ -1014,6 +1030,7 @@ namespace User.CarDataPlugin
             SyncEngineChoices();
             SyncClassChoices();
             SyncVehicleChoices();
+            foreach (var x in GearboxChoices) { x.Name = EngineModel.GearboxName(x.Id); }
             RefreshSaveStatus();
             if (_effectStatusFactory != null) { EffectStatusText = _effectStatusFactory(); }
             RefreshLiveUi();
@@ -1085,6 +1102,7 @@ namespace User.CarDataPlugin
                 row.CanSetUp = state == EffectState.Missing || state == EffectState.Outdated;
                 row.IsSetUp = state != EffectState.Missing && state != EffectState.Unavailable;
                 if (row.Range != null) { row.Range.Refresh(row.Name); }
+                if (row.Gearbox != null) { row.Gearbox.Refresh(); }
                 row.Override.Refresh();
             }
         }
@@ -1160,6 +1178,7 @@ namespace User.CarDataPlugin
                 { "ActiveIsElectric", s.ActiveIsElectric },
                 { "ActiveIdleRpm", s.ActiveIdleRpm },
                 { "ActiveMaxRpm", s.ActiveMaxRpm },
+                { "ActiveGearbox", s.ActiveGearbox },
                 { "ActiveRoughness", s.ActiveRoughness },
                 { "ActiveGainIdle", s.ActiveGainIdle },
                 { "ActiveGainMaxRpm", s.ActiveGainMaxRpm },
@@ -1240,6 +1259,8 @@ namespace User.CarDataPlugin
         public string NameKey { get; }
         /// <summary>Adjustable frequency range, null for the other effects.</summary>
         public EffectRange Range { get; }
+        /// <summary>Gain of the gear shift for each gear box, null for the other effects.</summary>
+        public EffectGearbox Gearbox { get; set; }
         /// <summary>Own gain of this effect for each class.</summary>
         public EffectOverride Override { get; set; }
         public string Name { get { return _name; } set { Set(ref _name, value); } }
@@ -1282,6 +1303,9 @@ namespace User.CarDataPlugin
             _maxHz = getMax();
         }
 
+        /// <summary>Limits that apply if a field is left empty.</summary>
+        public double DefaultMin { get; set; }
+        public double DefaultMax { get; set; }
         // The settings may correct the input, so the field always gets the resulting value.
         public double MinHz { get { return _minHz; } set { _setMin(value); _minHz = _getMin(); Raise(); } }
         public double MaxHz { get { return _maxHz; } set { _setMax(value); _maxHz = _getMax(); Raise(); } }
@@ -1303,6 +1327,80 @@ namespace User.CarDataPlugin
                 : Loc.F("Status_RangeWarning", "effect", effectName,
                     "min", _minHz.ToString("0.#", CultureInfo.InvariantCulture), "max", _maxHz.ToString("0.#", CultureInfo.InvariantCulture));
         }
+    }
+
+    /// <summary>Gain of the gear shift: one field per gear box. The values belong to the settings of the plugin.</summary>
+    public sealed class EffectGearbox
+    {
+        private readonly Func<string> _getActive;
+
+        public EffectGearbox(PluginSettings settings, Func<string> getActive)
+        {
+            _getActive = getActive;
+            Fields = new List<GearboxField>
+            {
+                new GearboxField(EngineModel.GearboxManual, () => settings.GearShiftManual, x => settings.GearShiftManual = x),
+                new GearboxField(EngineModel.GearboxSequential, () => settings.GearShiftSequential, x => settings.GearShiftSequential = x),
+                new GearboxField(EngineModel.GearboxDualClutch, () => settings.GearShiftDualClutch, x => settings.GearShiftDualClutch = x),
+                new GearboxField(EngineModel.GearboxAutomatic, () => settings.GearShiftAutomatic, x => settings.GearShiftAutomatic = x),
+                new GearboxField(EngineModel.GearboxEv, null, null)
+            };
+            Refresh();
+        }
+
+        public List<GearboxField> Fields { get; }
+
+        /// <summary>Takes over changed settings, the active car and the language.</summary>
+        public void Refresh()
+        {
+            var active = _getActive();
+            foreach (var field in Fields) { field.Refresh(active); }
+        }
+    }
+
+    /// <summary>Gain of the gear shift for one gear box. Without a setter the effect is always off, as with an electric car.</summary>
+    public sealed class GearboxField : ObservableModel
+    {
+        private readonly Func<double> _get;
+        private readonly Action<double> _set;
+        private string _name = "";
+        private string _gainText = "";
+        private string _headTooltip = "";
+        private bool _isActive;
+
+        public GearboxField(string gearbox, Func<double> get, Action<double> set) { Gearbox = gearbox; _get = get; _set = set; }
+
+        public string Gearbox { get; }
+        public bool IsEditable { get { return _set != null; } }
+        public string Name { get { return _name; } private set { Set(ref _name, value); } }
+        /// <summary>Name, for the active gear box with the reason why it is highlighted.</summary>
+        public string HeadTooltip { get { return _headTooltip; } private set { Set(ref _headTooltip, value); } }
+        /// <summary>Gear box of the active car.</summary>
+        public bool IsActive { get { return _isActive; } private set { Set(ref _isActive, value); } }
+
+        /// <summary>Accepts comma and dot; invalid text is discarded.</summary>
+        public string GainText
+        {
+            get { return _gainText; }
+            set
+            {
+                double number;
+                if (IsEditable && NumberTextConverter.TryParse(value, out number)) { _set(number); }
+                RefreshGain();
+                // Always, so that a corrected or discarded input does not remain in the field.
+                Raise();
+            }
+        }
+
+        public void Refresh(string active)
+        {
+            Name = EngineModel.GearboxName(Gearbox);
+            IsActive = Gearbox == active;
+            HeadTooltip = IsActive ? Name + Environment.NewLine + Loc.T("UI_Gearbox_Active_Tooltip") : Name;
+            RefreshGain();
+        }
+
+        private void RefreshGain() { Set(ref _gainText, IsEditable ? NumberTextConverter.Format(_get()) : Loc.T("UI_Gearbox_Off"), nameof(GainText)); }
     }
 
     /// <summary>Class gain override of an effect: the switch and one field per class. The values belong to the settings and the classes.</summary>

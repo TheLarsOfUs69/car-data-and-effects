@@ -38,22 +38,32 @@
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE804;" FontSize="18" Foreground="{DynamicResource AccentColorBrush}" Margin="0,1,11,0" />
                 <TextBlock Text="Car Data &amp; Effects" FontSize="17" FontWeight="SemiBold" />
             </StackPanel>
-            <TextBlock Text="{loc:Loc Popup_NewCar}" Style="{StaticResource PopupLabel}" Margin="1,16,0,2" />
-            <TextBlock x:Name="CarText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock Text="{loc:Loc UI_Col_EnginePreset}" Style="{StaticResource PopupLabel}" Margin="1,14,0,3" />
-            <ComboBox x:Name="EngineCombo" DisplayMemberPath="Name" MaxDropDownHeight="240" Cursor="Arrow" />
-            <TextBlock Text="{loc:Loc UI_Vehicles_Col_Class}" Style="{StaticResource PopupLabel}" Margin="1,10,0,3" />
-            <ComboBox x:Name="ClassCombo" DisplayMemberPath="Name" MaxDropDownHeight="240" Cursor="Arrow" />
+            <!-- Only the fields that are needed are visible: all for a new car, otherwise the missing ones -->
+            <TextBlock x:Name="ReasonText" Style="{StaticResource PopupLabel}" Margin="1,16,0,2" />
+            <TextBlock x:Name="CarText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" />
+            <StackPanel x:Name="EnginePanel" Margin="0,10,0,0">
+                <TextBlock Text="{loc:Loc UI_Col_EnginePreset}" Style="{StaticResource PopupLabel}" Margin="1,0,0,3" />
+                <ComboBox x:Name="EngineCombo" FocusVisualStyle="{x:Null}" DisplayMemberPath="Name" MaxDropDownHeight="240" Cursor="Arrow" SelectionChanged="Engine_SelectionChanged" />
+            </StackPanel>
+            <StackPanel x:Name="ClassPanel" Margin="0,10,0,0">
+                <TextBlock Text="{loc:Loc UI_Vehicles_Col_Class}" Style="{StaticResource PopupLabel}" Margin="1,0,0,3" />
+                <ComboBox x:Name="ClassCombo" FocusVisualStyle="{x:Null}" DisplayMemberPath="Name" MaxDropDownHeight="240" Cursor="Arrow" SelectionChanged="Selection_Changed" />
+            </StackPanel>
+            <StackPanel x:Name="GearboxPanel" Margin="0,10,0,0">
+                <TextBlock Text="{loc:Loc UI_Vehicles_Col_Gearbox}" Style="{StaticResource PopupLabel}" Margin="1,0,0,3" />
+                <ComboBox x:Name="GearboxCombo" FocusVisualStyle="{x:Null}" DisplayMemberPath="Name" MaxDropDownHeight="240" Cursor="Arrow" SelectionChanged="Selection_Changed" />
+                <TextBlock Text="{loc:Loc UI_Gearbox_Hint}" Style="{StaticResource PopupLabel}" TextWrapping="Wrap" Margin="1,6,0,0" />
+            </StackPanel>
             <!-- Detected values: the dot is green if the value is plausible, otherwise red -->
-            <UniformGrid Rows="1" Margin="0,16,0,0">
-                <StackPanel>
+            <UniformGrid x:Name="RpmPanel" Rows="1" Margin="0,16,0,0">
+                <StackPanel x:Name="MaxRpmPanel">
                     <TextBlock Text="{loc:Loc Popup_MaxRpm}" Style="{StaticResource PopupLabel}" />
                     <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                         <Ellipse x:Name="MaxRpmDot" Width="9" Height="9" Margin="0,1,7,0" />
                         <TextBlock x:Name="MaxRpmText" FontWeight="SemiBold" />
                     </StackPanel>
                 </StackPanel>
-                <StackPanel>
+                <StackPanel x:Name="IdleRpmPanel">
                     <TextBlock Text="{loc:Loc Popup_IdleRpm}" Style="{StaticResource PopupLabel}" />
                     <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
                         <Ellipse x:Name="IdleRpmDot" Width="9" Height="9" Margin="0,1,7,0" />
@@ -66,7 +76,7 @@
                     <Button x:Name="OkButton" Style="{StaticResource Accent}" Content="{loc:Loc Common_Ok}" MinWidth="96" Margin="0,0,8,0" Click="Ok_Click" />
                     <Button x:Name="CancelButton" Content="{loc:Loc Common_Cancel}" MinWidth="96" Click="Cancel_Click" />
                 </StackPanel>
-                <TextBlock Text="{loc:Loc Popup_Hint}" TextWrapping="Wrap" Opacity="0.75" VerticalAlignment="Center" Margin="0,0,14,0" FontSize="12.5" />
+                <TextBlock x:Name="HintText" Text="{loc:Loc Popup_Hint}" TextWrapping="Wrap" Opacity="0.75" VerticalAlignment="Center" Margin="0,0,14,0" FontSize="12.5" />
             </DockPanel>
         </StackPanel>
     </Grid>

@@ -330,6 +330,7 @@ namespace User.CarDataPlugin
             this.AttachDelegate("ActiveIsElectric", () => _active.IsElectric);
             this.AttachDelegate("ActiveIdleRpm", () => _active.IdleRpm);
             this.AttachDelegate("ActiveMaxRpm", () => _active.MaxRpm);
+            this.AttachDelegate("ActiveGearbox", () => _active.Gearbox);
             this.AttachDelegate("ActiveRoughness", () => _active.Roughness);
             this.AttachDelegate("ActiveGainIdle", () => _active.GainIdle);
             this.AttachDelegate("ActiveGainMaxRpm", () => _active.GainMaxRpm);
@@ -518,6 +519,11 @@ namespace User.CarDataPlugin
             _settings.SetFrequencyRange(loadedSettings.FrequencyMinHz, loadedSettings.FrequencyMaxHz);
             _settings.SetEngineStartRange(loadedSettings.EngineStartMinHz, loadedSettings.EngineStartMaxHz);
             _settings.SetupExpanded = loadedSettings.SetupExpanded;
+            _settings.AskForMissingData = loadedSettings.AskForMissingData;
+            _settings.GearShiftManual = loadedSettings.GearShiftManual;
+            _settings.GearShiftSequential = loadedSettings.GearShiftSequential;
+            _settings.GearShiftDualClutch = loadedSettings.GearShiftDualClutch;
+            _settings.GearShiftAutomatic = loadedSettings.GearShiftAutomatic;
             _settings.OverriddenEffects = loadedSettings.OverriddenEffects;
 
             var engineStore = ReadStore<EngineStore>(StoreEngines);
@@ -558,6 +564,12 @@ namespace User.CarDataPlugin
                 {
                     var byName = _classes.FirstOrDefault(c => EngineModel.SameKey(c.Name, v.CarClass));
                     if (byName != null) { v.CarClass = byName.Id ?? ""; }
+                }
+                // Lists of earlier versions have no gear box; for an electric car it is clear. The default car starts with another one.
+                if ((v.Gearbox.Length == 0 || v.IsDefault) && v.Gearbox != EngineModel.GearboxEv && EngineModel.IsElectric(FindEngineLocked(v.Engine)))
+                {
+                    v.Gearbox = EngineModel.GearboxEv;
+                    _dirtyParts |= DataPart.Vehicles;
                 }
             }
 
@@ -758,8 +770,10 @@ namespace User.CarDataPlugin
                 GainIdle = engine.GainIdle,
                 GainMaxRpm = engine.GainMaxRpm,
                 GainLoad = electric ? 0 : engine.GainLoad,
-                GainOverrun = electric ? 0 : engine.GainOverrun
+                GainOverrun = electric ? 0 : engine.GainOverrun,
+                Gearbox = vehicle.Gearbox.Length > 0 ? vehicle.Gearbox : electric ? EngineModel.GearboxEv : ""
             };
+            d.GearShiftGainPercent = _settings.GetGearShiftGain(d.Gearbox);
 
             // The override of an effect only applies to classes with their own value.
             foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind)))
@@ -800,19 +814,65 @@ namespace User.CarDataPlugin
             }
 
             // 2. Detect the sim car automatically (only while a game is running)
-            if (_gameRunning && (_liveCarId.Length > 0 || _liveCarModel.Length > 0))
-            {
-                var liveId = _liveCarId.Trim();
-                var liveModel = _liveCarModel.Trim();
-                if (liveId.Length > 0) { vehicle = FindVehicleLocked(liveId); }
-                if (vehicle == null && liveModel.Length > 0) { vehicle = FindVehicleLocked(liveModel); }
-                if (vehicle == null) { vehicle = MatchLiveVehicleLocked(liveId, liveModel); }
-                if (vehicle != null) { source = Loc.T("Source_GameDetected"); return; }
-            }
+            vehicle = DetectVehicleLocked();
+            if (vehicle != null) { source = Loc.T("Source_GameDetected"); return; }
 
             // 3. Default car of the simulation
             vehicle = _activeList.DefaultCar;
             source = Loc.T("Source_DefaultCar");
+        }
+
+        /// <summary>Vehicle of the current sim car, null if it is not in the list or no game is running.</summary>
+        private Vehicle DetectVehicleLocked()
+        {
+            var liveId = _liveCarId.Trim();
+            var liveModel = _liveCarModel.Trim();
+            if (!_gameRunning || (liveId.Length == 0 && liveModel.Length == 0)) { return null; }
+            return FindVehicleLocked(liveId) ?? FindVehicleLocked(liveModel) ?? MatchLiveVehicleLocked(liveId, liveModel);
+        }
+
+        /// <summary>
+        /// Data of the vehicle that is missing. An electric car needs neither idle nor gear box. An engine or class is only missing if there is one to choose.
+        /// </summary>
+        private MissingData GetMissingLocked(Vehicle vehicle)
+        {
+            var missing = MissingData.None;
+            var engine = FindEngineLocked(vehicle.Engine);
+            var electric = EngineModel.IsElectric(engine);
+            if (engine == null && _engines.Count > 0) { missing |= MissingData.Engine; }
+            if (!electric && vehicle.Gearbox.Length == 0) { missing |= MissingData.Gearbox; }
+            if (_classes.Count > 0 && FindClassLocked(vehicle.CarClass) == null) { missing |= MissingData.Class; }
+            if (!EngineModel.IsPlausibleLiveMaxRpm(vehicle.MaxRpm)) { missing |= MissingData.MaxRpm; }
+            if (!electric && vehicle.IdleRpm <= 0) { missing |= MissingData.IdleRpm; }
+            return missing;
+        }
+
+        /// <summary>
+        /// Adds missing data: the selections of the popup and the current RPM values of the sim. Existing data is never changed.
+        /// RPM values that are not plausible stay missing. Returns what is still missing.
+        /// </summary>
+        private MissingData CompleteVehicleLocked(Vehicle vehicle, string engineId, string classId, string gearbox)
+        {
+            var missing = GetMissingLocked(vehicle);
+            var engine = FindEngineLocked(vehicle.Engine);
+            if (engine == null)
+            {
+                engine = FindEngineLocked(engineId);
+                if (engine != null)
+                {
+                    vehicle.Engine = engine.Id ?? "";
+                    EngineModel.AdjustGearbox(vehicle, engine);
+                }
+            }
+            if (vehicle.Gearbox.Length == 0) { vehicle.Gearbox = EngineModel.IsElectric(engine) ? EngineModel.GearboxEv : gearbox; }
+            if ((missing & MissingData.Class) != 0)
+            {
+                var cls = FindClassLocked(classId);
+                if (cls != null) { vehicle.CarClass = cls.Id ?? ""; }
+            }
+            if ((missing & MissingData.MaxRpm) != 0 && EngineModel.IsPlausibleLiveMaxRpm(_liveMaxRpm)) { vehicle.MaxRpm = (int)Math.Round(_liveMaxRpm); }
+            if ((missing & MissingData.IdleRpm) != 0) { vehicle.IdleRpm = EngineModel.ComputeIdleRpm(engine, _liveRpms, _liveMaxRpm, _engineStarted); }
+            return GetMissingLocked(vehicle);
         }
 
         private Vehicle FindVehicleLocked(string key)
@@ -1047,13 +1107,13 @@ namespace User.CarDataPlugin
         }
 
         /// <summary>
-        /// Adds the sim car confirmed in the popup to the active list (with the selected engine and class).
+        /// Adds the sim car confirmed in the popup to the active list (with the selected engine, class and gear box).
+        /// If it is already in the list, only its missing data is added.
         /// Saves immediately, even if the settings page is not open.
         /// </summary>
-        public NewCarAcceptResult AcceptNewCar(string popupKey, string engineId, string classId)
+        public NewCarAcceptResult AcceptNewCar(string popupKey, string engineId, string classId, string gearbox = "")
         {
-            Vehicle created;
-            var message = "";
+            NewCarAcceptResult result;
             lock (_sync)
             {
                 var carId = (_liveCarId ?? "").Trim();
@@ -1069,37 +1129,36 @@ namespace User.CarDataPlugin
                     return new NewCarAcceptResult { Status = NewCarAcceptStatus.CarChanged, Message = "The sim car has changed." };
                 }
 
-                var existing = MatchLiveVehicleLocked(carId, carModel);
-                if (existing != null)
+                var vehicle = DetectVehicleLocked();
+                if (vehicle != null && GetMissingLocked(vehicle) == MissingData.None)
                 {
                     return new NewCarAcceptResult
                     {
                         Status = NewCarAcceptStatus.AlreadyKnown,
-                        Vehicle = existing,
-                        Message = "The sim car already exists as \"" + DisplayName(existing.Name, existing.Id, "?") + "\" (ID: " + existing.Id + ")."
+                        Vehicle = vehicle,
+                        Message = "The sim car already exists as \"" + DisplayName(vehicle.Name, vehicle.Id, "?") + "\" (ID: " + vehicle.Id + ")."
                     };
                 }
 
-                var engine = FindEngineLocked(engineId);
-                var cls = FindClassLocked(classId);
-                var proposedId = carId.Length > 0 ? carId : carModel;
-                var proposedName = carModel.Length > 0 ? carModel : carId;
-                var maxRpm = _liveMaxRpm > 0 ? (int)Math.Round(EngineModel.Clamp(_liveMaxRpm, 0, EngineModel.MaxRpmLimit)) : 0;
-                created = new Vehicle
+                result = new NewCarAcceptResult { Status = vehicle != null ? NewCarAcceptStatus.Completed : NewCarAcceptStatus.Created };
+                if (vehicle == null)
                 {
-                    Id = EngineModel.MakeUniqueId(proposedId, _activeList.Vehicles.Select(x => x.Id).Concat(new[] { EngineModel.DefaultCarId })),
-                    Name = proposedName,
-                    Engine = engine != null ? (engine.Id ?? "") : "",
-                    IdleRpm = EngineModel.ComputeIdleRpm(engine, _liveRpms, _liveMaxRpm, _engineStarted),
-                    MaxRpm = maxRpm,
-                    CarClass = cls != null ? (cls.Id ?? "") : ""
-                };
-                _activeList.Vehicles.Add(created);
+                    var proposedId = carId.Length > 0 ? carId : carModel;
+                    vehicle = new Vehicle
+                    {
+                        Id = EngineModel.MakeUniqueId(proposedId, _activeList.Vehicles.Select(x => x.Id).Concat(new[] { EngineModel.DefaultCarId })),
+                        Name = carModel.Length > 0 ? carModel : carId
+                    };
+                }
+                result.Vehicle = vehicle;
+                result.Missing = CompleteVehicleLocked(vehicle, engineId, classId, gearbox);
+                if (result.Status == NewCarAcceptStatus.Created) { _activeList.Vehicles.Add(vehicle); }
                 // IDs instead of names, as the names depend on the language.
-                message = "Car \"" + created.Name + "\" (ID: " + created.Id + ") added from the sim car (engine: "
-                    + (engine != null ? engine.Id : "default")
-                    + ", class: " + (cls != null ? cls.Id : "none")
-                    + ", idle: " + created.IdleRpm + " RPM).";
+                result.Message = "Car \"" + vehicle.Name + "\" (ID: " + vehicle.Id + ") " + (result.Status == NewCarAcceptStatus.Created ? "added from the sim car" : "completed")
+                    + " (engine: " + (vehicle.Engine.Length > 0 ? vehicle.Engine : "default")
+                    + ", class: " + (vehicle.CarClass.Length > 0 ? vehicle.CarClass : "none")
+                    + ", gear box: " + (vehicle.Gearbox.Length > 0 ? vehicle.Gearbox : "none")
+                    + ", idle: " + vehicle.IdleRpm + ", max: " + vehicle.MaxRpm + " RPM), still missing: " + result.Missing + ".";
             }
 
             DataEdited(DataPart.Vehicles);
@@ -1109,12 +1168,12 @@ namespace User.CarDataPlugin
             }
             catch (Exception ex)
             {
-                LogWarn("New car could not be saved immediately: " + ex.Message);
+                LogWarn("Car could not be saved immediately: " + ex.Message);
             }
-            return new NewCarAcceptResult { Status = NewCarAcceptStatus.Created, Vehicle = created, Message = message };
+            return result;
         }
 
-        /// <summary>Checks once per second whether the sim car has changed and manages the popup for unknown cars.</summary>
+        /// <summary>Checks once per second whether the sim car has changed and manages the popup for unknown cars and missing data.</summary>
         public void CheckForNewCar()
         {
             if (!_initialized) { return; }
@@ -1129,6 +1188,7 @@ namespace User.CarDataPlugin
                 var carModel = "";
                 var key = "";
                 var known = false;
+                var missing = MissingData.None;
                 lock (_sync)
                 {
                     gameRunning = _gameRunning;
@@ -1143,7 +1203,9 @@ namespace User.CarDataPlugin
                         if (carId.Length > 0 || carModel.Length > 0)
                         {
                             key = LiveCarKeyLocked(carId, carModel);
-                            known = MatchLiveVehicleLocked(carId, carModel) != null;
+                            var vehicle = DetectVehicleLocked();
+                            known = vehicle != null;
+                            missing = !known ? MissingData.All : AsksForLocked(vehicle) ? GetMissingLocked(vehicle) : MissingData.None;
                         }
                     }
                 }
@@ -1151,7 +1213,7 @@ namespace User.CarDataPlugin
                 var displayName = carModel.Length > 0 ? carModel : carId;
                 // Only show the popup once the ignition is on (DataCorePlugin.GameData.EngineIgnitionOn = 1)
                 // and the engine is running (DataCorePlugin.GameData.EngineStarted = 1).
-                var action = _promptTracker.Evaluate(key, known, gameRunning, ignitionOn, engineStarted);
+                var action = _promptTracker.Evaluate(key, missing == MissingData.None, gameRunning, ignitionOn, engineStarted);
                 if (action == NewCarPromptAction.Close)
                 {
                     ClosePopupSilently();
@@ -1161,13 +1223,15 @@ namespace User.CarDataPlugin
                     ClosePopupSilently();
                     if (key.Length > 0)
                     {
-                        ShowPopup(new NewCarSnapshot { Key = key, CarId = carId, CarModel = carModel, DisplayName = displayName }, liveMaxRpm, liveRpms, engineStarted);
+                        ShowPopup(new NewCarSnapshot { Key = key, CarId = carId, CarModel = carModel, DisplayName = displayName }, !known, missing, liveMaxRpm, liveRpms, engineStarted);
                     }
                 }
                 else if (_popup != null && key.Length > 0 && EngineModel.SameKey(_popup.CarKey, key))
                 {
                     // Same car: update the model name (if provided late) and the detected RPM values.
+                    // The car may have been added or completed in the table meanwhile.
                     if (displayName.Length > 0) { _popup.UpdateCarName(displayName); }
+                    _popup.ShowFields(!known, missing);
                     _popup.UpdateLiveValues(liveMaxRpm, liveRpms, engineStarted);
                 }
             }
@@ -1175,6 +1239,15 @@ namespace User.CarDataPlugin
             {
                 LogErrorThrottled("Car detection: " + ex.Message);
             }
+        }
+
+        /// <summary>Missing data only matters if it is wanted and the car is the active one, i.e. no other car is selected manually.</summary>
+        private bool AsksForLocked(Vehicle vehicle)
+        {
+            Vehicle active;
+            string source;
+            SelectVehicleLocked(out active, out source);
+            return _settings.AskForMissingData && ReferenceEquals(active, vehicle);
         }
 
         private static string LiveCarKeyLocked(string carId, string carModel)
@@ -1201,7 +1274,7 @@ namespace User.CarDataPlugin
             }
         }
 
-        private void ShowPopup(NewCarSnapshot snap, double liveMaxRpm, double liveRpms, bool engineStarted)
+        private void ShowPopup(NewCarSnapshot snap, bool isNew, MissingData missing, double liveMaxRpm, double liveRpms, bool engineStarted)
         {
             var engines = new List<Choice>();
             var classes = new List<Choice>();
@@ -1217,7 +1290,7 @@ namespace User.CarDataPlugin
                 }
             }
 
-            var popup = new NewVehiclePopup(snap.Key, snap.DisplayName, engines, classes);
+            var popup = new NewVehiclePopup(snap.Key, snap.DisplayName, engines, classes, isNew, missing);
             popup.UpdateLiveValues(liveMaxRpm, liveRpms, engineStarted);
             popup.Accepted += Popup_Accepted;
             popup.Cancelled += Popup_Cancelled;
@@ -1225,14 +1298,14 @@ namespace User.CarDataPlugin
             try
             {
                 popup.Show();
-                LogInfo("Popup opened for unknown sim car: " + snap.DisplayName);
+                LogInfo(isNew ? "Popup opened for unknown sim car: " + snap.DisplayName : "Popup opened for missing data (" + missing + "): " + snap.DisplayName);
             }
             catch (Exception ex)
             {
                 // The popup cannot be shown (e.g. no UI): do not retry every second.
                 _promptTracker.OnDismissed(snap.Key);
                 ClosePopupSilently();
-                LogWarn("Popup for unknown sim car could not be opened: " + ex.Message);
+                LogWarn("Popup for the sim car could not be opened: " + ex.Message);
             }
         }
 
@@ -1253,7 +1326,7 @@ namespace User.CarDataPlugin
             NewCarAcceptResult result;
             try
             {
-                result = AcceptNewCar(popup.CarKey, popup.SelectedEngineId, popup.SelectedClassId);
+                result = AcceptNewCar(popup.CarKey, popup.SelectedEngineId, popup.SelectedClassId, popup.SelectedGearbox);
             }
             catch (Exception ex)
             {
@@ -1263,8 +1336,10 @@ namespace User.CarDataPlugin
                 return;
             }
 
-            if (result.Status == NewCarAcceptStatus.Created) { LogInfo(result.Message); }
-            _promptTracker.OnClosed(popup.CarKey);
+            if (result.Status == NewCarAcceptStatus.Created || result.Status == NewCarAcceptStatus.Completed) { LogInfo(result.Message); }
+            // Data that could not be determined is asked for again after a change of the car or in the next session, not immediately.
+            if (result.Missing != MissingData.None) { _promptTracker.OnDismissed(popup.CarKey); }
+            else { _promptTracker.OnClosed(popup.CarKey); }
             if (ReferenceEquals(_popup, popup)) { ClosePopupSilently(); }
             if (result.Status == NewCarAcceptStatus.CarChanged || result.Status == NewCarAcceptStatus.NotAvailable)
             {
@@ -1328,6 +1403,7 @@ namespace User.CarDataPlugin
                     ActiveClassGainPercent = d.ClassGainPercent,
                     ActiveIdleRpm = d.IdleRpm,
                     ActiveMaxRpm = d.MaxRpm,
+                    ActiveGearbox = d.Gearbox,
                     FrequencyMinHz = _settings.FrequencyMinHz,
                     FrequencyMaxHz = _settings.FrequencyMaxHz,
                     EngineStartMinHz = _settings.EngineStartMinHz,

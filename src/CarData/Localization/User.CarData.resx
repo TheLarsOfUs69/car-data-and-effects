@@ -201,7 +201,7 @@
   </data>
   <data name="UI_Vehicles_AssignmentHint" xml:space="preserve">
     <value>If a car has been selected manually, that car always applies. Otherwise the car of the running sim is detected by ID or name (case and special characters do not matter), or else the default car in the first row is used. Adjust it once for every simulation.
-A new, unknown car is detected automatically: a popup asks for the required data right in the sim.
+A new, unknown car is detected automatically: a popup asks for the required data right in the sim. If data of a car in the list is missing, the popup asks only for this data.
 
 If idle is 0, 11% of the maximum RPM is used automatically, or 0 for electric. If max RPM is 0, the value from the sim applies, otherwise 7000 RPM (electric 16000). If max RPM is not at least 100 RPM above idle, it is raised to idle + 1000 RPM.
 The highlighted row marks the car whose data is currently being used.</value>
@@ -228,13 +228,43 @@ The highlighted row marks the car whose data is currently being used.</value>
     <value>Idle</value>
   </data>
   <data name="UI_Vehicles_Col_Idle_Tooltip" xml:space="preserve">
-    <value>Idle speed in RPM. Set via the popup when the car is detected. If no value can be determined, 11% of the maximum RPM is set.</value>
+    <value>Idle speed in RPM. Set via the popup while the engine is idling. As long as it is 0, 11% of the maximum RPM applies (electric 0).</value>
   </data>
   <data name="UI_Vehicles_Col_MaxRpm" xml:space="preserve">
     <value>Max RPM</value>
   </data>
   <data name="UI_Vehicles_Col_MaxRpm_Tooltip" xml:space="preserve">
     <value>Maximum RPM, taken from GameData.MaxRpm. If no value can be determined, 7000 RPM (electric 16000 RPM).</value>
+  </data>
+  <data name="UI_Vehicles_Col_Gearbox" xml:space="preserve">
+    <value>Gear Box</value>
+  </data>
+  <data name="UI_Gearbox_Hint" xml:space="preserve">
+    <value>Choose the gear box of the car, not your shift settings or driving aids.</value>
+  </data>
+  <data name="Gearbox_manual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="Gearbox_sequential" xml:space="preserve">
+    <value>Sequential</value>
+  </data>
+  <data name="Gearbox_dualclutch" xml:space="preserve">
+    <value>Dual Clutch</value>
+  </data>
+  <data name="Gearbox_automatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="Gearbox_ev" xml:space="preserve">
+    <value>EV</value>
+  </data>
+  <data name="UI_Vehicles_Missing_Label" xml:space="preserve">
+    <value>Missing Data</value>
+  </data>
+  <data name="UI_Vehicles_Missing_Switch" xml:space="preserve">
+    <value>Ask via popup if data is missing</value>
+  </data>
+  <data name="UI_Vehicles_Missing_Tooltip" xml:space="preserve">
+    <value>If the detected car is already in the list but some of its data is missing, a popup asks for it as soon as the engine is running. Applies to all simulations. The popup for new cars always appears.</value>
   </data>
   <data name="UI_Vehicles_Col_Class" xml:space="preserve">
     <value>Car Class</value>
@@ -358,9 +388,21 @@ Changes take effect immediately and are saved automatically.</value>
     <value>Reset to 30–70 Hz</value>
   </data>
   <data name="UI_Effects_Hint" xml:space="preserve">
-    <value>Each button creates its effect in the current ShakeIt profile. All effects are placed in one group, each of them in a group of its own. The plugin sets the gain of these inner groups to the class gain of the active car or to the override of the effect.
+    <value>Each button creates its effect in the current ShakeIt profile. All effects are placed in one group, each of them in a group of its own. The plugin sets the gain of these inner groups to the class gain of the active car or to the override of the effect. For “Gear Shift”, it is multiplied by the gain of the gear box.
 
 Your own effects in the profile are never changed. Before every change, the plugin saves a copy of the profile.</value>
+  </data>
+  <data name="UI_Gearbox_Label" xml:space="preserve">
+    <value>Gain Per Gear Box</value>
+  </data>
+  <data name="UI_Gearbox_GainHint" xml:space="preserve">
+    <value>Sets how strong the gear shift is for each gear box (0–100%). The value is multiplied by the class gain or its override. 0% switches the effect off. Cars without a selected gear box count as 100%.</value>
+  </data>
+  <data name="UI_Gearbox_Active_Tooltip" xml:space="preserve">
+    <value>Gear box of the active car</value>
+  </data>
+  <data name="UI_Gearbox_Off" xml:space="preserve">
+    <value>off</value>
   </data>
   <data name="UI_Override_Label" xml:space="preserve">
     <value>Class Gain Override</value>
@@ -554,6 +596,9 @@ If the switch is off, the class gain applies. Your values are kept.</value>
   </data>
   <data name="Popup_NewCar" xml:space="preserve">
     <value>New Car</value>
+  </data>
+  <data name="Popup_MissingData" xml:space="preserve">
+    <value>Missing Data</value>
   </data>
   <data name="Popup_Hint" xml:space="preserve">
     <value>Let the engine idle, then click OK</value>

@@ -42,6 +42,10 @@ Longer explanations are behind the info symbol next to the heading of each secti
 **Number fields:** arrow up/down changes the value in steps of 1 (roughness 0.1) and applies it immediately; a held key keeps
 counting. Enter applies the input. For cylinders, the arrow keys stop at 1, as 0 means electric.
 
+**Empty fields:** a field that is left empty gets a value: 0 for idle, max RPM (both then count as missing) and the gains per gear box; the default for
+roughness, the gains of an engine and the frequency limits; the previous value for cylinders, class gain and ID; the ID for a name. An override follows its class
+again. An invalid input restores the previous value. A changed ID applies when the field is left or with Enter.
+
 ### Cars, Engine Presets, Car Classes
 
 **Cars:**
@@ -58,7 +62,9 @@ counting. Enter applies the input. For cylinders, the arrow keys stop at 1, as 0
 - **Default car** (per simulation): always the first row of the table, regardless of the sorting. It applies whenever no
   car is selected manually and the sim car was not detected. It starts with inline 6-cylinder, idle 900, max RPM 7000
   and class track and should be adjusted once per simulation. Its ID and name are fixed, and it cannot be removed.
-- Columns: car ID, car name, engine (drop-down list with the preset names), idle, max RPM, car class
+- **Missing data:** the switch next to the car selection (default on, for all simulations) determines whether the popup also asks for missing
+  data of cars in the list, see [Missing Data](#missing-data).
+- Columns: car ID, car name, engine (drop-down list with the preset names), idle, max RPM, gear box, car class
   (drop-down list), remove (trash icon, only while the mouse is over the row). A tint and a bar in the accent color mark the
   row of the active car; on the other two tabs they mark the engine preset and the class of that car.
 - **Sorting:** a click on a column header sorts the table in ascending order, another click in descending order. Cars
@@ -70,6 +76,9 @@ counting. Enter applies the input. For cylinders, the arrow keys stop at 1, as 0
 - Idle `0` = automatic (11% of the maximum RPM, 0 for electric). Max RPM `0` = game value from SimHub,
   otherwise 7000 RPM (electric 16000).
 - Engine preset and car class are assigned by ID or name.
+- **Gear box:** `Manual`, `Sequential`, `Dual Clutch`, `Automatic` or `EV`.
+  Choose the gear box of the car, not your shift settings or driving aids. Selecting an electric engine sets it to `EV`; changing back to
+  a combustion engine clears it. It affects the gain of the gear shift.
 
 **Engine presets:**
 
@@ -122,6 +131,9 @@ Engine presets and car classes are shared by all simulations, so renaming and de
 - **Class gain override:** switch in the row below every effect. If it is on, there is one field per car class with the gain of this
   effect (0-200%). Paler values have not been changed and follow the class gain; clearing a field makes it follow the class again. The
   class of the active car is bold. Cars without a class always use 50%. The values are kept while the switch is off.
+- **Gain per gear box:** in the row below gear shift, one field each (0-100%) for manual (default 0%), sequential (100%), dual clutch (70%) and automatic (20%). The class gain or its override
+  is multiplied by this value: with a class gain of 90%, 50% results in 45%, and 0% switches the effect off. For electric cars, the effect is always
+  off. Cars without a gear box count as 100%. The gear box of the active car is bold.
 - **Frequency range:** in the row below engine vibration (default 20–80 Hz) and engine start (default 30–70 Hz). Lower and upper
   limit are adjustable from 10 to 120 Hz with a distance of at least 2 Hz; inputs are clamped so that these rules always hold.
   A note appears outside the recommended shaker range of 20–80 Hz. The button next to the fields restores the default.
@@ -161,7 +173,7 @@ The engine is only required for opening: if it stalls, an open popup stays open 
 drive off electrically get the popup once the combustion engine starts. If a sim never reports `EngineStarted = 1` for an
 electric car, no popup appears; add the car manually in that case.
 
-A car that is listed without an engine counts as known. While the
+While the
 ignition is off, no popup is opened and an open popup closes; a dismissal via Cancel/ESC is kept (as with a short data
 dropout). The popup is a topmost window that also stays above the game and can only be closed via its buttons or ESC.
 It has no border and can be moved with the left mouse button by dragging the title, texts, background or edge
@@ -171,23 +183,23 @@ It has no border and can be moved with the left mouse button by dragging the tit
 2. **New Car:** the `CarModel`
 3. Selection of the engine preset (the first item is preselected)
 4. Selection of the car class (the first item is preselected)
-5. **Max RPM Detected:** live value from `DataCorePlugin.GameData.MaxRpm` (green dot if plausible,
+5. Selection of the gear box (not preselected; EV for an electric engine). **OK** is only possible after the selection.
+6. **Max RPM Detected:** live value from `DataCorePlugin.GameData.MaxRpm` (green dot if plausible,
    &gt; 500 RPM; red dot for 0 or an implausible value)
-6. **Idle RPM Detected:** live value from `DataCorePlugin.GameData.Rpms` (green dot if plausible:
+7. **Idle RPM Detected:** live value from `DataCorePlugin.GameData.Rpms` (green dot if plausible:
    at least 300 RPM and at most 40% of the maximum RPM, or 0 RPM while the engine is running, as with an electric car;
    red dot for 0 with the engine off or an implausible value)
-7. Hint **Let the engine idle, then click OK**
-8. Buttons **OK** and **Cancel**
+8. Hint **Let the engine idle, then click OK**
+9. Buttons **OK** and **Cancel**
 
 The two RPM values are updated every second while the popup is open (e.g. red with the engine off, green as soon as
 the engine is idling).
 
 - **OK** adds the car and saves it immediately: ID = `CarId` (otherwise `CarModel`, made unique if necessary),
-  name = `CarModel` (otherwise `CarId`), selected engine and class, max RPM = current game value (otherwise
+  name = `CarModel` (otherwise `CarId`), selected engine, class and gear box, max RPM = current game value (otherwise
   0 = automatic). Idle is taken from the current RPM value (`DataCorePlugin.GameData.Rpms`) if it is plausible
-  (at least 300 RPM and at most 40% of the maximum RPM). Without a plausible value (e.g. engine off), the suggested
-  automatic value is entered (11% of the maximum RPM, e.g. 770 RPM at 7000 RPM); 0 for an electric motor or if the
-  engine is running at 0 RPM (0 = automatic). The car
+  (at least 300 RPM and at most 40% of the maximum RPM). Without a plausible value (e.g. engine off), it stays 0 (automatic) and
+  counts as missing; 0 is correct for an electric motor. The car
   is active immediately. If there are no engines/classes, the respective selection stays empty (default engine or 50%).
 - **Cancel** or **ESC** closes the popup without adding anything. This car is not offered again until the car changes
   (or a new game session starts). If a drop-down list is open, ESC closes the list first. **Alt+F4** and any other
@@ -196,6 +208,18 @@ the engine is idling).
   first items preselected again). If the car becomes known or the game ends, it simply closes. If OK is clicked right
   after the car has changed, the old car is not added; instead the popup for the new car is shown immediately. An
   existing car is never added twice.
+
+### Missing Data
+
+If the detected car is in the list but some of its data is missing, the same popup opens under the same conditions, with the title **Missing Data** and
+only the missing fields. Nothing is preselected, and **OK** is only possible once everything has been selected. The hint to let the engine idle only
+appears if the idle speed is missing. Existing data is never changed.
+
+- Missing means: no (valid) engine, no (valid) class, no gear box, max RPM up to 500, idle 0. An electric car needs neither idle nor gear box.
+- It does not ask if the switch "Missing Data" is off or if another car is selected manually. The default car is never asked for.
+- An RPM value that is not plausible is not saved. After **OK** with such a value and after **Cancel**, the popup only comes back after a change of the car
+  or in the next session.
+- If the data is entered in the table while the popup is open, the field disappears from the popup, and the popup closes when nothing is missing.
 
 ## RPM Logic
 
@@ -224,7 +248,7 @@ These are only start values, everything can be changed in ShakeIt.
 
 - **Groups:** all effects are in the main group "Car Data & Effects", each of them in a group with its own name. SimHub multiplies the
   volume of an effect by the gains of all groups around it, so the plugin only has to set the gain of the inner group to the class
-  gain of the active car or to the override of the effect. It does so in all profiles and resets manual changes within a second.
+  gain of the active car or to the override of the effect, for gear shift multiplied by the gain of the gear box. It does so in all profiles and resets manual changes within a second.
 - The gain of the main group starts at 100% and is never changed by the plugin afterwards: use it as the overall volume.
 - The main group is created with the first effect, always at the top level of the profile. The plugin finds the groups and
   effects by their fixed IDs, so they can be renamed. A group that is moved stays where it is.
@@ -283,6 +307,7 @@ All properties are located under `CarData.*`:
 | `ActiveLayout` | layout `I`, `V`, `W`, `B` or `E` |
 | `ActiveIsElectric` | electric car yes/no |
 | `ActiveIdleRpm`, `ActiveMaxRpm` | computed RPM values (see [RPM Logic](#rpm-logic)) |
+| `ActiveGearbox` | gear box of the car: `manual`, `sequential`, `dualclutch`, `automatic`, `ev`, or empty if it is not set |
 | `ActiveRoughness` | final engine roughness: automatic value times factor (0 to at most 1.8) |
 | `ActiveGainIdle`, `ActiveGainMaxRpm` | strength at idle and at max RPM (0–100) from the engine preset |
 | `ActiveGainLoad`, `ActiveGainOverrun` | additional strength under load and on overrun (0–100), electric 0 |
@@ -305,10 +330,10 @@ Stored via `ReadCommonSettings` / `SaveCommonSettings` in `C:\Program Files (x86
 
 | File | Content |
 | --- | --- |
-| `CarData.Vehicles.<Simulation>.json`, e.g. `CarData.Vehicles.Assetto Corsa EVO.json` | `{"Simulation":"AssettoCorsaEVO","Name":"Assetto Corsa EVO","ManualVehicleId":"","DefaultCar":{"Id":"default-car","Name":"Default Car","Engine":"i6","IdleRpm":900,"MaxRpm":7000,"CarClass":"track"},"Vehicles":[{"Id":"…","Name":"…","Engine":"…","IdleRpm":700,"MaxRpm":7200,"CarClass":"…"}]}` |
+| `CarData.Vehicles.<Simulation>.json`, e.g. `CarData.Vehicles.Assetto Corsa EVO.json` | `{"Simulation":"AssettoCorsaEVO","Name":"Assetto Corsa EVO","ManualVehicleId":"","DefaultCar":{"Id":"default-car","Name":"Default Car","Engine":"i6","IdleRpm":900,"MaxRpm":7000,"Gearbox":"sequential","CarClass":"track"},"Vehicles":[{"Id":"…","Name":"…","Engine":"…","IdleRpm":700,"MaxRpm":7200,"Gearbox":"sequential","CarClass":"…"}]}` |
 | `CarData.Engines.json` | `{"Engines":[{"Id":"i6","Name":"…","Cylinders":6,"Layout":"I","Roughness":1.0,"GainIdle":25.0,"GainMaxRpm":80.0,"GainLoad":0.0,"GainOverrun":20.0}]}` |
 | `CarData.Classes.json` | `{"Classes":[{"Id":"road","Name":"Road","Gain":50,"GainOverrides":{"GearShift":80}}]}`, `GainOverrides` only if there are any |
-| `CarData.Settings.json` | `{"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0,"EngineStartMinHz":30.0,"EngineStartMaxHz":70.0,"SetupExpanded":true,"OverriddenEffects":["GearShift"]}` |
+| `CarData.Settings.json` | `{"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0,"EngineStartMinHz":30.0,"EngineStartMaxHz":70.0,"SetupExpanded":true,"AskForMissingData":true,"GearShiftManual":0.0,"GearShiftSequential":100.0,"GearShiftDualClutch":70.0,"GearShiftAutomatic":20.0,"OverriddenEffects":["GearShift"]}` |
 
 - `Simulation` is SimHub's code of the simulation and determines the assignment; `Name` is the readable name shown in the
   UI. The file name is derived from it when the list is created.
@@ -424,7 +449,7 @@ header of copied formulas. The changes of every version are listed in [CHANGELOG
 | `ShakeItEffects.cs` | sets up the effects in ShakeIt and controls the gain of their groups |
 | `CarDataControl.xaml(.cs)` | settings page, auto-save |
 | `Style\*` | look of the settings page and the popup, copied from the styleguide (see `AGENTS.md`) |
-| `NewVehiclePopup.xaml(.cs)` | topmost popup for newly detected, unknown sim cars |
+| `NewVehiclePopup.xaml(.cs)` | topmost popup for newly detected, unknown sim cars and for missing data |
 | `Templates\*.js` | ES5 formulas of the effects (`gain-formula.js` and `frequency-formula.js` belong to the engine vibration) |
 | `Resources\ev-icon.png` | plugin icon |
 

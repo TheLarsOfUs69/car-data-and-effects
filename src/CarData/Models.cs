@@ -66,6 +66,7 @@ namespace User.CarDataPlugin
         private string _engine = "";
         private int _idleRpm;
         private int _maxRpm;
+        private string _gearbox = "";
         private string _carClass = "";
         private bool _isActive;
 
@@ -74,6 +75,8 @@ namespace User.CarDataPlugin
         public string Engine { get { return _engine; } set { Set(ref _engine, value ?? ""); } }
         public int IdleRpm { get { return _idleRpm; } set { SetClamped(ref _idleRpm, (int)EngineModel.Clamp(Math.Round((double)value), 0, EngineModel.MaxRpmLimit), value); } }
         public int MaxRpm { get { return _maxRpm; } set { SetClamped(ref _maxRpm, (int)EngineModel.Clamp(Math.Round((double)value), 0, EngineModel.MaxRpmLimit), value); } }
+        /// <summary>One of <see cref="EngineModel.Gearboxes"/>, empty = not set yet.</summary>
+        public string Gearbox { get { return _gearbox; } set { Set(ref _gearbox, EngineModel.NormalizeGearbox(value)); } }
         public string CarClass { get { return _carClass; } set { Set(ref _carClass, value ?? ""); } }
 
         /// <summary>For the UI only: marks the currently active vehicle.</summary>
@@ -90,7 +93,7 @@ namespace User.CarDataPlugin
 
         public static Vehicle CreateDefaultCar()
         {
-            return new Vehicle { IsDefault = true, Id = EngineModel.DefaultCarId, Name = Loc.T("Default_CarName"), Engine = "i6", IdleRpm = 900, MaxRpm = 7000, CarClass = "track" };
+            return new Vehicle { IsDefault = true, Id = EngineModel.DefaultCarId, Name = Loc.T("Default_CarName"), Engine = "i6", IdleRpm = 900, MaxRpm = 7000, Gearbox = EngineModel.GearboxSequential, CarClass = "track" };
         }
     }
 
@@ -225,9 +228,13 @@ namespace User.CarDataPlugin
         [JsonIgnore]
         public bool IsCombustion { get { return _layout != "E"; } }
 
-        private double DefaultGainIdle { get { return IsCombustion ? EngineModel.DefaultGainIdle : EngineModel.DefaultGainIdleEv; } }
+        /// <summary>For the UI only: gain of the layout, also used if the field is left empty.</summary>
+        [JsonIgnore]
+        public double DefaultGainIdle { get { return IsCombustion ? EngineModel.DefaultGainIdle : EngineModel.DefaultGainIdleEv; } }
 
-        private double DefaultGainMaxRpm { get { return IsCombustion ? EngineModel.DefaultGainMaxRpm : EngineModel.DefaultGainMaxRpmEv; } }
+        /// <summary>Same as <see cref="DefaultGainIdle"/> for the gain at maximum RPM.</summary>
+        [JsonIgnore]
+        public double DefaultGainMaxRpm { get { return IsCombustion ? EngineModel.DefaultGainMaxRpm : EngineModel.DefaultGainMaxRpmEv; } }
 
         private void SetGain(ref double? field, double value, double defaultValue, [CallerMemberName] string propertyName = null)
         {
@@ -242,6 +249,8 @@ namespace User.CarDataPlugin
         private void RaiseLayoutDependents()
         {
             Raise(nameof(IsCombustion));
+            Raise(nameof(DefaultGainIdle));
+            Raise(nameof(DefaultGainMaxRpm));
             Raise(nameof(GainIdle));
             Raise(nameof(GainMaxRpm));
         }
@@ -430,10 +439,44 @@ namespace User.CarDataPlugin
         private double _engineStartMinHz = EngineModel.DefaultStartMinHz;
         private double _engineStartMaxHz = EngineModel.DefaultStartMaxHz;
         private bool _setupExpanded = true;
+        private bool _askForMissingData = true;
+        private double _gearShiftManual = 0;
+        private double _gearShiftSequential = 100;
+        private double _gearShiftDualClutch = 70;
+        private double _gearShiftAutomatic = 20;
         private bool _loading;
 
         /// <summary>Whether the card "Setup" is open; it stays as the user left it.</summary>
         public bool SetupExpanded { get { return _setupExpanded; } set { Set(ref _setupExpanded, value); } }
+
+        /// <summary>Whether the popup also asks for missing data of a car that is already in the list. New cars are always asked for.</summary>
+        public bool AskForMissingData { get { return _askForMissingData; } set { Set(ref _askForMissingData, value); } }
+
+        /// <summary>Gain of the gear shift in percent (0..100) for cars with a manual gear box, multiplied with the class gain or its override.</summary>
+        public double GearShiftManual { get { return _gearShiftManual; } set { SetClamped(ref _gearShiftManual, EngineModel.RoundGain(value), value); } }
+
+        /// <summary>Same as <see cref="GearShiftManual"/> for cars with a sequential gear box.</summary>
+        public double GearShiftSequential { get { return _gearShiftSequential; } set { SetClamped(ref _gearShiftSequential, EngineModel.RoundGain(value), value); } }
+
+        /// <summary>Same as <see cref="GearShiftManual"/> for cars with a dual-clutch gear box.</summary>
+        public double GearShiftDualClutch { get { return _gearShiftDualClutch; } set { SetClamped(ref _gearShiftDualClutch, EngineModel.RoundGain(value), value); } }
+
+        /// <summary>Same as <see cref="GearShiftManual"/> for cars with an automatic gear box.</summary>
+        public double GearShiftAutomatic { get { return _gearShiftAutomatic; } set { SetClamped(ref _gearShiftAutomatic, EngineModel.RoundGain(value), value); } }
+
+        /// <summary>Gain of the gear shift in percent for a gear box: electric cars have no gear shift, without a gear box it is not reduced.</summary>
+        public double GetGearShiftGain(string gearbox)
+        {
+            switch (gearbox)
+            {
+                case EngineModel.GearboxManual: return _gearShiftManual;
+                case EngineModel.GearboxSequential: return _gearShiftSequential;
+                case EngineModel.GearboxDualClutch: return _gearShiftDualClutch;
+                case EngineModel.GearboxAutomatic: return _gearShiftAutomatic;
+                case EngineModel.GearboxEv: return 0;
+                default: return 100;
+            }
+        }
 
         private List<string> _overriddenEffects = new List<string>();
 
@@ -540,7 +583,7 @@ namespace User.CarDataPlugin
         }
     }
 
-    public enum VehicleColumn { Id, Name, Engine, IdleRpm, MaxRpm, CarClass }
+    public enum VehicleColumn { Id, Name, Engine, IdleRpm, MaxRpm, Gearbox, CarClass }
 
     /// <summary>
     /// Order of the vehicle table. It only affects the display, not the stored list. The default car is always above.
@@ -559,7 +602,7 @@ namespace User.CarDataPlugin
 
         /// <summary>
         /// Compares two vehicles. Equal values are always ordered by name A-Z, regardless of the direction, and vehicles
-        /// without an engine or class are always last. The names are those shown in the drop-down lists.
+        /// without an engine, gear box or class are always last. The names are those shown in the drop-down lists.
         /// </summary>
         public int Compare(Vehicle a, Vehicle b, Func<Vehicle, string> engineName, Func<Vehicle, string> className)
         {
@@ -570,6 +613,7 @@ namespace User.CarDataPlugin
                 case VehicleColumn.Engine: result = EmptyLast(engineName(a), engineName(b)); break;
                 case VehicleColumn.IdleRpm: result = Direct(a.IdleRpm.CompareTo(b.IdleRpm)); break;
                 case VehicleColumn.MaxRpm: result = Direct(a.MaxRpm.CompareTo(b.MaxRpm)); break;
+                case VehicleColumn.Gearbox: result = EmptyLast(EngineModel.GearboxName(a.Gearbox), EngineModel.GearboxName(b.Gearbox)); break;
                 case VehicleColumn.CarClass: result = EmptyLast(className(a), className(b)); break;
                 default: result = Direct(Text(a.Name, b.Name)); break;
             }
@@ -623,6 +667,7 @@ namespace User.CarDataPlugin
         public double ActiveClassGainPercent { get; set; }
         public int ActiveIdleRpm { get; set; }
         public int ActiveMaxRpm { get; set; }
+        public string ActiveGearbox { get; set; } = "";
 
         public double FrequencyMinHz { get; set; }
         public double FrequencyMaxHz { get; set; }
@@ -656,11 +701,17 @@ namespace User.CarDataPlugin
         /// <summary>Own gains in percent of the effects whose override is switched on.</summary>
         public Dictionary<EffectKind, double> GainOverrides { get; } = new Dictionary<EffectKind, double>();
 
-        /// <summary>Gain of the effect in percent: its override, otherwise the class gain.</summary>
+        /// <summary>Gear box: manual, sequential, dualclutch, automatic, ev, or empty if the car has none yet.</summary>
+        public string Gearbox { get; set; } = "";
+        /// <summary>Gain of the gear shift in percent for this gear box.</summary>
+        public double GearShiftGainPercent { get; set; } = 100;
+
+        /// <summary>Gain of the effect in percent: its override, otherwise the class gain. The gear shift also depends on the gear box.</summary>
         public double GainOf(EffectKind kind)
         {
             double value;
-            return GainOverrides.TryGetValue(kind, out value) ? value : ClassGainPercent;
+            if (!GainOverrides.TryGetValue(kind, out value)) { value = ClassGainPercent; }
+            return kind == EffectKind.GearShift ? Math.Round(value * GearShiftGainPercent / 100, 2) : value;
         }
 
         public bool HasEnginePreset { get; set; }
@@ -683,9 +734,24 @@ namespace User.CarDataPlugin
         Open
     }
 
+    /// <summary>Data the popup has to ask for.</summary>
+    [Flags]
+    public enum MissingData
+    {
+        None = 0,
+        Engine = 1,
+        Gearbox = 2,
+        Class = 4,
+        MaxRpm = 8,
+        IdleRpm = 16,
+        All = Engine | Gearbox | Class | MaxRpm | IdleRpm
+    }
+
     public enum NewCarAcceptStatus
     {
         Created,
+        /// <summary>Missing data of a car in the list was added.</summary>
+        Completed,
         AlreadyKnown,
         CarChanged,
         NotAvailable
@@ -706,6 +772,8 @@ namespace User.CarDataPlugin
         public NewCarAcceptStatus Status { get; set; }
         public Vehicle Vehicle { get; set; }
         public string Message { get; set; } = "";
+        /// <summary>Data that could not be determined, e.g. the idle RPM because the engine was not idling.</summary>
+        public MissingData Missing { get; set; }
     }
 
     /// <summary>
@@ -721,7 +789,7 @@ namespace User.CarDataPlugin
         public bool HasPopup { get { return PopupKey.Length > 0; } }
 
         /// <summary>
-        /// currentKey = CarId (or CarModel if CarId is empty), isKnown = the vehicle is in the list.
+        /// currentKey = CarId (or CarModel if CarId is empty), isKnown = the vehicle is in the list and there is nothing to ask for.
         /// ignitionOn corresponds to DataCorePlugin.GameData.EngineIgnitionOn = 1: while the ignition is off,
         /// no popup is opened and an open one is closed; the dismissal of a car is kept.
         /// engineStarted corresponds to DataCorePlugin.GameData.EngineStarted = 1 and is only required for opening:
@@ -826,6 +894,9 @@ namespace User.CarDataPlugin
         public const double DefaultGainMaxRpmEv = 30;
         public const double DefaultGainLoad = 0;
         public const double DefaultGainOverrun = 20;
+        /// <summary>For the UI: applies if the field is left empty.</summary>
+        public static readonly string DefaultGainLoadText = DefaultGainLoad.ToString(CultureInfo.InvariantCulture);
+        public static readonly string DefaultGainOverrunText = DefaultGainOverrun.ToString(CultureInfo.InvariantCulture);
         public const double MinPlausibleMaxRpm = 500;
         public const double IdleMinPlausibleRpm = 300;
         public const double IdleMaxShare = 0.40;
@@ -852,22 +923,42 @@ namespace User.CarDataPlugin
         }
 
         /// <summary>
-        /// Idle RPM when adding the sim car: the current RPM value
-        /// (DataCorePlugin.GameData.Rpms) if plausible. Without a plausible value
-        /// (e.g. engine off), the automatic suggestion (11% of the maximum RPM) is used.
-        /// For electric vehicles, idle is always 0. An electric car detected by 0 RPM with the engine started
-        /// also gets 0 (= automatic), so that the value is still right if the electric preset is selected later.
+        /// Idle RPM taken from the sim car: the current RPM value (DataCorePlugin.GameData.Rpms) if plausible.
+        /// Otherwise (e.g. engine off) 0 = still missing; until then the automatic value applies (11% of the maximum RPM).
+        /// For electric vehicles, idle is always 0.
         /// </summary>
         public static int ComputeIdleRpm(EnginePreset selectedEngine, double liveRpms, double liveMaxRpm, bool engineStarted)
         {
             if (selectedEngine != null && IsElectric(selectedEngine)) { return 0; }
-            var max = IsPlausibleLiveMaxRpm(liveMaxRpm) ? liveMaxRpm : FallbackMaxRpmIce;
-            if (IsPlausibleLiveIdleRpm(liveRpms, liveMaxRpm, engineStarted))
-            {
-                return (int)Math.Round(Clamp(Math.Round(liveRpms), 0, MaxRpmLimit));
-            }
-            // Engine off or unrealistic value: use the suggested value (11% of max).
-            return (int)Math.Round(Clamp(Math.Round(max * IdleShare), 0, MaxRpmLimit));
+            return IsPlausibleLiveIdleRpm(liveRpms, liveMaxRpm, engineStarted) ? (int)Math.Round(Clamp(Math.Round(liveRpms), 0, MaxRpmLimit)) : 0;
+        }
+
+        // ---------- Gear box ----------
+
+        public const string GearboxManual = "manual";
+        public const string GearboxSequential = "sequential";
+        public const string GearboxDualClutch = "dualclutch";
+        public const string GearboxAutomatic = "automatic";
+        public const string GearboxEv = "ev";
+        public static readonly string[] Gearboxes = { GearboxManual, GearboxSequential, GearboxDualClutch, GearboxAutomatic, GearboxEv };
+
+        /// <summary>Returns one of <see cref="Gearboxes"/>, or empty for anything else.</summary>
+        public static string NormalizeGearbox(string gearbox)
+        {
+            return Gearboxes.FirstOrDefault(x => SameKey(x, gearbox)) ?? "";
+        }
+
+        /// <summary>Display name of the gear box, empty if there is none.</summary>
+        public static string GearboxName(string gearbox)
+        {
+            return string.IsNullOrEmpty(gearbox) ? "" : Loc.T("Gearbox_" + gearbox);
+        }
+
+        /// <summary>Adapts the gear box after the engine of the car has changed: an electric car always gets "ev", a combustion engine never keeps it.</summary>
+        public static void AdjustGearbox(Vehicle vehicle, EnginePreset engine)
+        {
+            if (IsElectric(engine)) { vehicle.Gearbox = GearboxEv; }
+            else if (vehicle.Gearbox == GearboxEv) { vehicle.Gearbox = ""; }
         }
 
         /// <summary>Display name of an engine preset: exactly the name from the table, or the ID if there is no name.</summary>
@@ -1067,7 +1158,7 @@ namespace User.CarDataPlugin
         public static Vehicle Clone(Vehicle v)
         {
             if (v == null) { return null; }
-            return new Vehicle { Id = v.Id, Name = v.Name, Engine = v.Engine, IdleRpm = v.IdleRpm, MaxRpm = v.MaxRpm, CarClass = v.CarClass };
+            return new Vehicle { Id = v.Id, Name = v.Name, Engine = v.Engine, IdleRpm = v.IdleRpm, MaxRpm = v.MaxRpm, Gearbox = v.Gearbox, CarClass = v.CarClass };
         }
 
         public static EnginePreset Clone(EnginePreset e)
@@ -1093,6 +1184,11 @@ namespace User.CarDataPlugin
             copy.SetFrequencyRange(s.FrequencyMinHz, s.FrequencyMaxHz);
             copy.SetEngineStartRange(s.EngineStartMinHz, s.EngineStartMaxHz);
             copy.SetupExpanded = s.SetupExpanded;
+            copy.AskForMissingData = s.AskForMissingData;
+            copy.GearShiftManual = s.GearShiftManual;
+            copy.GearShiftSequential = s.GearShiftSequential;
+            copy.GearShiftDualClutch = s.GearShiftDualClutch;
+            copy.GearShiftAutomatic = s.GearShiftAutomatic;
             copy.OverriddenEffects = s.OverriddenEffects;
             return copy;
         }
