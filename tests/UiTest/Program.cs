@@ -221,6 +221,19 @@ namespace UiTest
                 plugin.ActiveList.ManualVehicleId = ""; Pump();
                 unset(Equals(fieldOf(blankCar, control.EngineChoices).SelectedValue, keep[0]) && Equals(fieldOf(blankCar, control.ClassChoices).SelectedValue, keep[1]) && control.ActiveWarningText == "", "Felder folgen dem Fahrzeug wieder");
 
+                // Hauptschalter: Statuskarte ohne Werte, keine Hervorhebung, der Schalter bewegt sich nicht
+                var main0 = (CheckBox)control.FindName("EnabledSwitch");
+                Func<string> switchText = () => string.Join("/", FindVisualChildren<TextBlock>(main0).Where(t => t.IsVisible).Select(t => t.Text));
+                var switchX = main0.TranslatePoint(new Point(0, 0), control).X;
+                unset(main0.IsVisible && main0.IsChecked == true && switchText() == "Aktiv", "Hauptschalter an: " + switchText());
+                main0.IsChecked = false; Pump();
+                unset(!plugin.Settings.Enabled && switchText() == "Inaktiv" && main0.TranslatePoint(new Point(0, 0), control).X == switchX, "Hauptschalter aus, gleiche Stelle: " + switchText());
+                unset(new[] { control.ActiveCarText, control.ActiveEngineText, control.ActiveIdleText, control.ActiveMaxRpmText, control.ActiveClassText }.All(t => t == "–") && control.ActiveWarningText == "" && ActiveRows(control).Count == 0, "Aus: Striche statt Werten, keine Zeile hervorgehoben");
+                unset(control.PropertyGroupsLeft.Concat(control.PropertyGroupsRight).SelectMany(g => g.Items).All(r => r.Value == ""), "Aus: alle Properties leer");
+                Save(window, control, Path.Combine(outDir, "plugin-off.png"));
+                main0.IsChecked = true; Pump();
+                unset(plugin.Settings.Enabled && switchText() == "Aktiv" && control.ActiveCarText != "–" && ActiveRows(control).Count == 1, "Wieder an: " + control.ActiveCarText);
+
                 // Motor-Presets: Layout-Combo (inkl. EV-Kopplung) und Bindung
                 inner.SelectedIndex = 1;
                 Pump();
@@ -607,7 +620,7 @@ namespace UiTest
                 // Jede in CarData.cs angemeldete Property muss auf Seite 3 stehen und umgekehrt
                 var root = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
                 while (root != null && !File.Exists(Path.Combine(root.FullName, @"src\CarData\CarData.cs"))) { root = root.Parent; }
-                var attached = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root.FullName, @"src\CarData\CarData.cs")), "AttachDelegate\\(\"(\\w+)\"").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).OrderBy(n => n).ToList();
+                var attached = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root.FullName, @"src\CarData\CarData.cs")), "Provide\\(\"(\\w+)\"").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).OrderBy(n => n).ToList();
                 var propertyRows = control.PropertyGroupsLeft.Concat(control.PropertyGroupsRight).SelectMany(g => g.Items).ToList();
                 var shown = propertyRows.Select(r => r.Key).OrderBy(n => n).ToList();
                 sim(attached.Count == 27 && attached.SequenceEqual(shown), "Seite 3 zeigt alle " + attached.Count + " Properties, abweichend: " + string.Join(", ", attached.Except(shown).Concat(shown.Except(attached))));
@@ -1156,6 +1169,14 @@ namespace UiTest
             var popupIgn3 = OpenPopups().FirstOrDefault();
             check(popupIgn3 != null && popupIgn3.CarKey == "ign_car2", "Neues Auto nach Zündung an: Popup öffnet");
             if (popupIgn3 != null) { Click(PopupButton(popupIgn3, "Cancel")); Pump(); }
+
+            // Plugin aus: offenes Popup schließt sich, kein neues; nach dem Einschalten wird wieder gefragt
+            Action drive = () => { Update(plugin, MakeData(true, "off_car", "Plugin Aus", "", 7000, 800)); plugin.CheckForNewCar(); Pump(); };
+            drive(); check(OpenPopups().Count == 1, "Vor dem Ausschalten: Popup offen");
+            plugin.Settings.Enabled = false; plugin.DataEdited(DataPart.Settings); Pump(); check(OpenPopups().Count == 0, "Plugin aus: Popup geschlossen");
+            drive(); check(OpenPopups().Count == 0, "Plugin aus: kein neues Popup");
+            plugin.Settings.Enabled = true; plugin.DataEdited(DataPart.Settings); drive(); check(OpenPopups().Count == 1, "Plugin an: Popup kommt wieder");
+            foreach (var x in OpenPopups()) { Click(PopupButton(x, "Cancel")); } Pump();
 
             // Timer: Zündung aus -> kein Popup; Zündung an -> Timer öffnet von selbst
             var ignTimerPlugin = NewWatchPlugin(true);

@@ -516,6 +516,30 @@ namespace ShakeItTest
             ShakeItEffects.PrepareDelete(s, EffectKind.CurbRumble, _backups)();
             Check(plugin.GetShakeItStatus().Effects[EffectKind.GearShift] == EffectState.Ready, "Status über das Plugin");
 
+            // Hauptschalter: Hauptgruppen aller Profile aus und wieder an, von Hand ausgeschaltete bleiben aus
+            Func<ShakeItProfile, GroupContainer> mainOf = x => x.GetAllContainers(true).OfType<GroupContainer>().Single(g => g.ContainerId == ShakeItEffects.GroupId);
+            var third = new ShakeItProfile { Name = "Drittes", Settings = s }; s.Profiles.Add(third);
+            foreach (var x in new[] { other, third }) { x.EffectsContainers.Add(new GroupContainer { ContainerId = ShakeItEffects.GroupId, Description = "h", IsEnabled = x == other }); }
+            Action<bool> enable = on => { plugin.Settings.Enabled = on; plugin.DataEdited(DataPart.Settings); };
+            Check(new[] { s.CurrentProfile, other, third }.Select(x => x.ProfileId).Distinct().Count() == 3, "Profile haben eigene IDs");
+            enable(false);
+            Check(!FindGroup(s).IsEnabled && !mainOf(other).IsEnabled && !mainOf(third).IsEnabled && otherGroup.IsEnabled && Near(FindGroup(s).Gain, 100), "Plugin aus: Hauptgruppen aller Profile aus, sonst nichts geändert");
+            Check(plugin.GetShakeItStatus().Effects[EffectKind.GearShift] == EffectState.Off && Near(FindGroup(s, EffectKind.GearShift).Gain, 85), "Effekt stumm, Gain bleibt");
+            Check(plugin.SetUpEffect(EffectKind.CurbRumble) == EffectSetupResult.Created && !FindGroup(s).IsEnabled && State(s, EffectKind.CurbRumble) == EffectState.Off, "Anlegen geht weiter, bleibt aber stumm");
+            again = new CarDataPlugin { PluginManager = manager }; typeof(CarDataPlugin).GetMethod("LoadAllLocked", Any).Invoke(again, null);
+            Check(!again.Settings.Enabled && again.Settings.ProfilesAlreadyOff.SequenceEqual(new[] { third.ProfileId.ToString() }), "Schalter und Merkliste nach dem Neustart erhalten");
+            enable(true);
+            Check(FindGroup(s).IsEnabled && mainOf(other).IsEnabled && !mainOf(third).IsEnabled && plugin.Settings.ProfilesAlreadyOff == null, "Plugin an: Gruppen wieder an, von Hand ausgeschaltete bleibt aus");
+            Check(State(s, EffectKind.CurbRumble) == EffectState.Ready && Near(FindGroup(s, EffectKind.CurbRumble).Gain, 85), "Neuer Effekt läuft mit dem Klassen-Gain");
+            FindGroup(s).IsEnabled = false; plugin.DataEdited(DataPart.All); Check(!FindGroup(s).IsEnabled, "Plugin an: von Hand ausgeschaltete Gruppe bleibt aus"); FindGroup(s).IsEnabled = true;
+            // Hauptgruppe wird erst angelegt, während das Plugin aus ist
+            var kept = s.CurrentProfile.EffectsContainers.ToList(); s.CurrentProfile.EffectsContainers.Clear(); enable(false);
+            plugin.SetUpEffect(EffectKind.FuelPump); Check(!FindGroup(s).IsEnabled, "Neue Hauptgruppe ist gleich aus");
+            enable(true); Check(FindGroup(s).IsEnabled && State(s, EffectKind.FuelPump) == EffectState.Ready, "Neue Hauptgruppe geht mit dem Plugin an");
+            s.CurrentProfile.EffectsContainers.Clear(); foreach (var x in kept) { s.CurrentProfile.EffectsContainers.Add(x); }
+            ShakeItEffects.PrepareDelete(s, EffectKind.CurbRumble, _backups)(); s.Profiles.Remove(third); other.EffectsContainers.Remove(mainOf(other)); plugin.DataEdited(DataPart.All);
+            Directory.Delete(Path.Combine(plugin.GetStorageDirectory(), "CarData.ProfileBackups"), true);
+
             // Seite "Effects": Klick auf die Buttons
             Loc.Initialize(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Languages"));
             var control = new CarDataControl(plugin);

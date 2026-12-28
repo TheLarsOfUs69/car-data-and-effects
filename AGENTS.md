@@ -48,7 +48,7 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 - The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.10.0**. `src\CarData\Style` contains the unchanged copies of its
   `components` (only the namespace differs); own styles are in `CarDataControl.xaml`.
 - Check the pictures of the UI test after every change of the look: dark, light, narrow, English and German.
-- Deliberate deviations: no main switch in the status card, it shows the state of saving instead; the active simulation has no game controller in
+- Deliberate deviations: the main switch in the status card has the text "Enabled" or "Disabled" (German "Aktiv", "Inaktiv"); the active simulation has no game controller in
   the drop-down list, as the status card shows it.
 
 ## Fixed decisions
@@ -72,7 +72,9 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
   (fixed IDs, never change them); effects of the user are never moved or changed.
 - The gain scripts of engine start and fuel pump and both curb rumble scripts must calculate exactly like the originals in `tests\FormulaTest\reference`
   (exception: no fuel pump for the class ID `road`).
-- ShakeIt profiles are only changed after a click and after a backup. Automatic changes are only the gain of the inner groups and,
+- Main switch (`Settings.Enabled`): while it is off, no detection, no popup, empty properties, main groups off in all profiles (checked every second); create,
+  update, delete and editing still work. `ProfilesAlreadyOff` keeps the profiles whose group the user had switched off before; those stay off.
+- ShakeIt profiles are only changed after a click and after a backup. Automatic changes are only the gain of the inner groups, the main switch and,
   once per start and profile, the conversion of earlier versions (also after a backup): groups for the effects (up to 0.7.5), new names
   instead of the exact names of earlier versions (main group up to 0.7.4; "Curbs" up to 0.7.6: effect, group, channel group with its outputs).
 - Channel groups of new effects: `CDFX - <name of the effect>`. Existing effects keep theirs. A new group of road vibration and gear shift starts

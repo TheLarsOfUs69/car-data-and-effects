@@ -8,6 +8,20 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.10.0] - 2026-12-28
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- **Main switch** at the top right to enable or disable the plugin. While it is disabled, no cars are detected, no popup opens, all `CarData` properties
+  are empty, and the group "Car Data & Effects" is switched off in all ShakeIt profiles. Your data and the effects can still be edited. A group
+  that you had already switched off yourself in ShakeIt stays off afterwards.
+
+### Changed
+
+- The state of the automatic saving is no longer shown. Every change is still saved automatically; only errors are shown.
+
 ## [0.9.1] - 2026-12-28
 
 **ShakeIt formulas:** no change, nothing to update.

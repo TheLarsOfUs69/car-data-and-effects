@@ -67,7 +67,7 @@ namespace UiTest
             // From here on, nothing replaces the imitated state.
             ((DispatcherTimer)typeof(CarDataControl).GetField("_liveTimer", Hidden).GetValue(control)).Stop();
             ((DispatcherTimer)typeof(CarDataControl).GetField("_saveTimer", Hidden).GetValue(control)).Stop();
-            typeof(CarDataControl).GetMethod("SetSaveStatus", Hidden).Invoke(control, new object[] { new Func<string>(() => Loc.T("Status_AutoSaveActive")) });
+            typeof(CarDataControl).GetMethod("SetSaveError", Hidden).Invoke(control, new object[] { null });
             Action<string, string> set = (name, value) => typeof(CarDataControl).GetProperty(name).SetValue(control, value, null);
             set("ProfileText", "Assetto Corsa EVO"); set("GroupText", ShakeItEffects.GroupName); set("ProfileWarningText", "");
             foreach (var row in control.EffectRows)

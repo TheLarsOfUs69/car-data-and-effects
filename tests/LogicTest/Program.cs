@@ -84,7 +84,7 @@ namespace LogicTest
             Console.WriteLine("=== 0. Sprachen und Standardnamen ===");
             var embedded = (System.Collections.IDictionary)typeof(Loc).GetField("Embedded", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var en = (Dictionary<string, string>)embedded["en"]; var de = (Dictionary<string, string>)embedded["de-DE"];
-            Check(en.Count == 219 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
+            Check(en.Count == 215 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
             var oldWord = en.Where(x => x.Value.Replace("{vehicle}", "").IndexOf("vehicle", StringComparison.OrdinalIgnoreCase) >= 0).Select(x => x.Key).ToList();
             Check(oldWord.Count == 0, "Englische Texte sagen car statt vehicle: " + string.Join(", ", oldWord));
             Check(new[] { en, de }.All(x => x["Status_OtherSim"].Contains("{shown}") && x["Class_ChoiceName"].Contains("{gain}")), "Platzhalter unverändert");
@@ -255,6 +255,21 @@ namespace LogicTest
             Update(p, MakeData(false, "", "", "", "", 0));
             Check(!p.GetUiState().GameRunning && p.GetUiState().LiveCarId == "" && p.GetUiState().LiveCarModel == "", "Spiel beendet leert Live-Daten");
             Check(p.Current.VehicleId == "default-car" && p.Current.Source == "Standardfahrzeug", "Nach Spielende Default Car");
+
+            Console.WriteLine("=== 2b. Plugin aus und an ===");
+            Update(p, MakeData(true, "AssettoCorsaEVO", "vw_golf_gti", "VW Golf GTI", "Road", 6800));
+            var gated = (Func<object>)typeof(CarData).GetMethod("WhileEnabled", BindingFlags.Instance | BindingFlags.NonPublic).MakeGenericMethod(typeof(int)).Invoke(p, new object[] { new Func<int>(() => p.Current.MaxRpm) });
+            Check(p.Settings.Enabled && Equals(gated(), 6500), "Standard an, Property mit Wert");
+            p.Settings.Enabled = false; p.DataEdited(DataPart.Settings);
+            Check(gated() == null && p.Current.VehicleId == "" && !p.GetUiState().Enabled, "Aus: Property leer, kein aktives Fahrzeug");
+            Check(p.ActiveList.Vehicles.All(x => !x.IsActive) && !p.ActiveList.DefaultCar.IsActive && p.Engines.All(x => !x.IsActive) && p.Classes.All(x => !x.IsActive), "Aus: keine Zeile hervorgehoben");
+            Update(p, MakeData(true, "AssettoCorsaEVO", "bmw_m4_gt3", "BMW M4 GT3", "", 7000));
+            Check(p.Current.VehicleId == "" && p.GetUiState().LiveCarId == "" && !p.GetUiState().GameRunning, "Aus: Fahrzeug der Sim wird nicht erkannt");
+            v2.MaxRpm = 6600; p.DataEdited(DataPart.Vehicles); Check(v2.MaxRpm == 6600 && p.Current.VehicleId == "", "Aus: Daten bleiben bearbeitbar"); v2.MaxRpm = 6500;
+            p.Settings.Enabled = true; p.DataEdited(DataPart.Settings);
+            Update(p, MakeData(true, "AssettoCorsaEVO", "bmw_m4_gt3", "BMW M4 GT3", "", 7000));
+            Check(p.Current.VehicleId == "bmw_m4_gt3" && Equals(gated(), 7000), "Wieder an: Fahrzeug sofort erkannt");
+            Update(p, MakeData(false, "", "", "", "", 0));
 
             Console.WriteLine("=== 3. MaxRpm-Priorität (Fahrzeug > Spiel > Default Car > 7000) ===");
             // v1 (bmw): Fahrzeug-MaxRpm 7000, Fahrzeug-Idle 0 -> Leerlauf des Default Car

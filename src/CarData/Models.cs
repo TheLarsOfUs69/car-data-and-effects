@@ -438,6 +438,7 @@ namespace User.CarDataPlugin
         private double _frequencyMaxHz = EngineModel.DefaultMaxHz;
         private double _engineStartMinHz = EngineModel.DefaultStartMinHz;
         private double _engineStartMaxHz = EngineModel.DefaultStartMaxHz;
+        private bool _enabled = true;
         private bool _setupExpanded = true;
         private bool _askForMissingData = true;
         private double _gearShiftManual = 0;
@@ -445,6 +446,15 @@ namespace User.CarDataPlugin
         private double _gearShiftDualClutch = 70;
         private double _gearShiftAutomatic = 20;
         private bool _loading;
+
+        /// <summary>Main switch. While it is off, no car is detected, the properties are empty and the main groups in ShakeIt are off.</summary>
+        public bool Enabled { get { return _enabled; } set { Set(ref _enabled, value); } }
+
+        /// <summary>
+        /// Not null while the plugin has switched off the main groups in ShakeIt: IDs of the profiles whose group the user had switched off
+        /// before. They stay off when the plugin is enabled again.
+        /// </summary>
+        public List<string> ProfilesAlreadyOff { get; set; }
 
         /// <summary>Whether the card "Setup" is open; it stays as the user left it.</summary>
         public bool SetupExpanded { get { return _setupExpanded; } set { Set(ref _setupExpanded, value); } }
@@ -638,6 +648,8 @@ namespace User.CarDataPlugin
     /// <summary>Snapshot for the live display of the UI.</summary>
     public sealed class UiState
     {
+        /// <summary>See <see cref="PluginSettings.Enabled"/>.</summary>
+        public bool Enabled { get; set; }
         public bool GameRunning { get; set; }
         public string SimulationName { get; set; } = "";
         public string LiveCarId { get; set; } = "";

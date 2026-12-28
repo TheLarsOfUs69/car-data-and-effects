@@ -148,6 +148,24 @@ namespace User.CarDataPlugin
             }
         }
 
+        /// <summary>IDs of the profiles whose main group is switched off.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static List<string> GetProfilesWithGroupOff(ShakeItSettings settings)
+        {
+            return settings.Profiles.Where(x => { var group = FindGroup(x); return group != null && !group.IsEnabled; }).Select(x => x.ProfileId.ToString()).ToList();
+        }
+
+        /// <summary>Switches the main groups of all profiles on or off, except those of the given profiles.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void SwitchGroups(ShakeItSettings settings, bool enabled, ICollection<string> except)
+        {
+            foreach (var profile in settings.Profiles)
+            {
+                var group = FindGroup(profile);
+                if (group != null && group.IsEnabled != enabled && !except.Contains(profile.ProfileId.ToString())) { group.IsEnabled = enabled; }
+            }
+        }
+
         /// <summary>
         /// Converts the profile of an earlier version: old names (a name given by the user is kept), effects without a group
         /// of their own. Saves a copy of the profile before a change. Returns whether something has changed.

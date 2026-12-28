@@ -146,10 +146,26 @@
                                 IsEnabled="{Binding CanUpdate, Mode=OneWay}" Click="Update_Click" />
             </loc:Card.Extra>
             <loc:Card.Actions>
-                <Grid MaxWidth="520" Margin="16,0,0,0" ToolTip="{loc:Loc UI_Status_AutoSaveHint}">
-                    <TextBlock Text="{Binding SaveStatusText}" Style="{StaticResource Small}" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding SaveErrorText}" Style="{StaticResource Warn}" Margin="0" />
-                </Grid>
+                <!-- Main switch. Both texts are always there, one of them hidden, so that the switch never moves. -->
+                <CheckBox x:Name="EnabledSwitch" Style="{StaticResource Switch}" FontWeight="SemiBold" Margin="16,0,0,0" IsChecked="{Binding Plugin.Settings.Enabled, Mode=TwoWay}"
+                          ToolTip="{loc:Loc UI_Plugin_Tooltip}" AutomationProperties.Name="Car Data &amp; Effects">
+                    <Grid>
+                        <TextBlock Text="{loc:Loc UI_Plugin_Enabled}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers><DataTrigger Binding="{Binding Plugin.Settings.Enabled}" Value="False"><Setter Property="Visibility" Value="Hidden" /></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{loc:Loc UI_Plugin_Disabled}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers><DataTrigger Binding="{Binding Plugin.Settings.Enabled}" Value="True"><Setter Property="Visibility" Value="Hidden" /></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </CheckBox>
             </loc:Card.Actions>
             <StackPanel>
                 <Grid x:Name="StatusColumns">
@@ -193,6 +209,7 @@
                     </StackPanel>
                 </Grid>
                 <TextBlock Text="{Binding ActiveWarningText}" Style="{StaticResource Warn}" />
+                <TextBlock Text="{Binding SaveErrorText}" Style="{StaticResource Warn}" />
             </StackPanel>
         </loc:Card>
 

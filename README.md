@@ -47,7 +47,17 @@ The UI follows the SimHub language (see [Languages](#languages)) as well as its 
 
 The **status card** is visible on all tabs. It shows the simulation selected in SimHub (green dot = the sim is running; the
 tooltip shows the live state), the active car (the tooltip shows why it is active, e.g. "Sim car detected"), its engine, idle,
-max RPM and its class with the gain. On the right is the state of the automatic saving.
+max RPM and its class with the gain. If saving fails, the error is shown below.
+
+The **main switch** at the top right enables or disables the whole plugin; the state is saved. While it is disabled:
+
+- no car is detected and no popup opens; an open one is closed,
+- all `CarData.*` properties are empty,
+- the main group "Car Data & Effects" is switched off in all ShakeIt profiles, so its effects are silent. Effects can still be created, updated and deleted,
+- all data can still be edited and is saved.
+
+When the plugin is enabled again, everything is back immediately. Main groups that you had already switched off yourself in ShakeIt stay off. Enable the plugin before you
+remove it from SimHub, as otherwise the groups stay off.
 
 Longer explanations are behind the info symbol next to the heading of each section.
 
@@ -336,6 +346,8 @@ All properties are located under `CarData.*`:
 | `ActiveSource` | source in the display language, e.g. "Sim car detected", "Manually selected", "Default car" |
 | `GameRunning`, `GameCarId`, `GameCarModel`, `GameCarClass`, `GameMaxRpm` | live state of the game |
 
+While the plugin is disabled, all properties are empty (`null`).
+
 All values can be used directly in other effects and dashboards, e.g. `$prop('CarData.ActiveCylinders')`.
 To check them in the browser: `http://localhost:8888/api/GetProperty/CarData.ActiveCylinders`.
 
@@ -350,7 +362,7 @@ Stored via `ReadCommonSettings` / `SaveCommonSettings` in `C:\Program Files (x86
 | `CarData.Vehicles.<Simulation>.json`, e.g. `CarData.Vehicles.Assetto Corsa EVO.json` | `{"Simulation":"AssettoCorsaEVO","Name":"Assetto Corsa EVO","ManualVehicleId":"","DefaultCar":{"Id":"default-car","Name":"Default Car","Engine":"i6","IdleRpm":900,"MaxRpm":7000,"Gearbox":"sequential","CarClass":"track"},"Vehicles":[{"Id":"…","Name":"…","Engine":"…","IdleRpm":700,"MaxRpm":7200,"Gearbox":"sequential","CarClass":"…"}]}` |
 | `CarData.Engines.json` | `{"Engines":[{"Id":"i6","Name":"…","Cylinders":6,"Layout":"I","Roughness":1.0,"GainIdle":25.0,"GainMaxRpm":80.0,"GainLoad":0.0,"GainOverrun":20.0}]}` |
 | `CarData.Classes.json` | `{"Classes":[{"Id":"road","Name":"Road","Gain":50,"GainOverrides":{"GearShift":80}}]}`, `GainOverrides` only if there are any |
-| `CarData.Settings.json` | `{"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0,"EngineStartMinHz":30.0,"EngineStartMaxHz":70.0,"SetupExpanded":true,"AskForMissingData":true,"GearShiftManual":0.0,"GearShiftSequential":100.0,"GearShiftDualClutch":70.0,"GearShiftAutomatic":20.0,"OverriddenEffects":["GearShift"]}` |
+| `CarData.Settings.json` | `{"Enabled":true,"ProfilesAlreadyOff":null,"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0,"EngineStartMinHz":30.0,"EngineStartMaxHz":70.0,"SetupExpanded":true,"AskForMissingData":true,"GearShiftManual":0.0,"GearShiftSequential":100.0,"GearShiftDualClutch":70.0,"GearShiftAutomatic":20.0,"OverriddenEffects":["GearShift"]}` |
 
 - `Simulation` is SimHub's code of the simulation and determines the assignment; `Name` is the readable name shown in the
   UI. The file name is derived from it when the list is created.

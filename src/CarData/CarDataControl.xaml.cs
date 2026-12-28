@@ -57,11 +57,9 @@ namespace User.CarDataPlugin
         private string _profileWarningText = "";
         private string _groupText = "";
         private string _effectStatusText = "";
-        private string _saveStatusText = "";
         private string _saveErrorText = "";
 
         // Latest status messages as text factories so that they are rebuilt after a language change.
-        private Func<string> _saveStatusFactory;
         private Func<string> _saveErrorFactory;
         private Func<string> _effectStatusFactory;
 
@@ -114,8 +112,6 @@ namespace User.CarDataPlugin
             _plugin = plugin ?? throw new ArgumentNullException(nameof(plugin));
             _displayedList = _plugin.ActiveList;
 
-            _saveStatusFactory = () => Loc.T("Status_AutoSaveActive");
-            _saveStatusText = _saveStatusFactory();
 
             VehicleRows = new ObservableCollection<Vehicle>();
             EngineChoices = new ObservableCollection<Choice>();
@@ -182,8 +178,7 @@ namespace User.CarDataPlugin
         public string ProfileWarningText { get { return _profileWarningText; } private set { SetText(ref _profileWarningText, value); } }
         public string GroupText { get { return _groupText; } private set { SetText(ref _groupText, value); } }
         public string EffectStatusText { get { return _effectStatusText; } private set { SetText(ref _effectStatusText, value); } }
-        public string SaveStatusText { get { return _saveStatusText; } private set { SetText(ref _saveStatusText, value); } }
-        /// <summary>Failed saving, shown instead of the status in the accent color.</summary>
+        /// <summary>Failed saving, otherwise empty.</summary>
         public string SaveErrorText { get { return _saveErrorText; } private set { SetText(ref _saveErrorText, value); } }
 
         private bool SetText(ref string field, string value, [CallerMemberName] string propertyName = null)
@@ -201,23 +196,15 @@ namespace User.CarDataPlugin
             if (handler != null) { handler(this, new PropertyChangedEventArgs(propertyName)); }
         }
 
-        private void SetSaveStatus(Func<string> factory)
-        {
-            _saveStatusFactory = factory;
-            _saveErrorFactory = null;
-            RefreshSaveStatus();
-        }
-
+        /// <summary>Shows an error until something has been saved successfully (null).</summary>
         private void SetSaveError(Func<string> factory)
         {
-            _saveStatusFactory = null;
             _saveErrorFactory = factory;
-            RefreshSaveStatus();
+            RefreshSaveError();
         }
 
-        private void RefreshSaveStatus()
+        private void RefreshSaveError()
         {
-            SaveStatusText = _saveStatusFactory != null ? _saveStatusFactory() : "";
             SaveErrorText = _saveErrorFactory != null ? _saveErrorFactory() : "";
         }
 
@@ -559,8 +546,7 @@ namespace User.CarDataPlugin
             try
             {
                 _plugin.SaveParts(parts);
-                var time = DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture);
-                SetSaveStatus(() => Loc.F("Status_SavedAt", "time", time));
+                SetSaveError(null);
             }
             catch (Exception ex)
             {
@@ -837,7 +823,6 @@ namespace User.CarDataPlugin
                 try { _plugin.AddVehicle(_displayedList); }
                 finally { _appendNewVehicle = false; }
                 FlushSave();
-                SetSaveStatus(() => Loc.T("Status_VehicleAdded"));
             }
             catch (Exception ex)
             {
@@ -870,7 +855,6 @@ namespace User.CarDataPlugin
                 {
                     _pendingSave |= DataPart.Vehicles;
                     FlushSave();
-                    SetSaveStatus(() => Loc.T("Status_VehicleRemoved"));
                 }
             }
             catch (Exception ex)
@@ -888,7 +872,6 @@ namespace User.CarDataPlugin
             {
                 _plugin.AddEngine();
                 FlushSave();
-                SetSaveStatus(() => Loc.T("Status_EngineAdded"));
             }
             catch (Exception ex)
             {
@@ -924,7 +907,6 @@ namespace User.CarDataPlugin
                     // Vehicles of simulations that are not displayed may have changed as well.
                     _pendingSave |= DataPart.Vehicles;
                     FlushSave();
-                    SetSaveStatus(() => Loc.T("Status_EngineRemoved"));
                 }
             }
             catch (Exception ex)
@@ -942,7 +924,6 @@ namespace User.CarDataPlugin
             {
                 _plugin.AddClass();
                 FlushSave();
-                SetSaveStatus(() => Loc.T("Status_ClassAdded"));
             }
             catch (Exception ex)
             {
@@ -977,7 +958,6 @@ namespace User.CarDataPlugin
                 {
                     _pendingSave |= DataPart.Vehicles;
                     FlushSave();
-                    SetSaveStatus(() => Loc.T("Status_ClassRemoved"));
                 }
             }
             catch (Exception ex)
@@ -1015,7 +995,7 @@ namespace User.CarDataPlugin
             SyncClassChoices();
             SyncVehicleChoices();
             foreach (var x in GearboxChoices) { x.Name = EngineModel.GearboxName(x.Id); }
-            RefreshSaveStatus();
+            RefreshSaveError();
             if (_effectStatusFactory != null) { EffectStatusText = _effectStatusFactory(); }
             RefreshLiveUi();
         }
@@ -1087,7 +1067,7 @@ namespace User.CarDataPlugin
                 row.State = state;
                 row.ActionText = Loc.T(state == EffectState.Missing || state == EffectState.Unavailable ? "UI_Effects_Create" : "UI_Effects_Update");
                 row.Name = Loc.T(row.NameKey);
-                row.StateText = Loc.T("Effect_State_" + state);
+                row.StateText = Loc.T(state == EffectState.Off && !_plugin.Settings.Enabled ? "Effect_State_Disabled" : "Effect_State_" + state);
                 row.WarningText = s.Similar.Contains(row.Kind) ? Loc.T("Effects_Similar") : "";
                 row.CanSetUp = state == EffectState.Missing || state == EffectState.Outdated;
                 row.IsSetUp = state != EffectState.Missing && state != EffectState.Unavailable;
@@ -1112,7 +1092,11 @@ namespace User.CarDataPlugin
 
             // Sim car / live info
             string live;
-            if (!s.GameRunning)
+            if (!s.Enabled)
+            {
+                live = Loc.T("Status_PluginOff");
+            }
+            else if (!s.GameRunning)
             {
                 live = Loc.F("Live_NoGame", "sim", s.SimulationName.Length > 0 ? s.SimulationName : "SimHub");
             }
@@ -1133,7 +1117,7 @@ namespace User.CarDataPlugin
             LiveInfoText = live;
             SimulationText = s.SimulationName.Length > 0 ? s.SimulationName : "–";
             IsSimRunning = s.GameRunning;
-            OtherSimText = ReferenceEquals(_displayedList, _plugin.ActiveList)
+            OtherSimText = !s.Enabled || ReferenceEquals(_displayedList, _plugin.ActiveList)
                 ? "" : Loc.F("Status_OtherSim", "shown", _displayedList.Name, "active", s.SimulationName);
 
             // Active vehicle / engine / class
@@ -1150,6 +1134,13 @@ namespace User.CarDataPlugin
             ActiveMaxRpmText = s.ActiveMaxRpm.ToString("N0", inv);
 
             ActiveWarningText = s.HasOwnEngine ? "" : Loc.T("Status_WarnNoEngine");
+
+            if (!s.Enabled)
+            {
+                ActiveCarText = ActiveEngineText = ActiveClassText = ActiveIdleText = ActiveMaxRpmText = "–";
+                ActiveCarInfoText = live;
+                ActiveWarningText = "";
+            }
 
             RefreshEffects();
 
@@ -1187,7 +1178,7 @@ namespace User.CarDataPlugin
             foreach (var group in PropertyGroupsLeft.Concat(PropertyGroupsRight))
             {
                 group.Title = Loc.T(group.TitleKey);
-                foreach (var row in group.Items) { row.Value = Convert.ToString(values[row.Key], CultureInfo.InvariantCulture); }
+                foreach (var row in group.Items) { row.Value = s.Enabled ? Convert.ToString(values[row.Key], CultureInfo.InvariantCulture) : ""; }
             }
         }
 

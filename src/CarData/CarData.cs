@@ -185,7 +185,8 @@ namespace User.CarDataPlugin
             if (!_initialized) { return; }
             try
             {
-                var running = data != null && data.GameRunning;
+                // While the plugin is disabled, no car is detected.
+                var running = _settings.Enabled && data != null && data.GameRunning;
                 var carId = "";
                 var carModel = "";
                 var carClass = "";
@@ -322,42 +323,53 @@ namespace User.CarDataPlugin
 
         // ---------- Properties for SimHub / ShakeIt ----------
 
+        /// <summary>The value of a property; empty while the plugin is disabled.</summary>
+        private Func<object> WhileEnabled<T>(Func<T> value)
+        {
+            return () => _settings.Enabled ? (object)value() : null;
+        }
+
+        private void Provide<T>(string name, Func<T> value)
+        {
+            this.AttachDelegate(name, WhileEnabled(value));
+        }
+
         private void AttachProperties()
         {
             // Fully computed engine data: basis of the engine vibration formulas, free to use in other effects
-            this.AttachDelegate("ActiveCylinders", () => _active.Cylinders);
-            this.AttachDelegate("ActiveLayout", () => _active.Layout);
-            this.AttachDelegate("ActiveIsElectric", () => _active.IsElectric);
-            this.AttachDelegate("ActiveIdleRpm", () => _active.IdleRpm);
-            this.AttachDelegate("ActiveMaxRpm", () => _active.MaxRpm);
-            this.AttachDelegate("ActiveGearbox", () => _active.Gearbox);
-            this.AttachDelegate("ActiveRoughness", () => _active.Roughness);
-            this.AttachDelegate("ActiveGainIdle", () => _active.GainIdle);
-            this.AttachDelegate("ActiveGainMaxRpm", () => _active.GainMaxRpm);
-            this.AttachDelegate("ActiveGainLoad", () => _active.GainLoad);
-            this.AttachDelegate("ActiveGainOverrun", () => _active.GainOverrun);
-            this.AttachDelegate("ActiveClassGain", () => _active.ClassGain);
+            Provide("ActiveCylinders", () => _active.Cylinders);
+            Provide("ActiveLayout", () => _active.Layout);
+            Provide("ActiveIsElectric", () => _active.IsElectric);
+            Provide("ActiveIdleRpm", () => _active.IdleRpm);
+            Provide("ActiveMaxRpm", () => _active.MaxRpm);
+            Provide("ActiveGearbox", () => _active.Gearbox);
+            Provide("ActiveRoughness", () => _active.Roughness);
+            Provide("ActiveGainIdle", () => _active.GainIdle);
+            Provide("ActiveGainMaxRpm", () => _active.GainMaxRpm);
+            Provide("ActiveGainLoad", () => _active.GainLoad);
+            Provide("ActiveGainOverrun", () => _active.GainOverrun);
+            Provide("ActiveClassGain", () => _active.ClassGain);
 
             // Names and origin (for displays and dashboards)
-            this.AttachDelegate("ActiveCarId", () => _active.VehicleId);
-            this.AttachDelegate("ActiveCarName", () => _active.VehicleName);
-            this.AttachDelegate("ActiveEngineName", () => _active.EngineName);
-            this.AttachDelegate("ActiveClassId", () => _active.ClassId);
-            this.AttachDelegate("ActiveClassName", () => _active.ClassName);
-            this.AttachDelegate("ActiveSource", () => _active.Source);
+            Provide("ActiveCarId", () => _active.VehicleId);
+            Provide("ActiveCarName", () => _active.VehicleName);
+            Provide("ActiveEngineName", () => _active.EngineName);
+            Provide("ActiveClassId", () => _active.ClassId);
+            Provide("ActiveClassName", () => _active.ClassName);
+            Provide("ActiveSource", () => _active.Source);
 
             // Frequency ranges of engine vibration and engine start (tab "Effects")
-            this.AttachDelegate("FrequencyMinHz", () => _settings.FrequencyMinHz);
-            this.AttachDelegate("FrequencyMaxHz", () => _settings.FrequencyMaxHz);
-            this.AttachDelegate("EngineStartMinHz", () => _settings.EngineStartMinHz);
-            this.AttachDelegate("EngineStartMaxHz", () => _settings.EngineStartMaxHz);
+            Provide("FrequencyMinHz", () => _settings.FrequencyMinHz);
+            Provide("FrequencyMaxHz", () => _settings.FrequencyMaxHz);
+            Provide("EngineStartMinHz", () => _settings.EngineStartMinHz);
+            Provide("EngineStartMaxHz", () => _settings.EngineStartMaxHz);
 
             // Live information from the game
-            this.AttachDelegate("GameRunning", () => _gameRunning);
-            this.AttachDelegate("GameCarId", () => _liveCarId);
-            this.AttachDelegate("GameCarModel", () => _liveCarModel);
-            this.AttachDelegate("GameCarClass", () => _liveCarClass);
-            this.AttachDelegate("GameMaxRpm", () => _liveMaxRpm);
+            Provide("GameRunning", () => _gameRunning);
+            Provide("GameCarId", () => _liveCarId);
+            Provide("GameCarModel", () => _liveCarModel);
+            Provide("GameCarClass", () => _liveCarClass);
+            Provide("GameMaxRpm", () => _liveMaxRpm);
         }
 
         // ---------- Effects in ShakeIt ----------
@@ -379,6 +391,8 @@ namespace User.CarDataPlugin
             try
             {
                 var result = ShakeItEffects.Setup(ShakeItEffects.GetSettings(PluginManager), kind, _active.GainOf, ProfileBackupDirectory);
+                // A new main group stays silent while the plugin is disabled.
+                SwitchMainGroups();
                 LogInfo("Effect " + kind + " in ShakeIt: " + result);
                 return result;
             }
@@ -416,9 +430,46 @@ namespace User.CarDataPlugin
             try
             {
                 UpgradeProfiles();
-                ShakeItEffects.ApplyGains(ShakeItEffects.GetSettings(PluginManager), _active.GainOf);
+                if (_settings.Enabled) { ShakeItEffects.ApplyGains(ShakeItEffects.GetSettings(PluginManager), _active.GainOf); }
+                else { CloseDisabledPopup(); }
+                SwitchMainGroups();
             }
             catch (Exception ex) { LogErrorThrottled("Class gain in ShakeIt: " + ex.Message); }
+        }
+
+        /// <summary>
+        /// Switches the main groups in all ShakeIt profiles off while the plugin is disabled, and on again afterwards. Groups that the user had
+        /// already switched off stay off. If ShakeIt is not available, this is done later, also after a restart.
+        /// </summary>
+        private void SwitchMainGroups()
+        {
+            var settings = ShakeItEffects.GetSettings(PluginManager);
+            var enabled = _settings.Enabled;
+            if (settings == null || enabled && _settings.ProfilesAlreadyOff == null) { return; }
+
+            var changed = enabled || _settings.ProfilesAlreadyOff == null;
+            if (enabled)
+            {
+                ShakeItEffects.SwitchGroups(settings, true, _settings.ProfilesAlreadyOff);
+                _settings.ProfilesAlreadyOff = null;
+            }
+            else
+            {
+                if (_settings.ProfilesAlreadyOff == null) { _settings.ProfilesAlreadyOff = ShakeItEffects.GetProfilesWithGroupOff(settings); }
+                ShakeItEffects.SwitchGroups(settings, false, new string[0]);
+            }
+            if (!changed) { return; }
+            LogInfo("Main groups in ShakeIt switched " + (enabled ? "on" : "off"));
+            lock (_sync) { _dirtyParts |= DataPart.Settings; }
+            try { SaveParts(DataPart.Settings); }
+            catch (Exception ex) { LogWarn("Settings could not be saved: " + ex.Message); }
+        }
+
+        /// <summary>No popup while the plugin is disabled; after enabling it, the car is offered again.</summary>
+        private void CloseDisabledPopup()
+        {
+            ClosePopupSilently();
+            _promptTracker.Reset();
         }
 
         /// <summary>
@@ -518,6 +569,8 @@ namespace User.CarDataPlugin
             }
             _settings.SetFrequencyRange(loadedSettings.FrequencyMinHz, loadedSettings.FrequencyMaxHz);
             _settings.SetEngineStartRange(loadedSettings.EngineStartMinHz, loadedSettings.EngineStartMaxHz);
+            _settings.Enabled = loadedSettings.Enabled;
+            _settings.ProfilesAlreadyOff = loadedSettings.ProfilesAlreadyOff;
             _settings.SetupExpanded = loadedSettings.SetupExpanded;
             _settings.AskForMissingData = loadedSettings.AskForMissingData;
             _settings.GearShiftManual = loadedSettings.GearShiftManual;
@@ -743,6 +796,15 @@ namespace User.CarDataPlugin
 
         private void ResolveLocked()
         {
+            if (!_settings.Enabled)
+            {
+                foreach (var v in AllVehicles()) { v.IsActive = false; }
+                foreach (var e in _engines) { e.IsActive = false; }
+                foreach (var c in _classes) { c.IsActive = false; }
+                _active = new ActiveEngineData();
+                return;
+            }
+
             Vehicle vehicle;
             string source;
             SelectVehicleLocked(out vehicle, out source);
@@ -1218,6 +1280,7 @@ namespace User.CarDataPlugin
         public void CheckForNewCar()
         {
             if (!_initialized) { return; }
+            if (!_settings.Enabled) { CloseDisabledPopup(); return; }
             try
             {
                 var gameRunning = false;
@@ -1417,6 +1480,7 @@ namespace User.CarDataPlugin
             {
                 return new UiState
                 {
+                    Enabled = _settings.Enabled,
                     GameRunning = _gameRunning,
                     SimulationName = _activeList.Name,
                     LiveCarId = _liveCarId,

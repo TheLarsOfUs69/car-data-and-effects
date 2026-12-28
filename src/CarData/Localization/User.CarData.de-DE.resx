@@ -185,9 +185,6 @@
   <data name="UI_Sim_Label" xml:space="preserve">
     <value>Simulation</value>
   </data>
-  <data name="UI_Status_AutoSaveHint" xml:space="preserve">
-    <value>Jede Änderung wird automatisch gespeichert und wirkt sofort in den ShakeIt-Formeln.</value>
-  </data>
 
   <!-- Vehicles -->
   <data name="UI_Vehicles_AddButton" xml:space="preserve">
@@ -479,6 +476,21 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
   <data name="Effect_State_Ready" xml:space="preserve">
     <value>Eingerichtet.</value>
   </data>
+  <data name="UI_Plugin_Enabled" xml:space="preserve">
+    <value>Aktiv</value>
+  </data>
+  <data name="UI_Plugin_Disabled" xml:space="preserve">
+    <value>Inaktiv</value>
+  </data>
+  <data name="UI_Plugin_Tooltip" xml:space="preserve">
+    <value>Schaltet das Plugin ein oder aus. Solange es aus ist, werden keine Fahrzeuge erkannt, alle CarData-Properties sind leer, und die Gruppe „Car Data &amp; Effects“ ist in allen ShakeIt-Profilen ausgeschaltet. Deine Daten kannst du weiter bearbeiten.</value>
+  </data>
+  <data name="Status_PluginOff" xml:space="preserve">
+    <value>Das Plugin ist inaktiv, es werden keine Fahrzeuge erkannt.</value>
+  </data>
+  <data name="Effect_State_Disabled" xml:space="preserve">
+    <value>Eingerichtet, aber stumm, solange das Plugin inaktiv ist.</value>
+  </data>
   <data name="Effect_State_Off" xml:space="preserve">
     <value>Eingerichtet, aber in ShakeIt ausgeschaltet.</value>
   </data>
@@ -720,47 +732,23 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
   </data>
 
   <!-- Status and save messages -->
-  <data name="Status_AutoSaveActive" xml:space="preserve">
-    <value>Auto-Speichern aktiv</value>
-  </data>
-  <data name="Status_SavedAt" xml:space="preserve">
-    <value>Gespeichert um {time}</value>
-  </data>
   <data name="Status_SaveFailed" xml:space="preserve">
     <value>Speichern fehlgeschlagen: {error}</value>
-  </data>
-  <data name="Status_VehicleAdded" xml:space="preserve">
-    <value>Fahrzeug angelegt und gespeichert.</value>
   </data>
   <data name="Status_VehicleAddFailed" xml:space="preserve">
     <value>Fahrzeug konnte nicht angelegt werden: {error}</value>
   </data>
-  <data name="Status_VehicleRemoved" xml:space="preserve">
-    <value>Fahrzeug entfernt und gespeichert.</value>
-  </data>
   <data name="Status_VehicleRemoveFailed" xml:space="preserve">
     <value>Fahrzeug konnte nicht entfernt werden: {error}</value>
-  </data>
-  <data name="Status_EngineAdded" xml:space="preserve">
-    <value>Motor-Preset angelegt und gespeichert.</value>
   </data>
   <data name="Status_EngineAddFailed" xml:space="preserve">
     <value>Motor-Preset konnte nicht angelegt werden: {error}</value>
   </data>
-  <data name="Status_EngineRemoved" xml:space="preserve">
-    <value>Motor-Preset entfernt und gespeichert.</value>
-  </data>
   <data name="Status_EngineRemoveFailed" xml:space="preserve">
     <value>Motor-Preset konnte nicht entfernt werden: {error}</value>
   </data>
-  <data name="Status_ClassAdded" xml:space="preserve">
-    <value>Klasse angelegt und gespeichert.</value>
-  </data>
   <data name="Status_ClassAddFailed" xml:space="preserve">
     <value>Klasse konnte nicht angelegt werden: {error}</value>
-  </data>
-  <data name="Status_ClassRemoved" xml:space="preserve">
-    <value>Klasse entfernt und gespeichert.</value>
   </data>
   <data name="Status_ClassRemoveFailed" xml:space="preserve">
     <value>Klasse konnte nicht entfernt werden: {error}</value>
