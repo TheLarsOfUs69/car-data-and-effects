@@ -5,8 +5,9 @@ SimHub plugin (`User.CarData.dll`, C#/WPF, net48) with two ShakeIt formulas. See
 ## Workflow
 
 1. Change the code and add or adapt tests.
-2. Run `tools\test.ps1` (builds and runs all tests, briefly opens windows). Check the screenshots in
-   `tests\UiTest\bin\shots` after UI changes.
+2. While working, run only the affected tests, e.g. `tools\test.ps1 -Only LogicTest`. When everything is finished, run `tools\test.ps1` once
+   (builds and runs all tests, briefly opens windows). Check the screenshots in `tests\UiTest\bin\shots` after UI changes.
+   Before a commit and in `release.ps1`, `-IfChanged` skips the tests if nothing relevant has changed since then: no second run.
 3. Install with `tools\install.ps1` only after all tests have passed. The user wants this even while a sim is running, but
    only for changes they have asked for. It asks for administrator rights and restarts SimHub. Check `Logs\SimHub.txt` in
    the SimHub folder afterwards.

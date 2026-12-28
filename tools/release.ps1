@@ -1,4 +1,4 @@
-# Publishes the committed and pushed state as a GitHub release: runs all tests, creates the tag v<version> and
+# Publishes the committed and pushed state as a GitHub release: runs all tests unless exactly this state has already passed them, creates the tag v<version> and
 # uploads a ZIP with the plugin. Installed versions update themselves with it: never change the form of the tag, the name of the DLL or its place
 # in the ZIP, and never add a second ZIP. The language files are embedded in it, so that unpacking never overwrites edited ones. The version comes from CarData.csproj, the notes from CHANGELOG.md.
 param([string]$SimHubPath = 'C:\Program Files (x86)\SimHub')
@@ -23,7 +23,7 @@ $changelog = [IO.File]::ReadAllText("$root\CHANGELOG.md")
 $section = [regex]::Match($changelog, '(?ms)^## \[' + [regex]::Escape($version) + '\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)')
 if (-not $section.Success) { throw "CHANGELOG.md has no section for $version." }
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\test.ps1" -SimHubPath $SimHubPath
+powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\test.ps1" -SimHubPath $SimHubPath -IfChanged
 if ($LASTEXITCODE) { throw 'Tests failed. Nothing was released.' }
 
 $out = "$root\bin\release"

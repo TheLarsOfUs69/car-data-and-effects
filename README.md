@@ -431,9 +431,9 @@ Run in PowerShell from the project folder, e.g. `powershell -ExecutionPolicy Byp
 | Script | Purpose |
 | --- | --- |
 | `tools\build.ps1` | builds the plugin |
-| `tools\test.ps1` | builds the plugin and runs all tests; SimHub is not changed |
+| `tools\test.ps1` | builds the plugin and runs all tests; SimHub is not changed. `-Only LogicTest,UiTest` runs only these, `-IfChanged` skips them if exactly this state has already passed all tests |
 | `tools\install.ps1` | installs the built plugin and restarts SimHub, even if a sim is running (effects and dashboards pause briefly) |
-| `tools\release.ps1` | publishes the pushed state as a GitHub release with tag and ZIP |
+| `tools\release.ps1` | publishes the pushed state as a GitHub release with tag and ZIP, tests it only if that has not been done yet |
 | `tools\screenshots.ps1` | creates the pictures of this README in `docs\screenshots` with the current data; SimHub is not changed |
 | `tools\update-data.ps1` | copies the current cars, engines, classes and settings from SimHub to `data` |
 
