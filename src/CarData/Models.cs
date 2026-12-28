@@ -438,6 +438,7 @@ namespace User.CarDataPlugin
         private double _frequencyMaxHz = EngineModel.DefaultMaxHz;
         private double _engineStartMinHz = EngineModel.DefaultStartMinHz;
         private double _engineStartMaxHz = EngineModel.DefaultStartMaxHz;
+        private double _engineStartRumble = EngineModel.DefaultStartRumble;
         private bool _enabled = true;
         private bool _setupExpanded = true;
         private bool _askForMissingData = true;
@@ -540,6 +541,9 @@ namespace User.CarDataPlugin
             get { return _engineStartMaxHz; }
             set { SetMax(ref _engineStartMaxHz, _engineStartMinHz, value); }
         }
+
+        /// <summary>How much strength and tone of the engine start vary, in percent: 0 = constant, 100 = full pulses. The average strength stays the same.</summary>
+        public double EngineStartRumble { get { return _engineStartRumble; } set { SetClamped(ref _engineStartRumble, EngineModel.RoundGain(value), value); } }
 
         /// <summary>Sets the range of the engine vibration without the individual clamping of the setters (for valid values from file/defaults).</summary>
         public void SetFrequencyRange(double min, double max)
@@ -686,6 +690,7 @@ namespace User.CarDataPlugin
         public double FrequencyMaxHz { get; set; }
         public double EngineStartMinHz { get; set; }
         public double EngineStartMaxHz { get; set; }
+        public double EngineStartRumble { get; set; }
     }
 
     /// <summary>
@@ -895,6 +900,7 @@ namespace User.CarDataPlugin
         public const double DefaultMaxHz = 80.0;
         public const double DefaultStartMinHz = 30.0;
         public const double DefaultStartMaxHz = 70.0;
+        public const double DefaultStartRumble = 50.0;
         public const double AbsoluteMinHz = 10.0;
         public const double AbsoluteMaxHz = 120.0;
         public const double MinRangeGapHz = 2.0;
@@ -1201,6 +1207,7 @@ namespace User.CarDataPlugin
             var copy = new PluginSettings();
             copy.SetFrequencyRange(s.FrequencyMinHz, s.FrequencyMaxHz);
             copy.SetEngineStartRange(s.EngineStartMinHz, s.EngineStartMaxHz);
+            copy.EngineStartRumble = s.EngineStartRumble;
             copy.SetupExpanded = s.SetupExpanded;
             copy.AskForMissingData = s.AskForMissingData;
             copy.GearShiftManual = s.GearShiftManual;

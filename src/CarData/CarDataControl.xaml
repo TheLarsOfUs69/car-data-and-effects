@@ -35,22 +35,42 @@
             <!-- Frequency range of an effect, in the row below it -->
             <DataTemplate DataType="{x:Type loc:EffectRange}">
                 <StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <StackPanel Orientation="Horizontal" Width="140">
+                    <Grid HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="Auto" SharedSizeGroup="Setting" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{loc:Loc UI_Range_Label}" Opacity="0.75" VerticalAlignment="Center" />
                             <TextBlock Style="{StaticResource Info}" ToolTip="{Binding HintText}" />
                         </StackPanel>
-                        <TextBlock Text="{loc:Loc UI_Range_MinLabel}" Style="{StaticResource Label}" Opacity="0.75" Margin="0,0,8,0" />
-                        <TextBox Style="{StaticResource FieldNumber}" Text="{Binding MinHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" loc:EmptyInput.Value="{Binding DefaultMin, Mode=OneTime}" />
-                        <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,20,0" />
-                        <TextBlock Text="{loc:Loc UI_Range_MaxLabel}" Style="{StaticResource Label}" Opacity="0.75" Margin="0,0,8,0" />
-                        <TextBox Style="{StaticResource FieldNumber}" Text="{Binding MaxHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" loc:EmptyInput.Value="{Binding DefaultMax, Mode=OneTime}" />
-                        <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,14,0" />
-                        <Button Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="0" Click="ResetRange_Click"
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <TextBlock Text="{loc:Loc UI_Range_MinLabel}" Style="{StaticResource Label}" Opacity="0.75" Margin="0,0,8,0" />
+                            <TextBox Style="{StaticResource FieldNumber}" Text="{Binding MinHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" loc:EmptyInput.Value="{Binding DefaultMin, Mode=OneTime}" />
+                            <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,20,0" />
+                            <TextBlock Text="{loc:Loc UI_Range_MaxLabel}" Style="{StaticResource Label}" Opacity="0.75" Margin="0,0,8,0" />
+                            <TextBox Style="{StaticResource FieldNumber}" Text="{Binding MaxHz, UpdateSourceTrigger=LostFocus, ValidatesOnExceptions=True}" loc:EmptyInput.Value="{Binding DefaultMax, Mode=OneTime}" />
+                            <TextBlock Text="{loc:Loc UI_Range_Hz}" Style="{StaticResource Label}" Margin="7,0,14,0" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="0" Click="ResetRange_Click"
                                 ToolTip="{Binding ResetText}" AutomationProperties.Name="{Binding ResetText}" />
-                    </StackPanel>
+                    </Grid>
                     <TextBlock Text="{Binding WarningText}" Style="{StaticResource Warn}" Margin="0,6,0,0" />
                 </StackPanel>
+            </DataTemplate>
+
+            <!-- Rumble of the engine start: a slider as wide as the fields of the frequency range above, so that the buttons are below each other -->
+            <DataTemplate DataType="{x:Type loc:EffectRumble}">
+                <Grid HorizontalAlignment="Left">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="Auto" SharedSizeGroup="Setting" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{loc:Loc UI_Rumble_Label}" Opacity="0.75" VerticalAlignment="Center" />
+                        <TextBlock Style="{StaticResource Info}" ToolTip="{loc:Loc UI_Rumble_Hint}" />
+                    </StackPanel>
+                    <DockPanel Grid.Column="1" Margin="0,0,14,0">
+                        <TextBlock DockPanel.Dock="Right" Width="52" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Percent, StringFormat={}{0:0.#} %}" />
+                        <Slider Minimum="0" Maximum="100" Value="{Binding Percent}" AutomationProperties.Name="{loc:Loc UI_Rumble_Label}" />
+                    </DockPanel>
+                    <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="0" Click="ResetRumble_Click"
+                            ToolTip="{loc:Loc UI_Rumble_Reset}" AutomationProperties.Name="{loc:Loc UI_Rumble_Reset}" />
+                </Grid>
             </DataTemplate>
 
             <!-- Class gain override of an effect: switch, below it one field per class while it is on. An own value has a yellow border and an arrow to reset it. -->
@@ -120,15 +140,23 @@
             </Style>
 
             <DataTemplate x:Key="PropertyGroup">
-                <StackPanel Margin="0,0,0,10">
+                <StackPanel Margin="0,0,0,10" Grid.IsSharedSizeScope="True">
                     <TextBlock Text="{Binding Title}" Style="{StaticResource Sub}" Margin="0,0,0,4" />
                     <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid Height="24">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="210" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <TextBox Text="{Binding Name, Mode=OneTime}" Style="{StaticResource CopyText}" Opacity="0.75" />
-                                    <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" Style="{StaticResource CopyText}" FontWeight="SemiBold" />
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MinWidth="210" SharedSizeGroup="Name" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding Name, Mode=OneTime}" Style="{StaticResource CopyText}" Opacity="0.75" Margin="0,0,16,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" FontWeight="SemiBold">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource CopyText}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMissing}" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentColorBrush}" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -450,7 +478,7 @@
                                 <ItemsControl ItemsSource="{Binding EffectRows}" Focusable="False">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <StackPanel>
+                                            <StackPanel Grid.IsSharedSizeScope="True">
                                             <ContentControl Style="{StaticResource EntryRow}">
                                                 <DockPanel>
                                                     <!-- Without the effect there is nothing to delete, then the first button takes the width of both -->
@@ -494,6 +522,7 @@
                                                 </DockPanel>
                                             </ContentControl>
                                             <ContentControl Style="{StaticResource SubRow}" Content="{Binding Range}" />
+                                            <ContentControl Style="{StaticResource SubRow}" Content="{Binding Rumble}" />
                                             <ContentControl Style="{StaticResource SubRow}" Content="{Binding Gearbox}" />
                                             <ContentControl Style="{StaticResource SubRow}" Content="{Binding Override}" />
                                             </StackPanel>
@@ -510,12 +539,20 @@
             <!-- ==================== Current data ==================== -->
             <TabItem Header="{loc:Loc UI_Tab_CurrentData}" Tag="&#xE9D2;">
                 <ScrollViewer Style="{StaticResource Page}">
-                    <loc:Card Icon="&#xE9D2;" Header="{loc:Loc UI_Section_CurrentData}" Info="{loc:Loc UI_Data_PropertiesHint}" VerticalAlignment="Top">
-                        <loc:ColumnsPanel>
-                            <ItemsControl ItemsSource="{Binding PropertyGroupsLeft}" ItemTemplate="{StaticResource PropertyGroup}" Focusable="False" />
-                            <ItemsControl ItemsSource="{Binding PropertyGroupsRight}" ItemTemplate="{StaticResource PropertyGroup}" Focusable="False" />
-                        </loc:ColumnsPanel>
-                    </loc:Card>
+                    <StackPanel>
+                        <loc:Card Icon="&#xE9D2;" Header="{loc:Loc UI_Section_CurrentData}" Info="{loc:Loc UI_Data_PropertiesHint}">
+                            <loc:ColumnsPanel>
+                                <ItemsControl ItemsSource="{Binding PropertyGroupsLeft}" ItemTemplate="{StaticResource PropertyGroup}" Focusable="False" />
+                                <ItemsControl ItemsSource="{Binding PropertyGroupsRight}" ItemTemplate="{StaticResource PropertyGroup}" Focusable="False" />
+                            </loc:ColumnsPanel>
+                        </loc:Card>
+                        <loc:Card x:Name="SourceCard" Icon="&#xE9D9;" Header="{loc:Loc UI_Section_SourceData}" Info="{loc:Loc UI_Data_SourceHint}" Margin="0,12,0,0">
+                            <loc:ColumnsPanel>
+                                <ItemsControl ItemsSource="{Binding SourceGroupsLeft}" ItemTemplate="{StaticResource PropertyGroup}" Focusable="False" />
+                                <ItemsControl ItemsSource="{Binding SourceGroupsRight}" ItemTemplate="{StaticResource PropertyGroup}" Focusable="False" />
+                            </loc:ColumnsPanel>
+                        </loc:Card>
+                    </StackPanel>
                 </ScrollViewer>
             </TabItem>
 

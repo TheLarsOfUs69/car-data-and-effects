@@ -7,7 +7,8 @@
 //
 // Single hits for the slabs of a curb; the strength follows the curb vibration of
 // the sim and decreases with speed.
-// Needs the raw data of the sim; without it, the result is 0.
+// Needs the raw data of the sim, as SimHub has no common property for it; without
+// it, the result is 0.
 //
 // ES5 only (SimHub uses Jint): var and function, no arrow functions.
 // =====================================================================
@@ -31,7 +32,7 @@ var GAIN_LOW = 1.0;        // strength at low speed
 var GAIN_HIGH = 0.4;       // strength at high speed
 
 // ---- Inputs ----
-var signal = $prop('GameRawData.Physics.kerbVibration');
+var signal = $prop('DataCorePlugin.GameRawData.Physics.kerbVibration');
 if (Array.isArray(signal)) {
   // one value per wheel: use the strongest, whether positive or negative
   var strongest = 0;
@@ -43,7 +44,7 @@ if (Array.isArray(signal)) {
 if (!signal || isNaN(signal)) { signal = 0; }
 signal = Math.abs(signal);
 
-var speed = $prop('SpeedKmh') || 0;
+var speed = $prop('DataCorePlugin.GameData.SpeedKmh') || 0;
 if (speed < SPEED_MIN || signal <= SIGNAL_MIN) { return 0; }
 
 // ---- Calculation ----

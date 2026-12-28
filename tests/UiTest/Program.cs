@@ -511,6 +511,20 @@ namespace UiTest
                 FindVisualChildren<Button>(control).Single(b => b.IsVisible && ReferenceEquals(b.DataContext, startRange)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump();
                 sim(plugin.Settings.EngineStartMinHz == 30 && plugin.Settings.EngineStartMaxHz == 70 && field(EffectKind.EngineStart, "MaxHz").Text == "70" && startRange.WarningText == "" && plugin.Settings.FrequencyMinHz == 25, "Reset wirkt nur auf Engine Start");
                 plugin.Settings.FrequencyMinHz = 20; Pump();
+                // Rumble: Schieberegler nur bei Engine Start, Tasten, Reset wirkt nur auf den Rumble
+                var rumble = control.EffectRows.Single(r => r.Rumble != null).Rumble;
+                var slider = FindVisualChildren<Slider>(control).Single(b => b.IsVisible);
+                Func<string, bool> rumbleText = x => FindVisualChildren<TextBlock>(control).Any(b => b.IsVisible && ReferenceEquals(b.DataContext, rumble) && b.Text == x);
+                Func<object, Button> rowReset = x => FindVisualChildren<Button>(control).Single(b => b.IsVisible && ReferenceEquals(b.DataContext, x));
+                sim(ReferenceEquals(control.EffectRows.Single(r => r.Kind == EffectKind.EngineStart).Rumble, rumble) && slider.Value == 50 && rumbleText("50 %"), "Rumble bei Engine Start, Standard 50");
+                Slider.IncreaseSmall.Execute(null, slider); Pump(); sim(plugin.Settings.EngineStartRumble == 51 && rumbleText("51 %"), "Rumble: Pfeiltaste ändert um 1");
+                Slider.DecreaseLarge.Execute(null, slider); Pump(); sim(plugin.Settings.EngineStartRumble == 41, "Rumble: Klick in die Leiste ändert um 10");
+                Slider.MinimizeValue.Execute(null, slider); Pump(); sim(plugin.Settings.EngineStartRumble == 0 && rumbleText("0 %"), "Rumble 0 möglich");
+                Slider.MaximizeValue.Execute(null, slider); Pump(); sim(plugin.Settings.EngineStartRumble == 100 && rumbleText("100 %"), "Rumble höchstens 100");
+                sim(Math.Abs(rowReset(rumble).TranslatePoint(new Point(0, 0), control).X - rowReset(startRange).TranslatePoint(new Point(0, 0), control).X) < 0.6 && slider.ActualWidth > 200, "Knöpfe untereinander, Regler " + slider.ActualWidth.ToString("0") + " breit");
+                plugin.Settings.EngineStartRumble = 25; plugin.Settings.EngineStartMaxHz = 65; Pump(); Save(window, control, Path.Combine(outDir, "effects-rumble.png"));
+                FindVisualChildren<Button>(control).Single(b => b.IsVisible && ReferenceEquals(b.DataContext, rumble)).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump();
+                sim(plugin.Settings.EngineStartRumble == 50 && slider.Value == 50 && plugin.Settings.EngineStartMaxHz == 65, "Reset wirkt nur auf den Rumble"); plugin.Settings.EngineStartMaxHz = 70; Pump();
                 // Gear Shift: ein Feld je Gear Box über dem Override, EV gesperrt mit "off"
                 var gearFields = control.EffectRows.Single(r => r.Gearbox != null).Gearbox.Fields;
                 Func<List<TextBox>> gearBoxes = () => FindVisualChildren<TextBox>(control).Where(b => b.IsVisible && b.DataContext is GearboxField).ToList();
@@ -623,8 +637,32 @@ namespace UiTest
                 var attached = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root.FullName, @"src\CarData\CarData.cs")), "Provide\\(\"(\\w+)\"").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).OrderBy(n => n).ToList();
                 var propertyRows = control.PropertyGroupsLeft.Concat(control.PropertyGroupsRight).SelectMany(g => g.Items).ToList();
                 var shown = propertyRows.Select(r => r.Key).OrderBy(n => n).ToList();
-                sim(attached.Count == 27 && attached.SequenceEqual(shown), "Seite 3 zeigt alle " + attached.Count + " Properties, abweichend: " + string.Join(", ", attached.Except(shown).Concat(shown.Except(attached))));
+                sim(attached.Count == 28 && attached.SequenceEqual(shown), "Seite 3 zeigt alle " + attached.Count + " Properties, abweichend: " + string.Join(", ", attached.Except(shown).Concat(shown.Except(attached))));
                 sim(plugin.Current.ClassGain == plugin.Current.ClassGainPercent / 100 && propertyRows.First(r => r.Key == "ActiveClassGain").Value == plugin.Current.ClassGain.ToString(System.Globalization.CultureInfo.InvariantCulture), "Klassen-Gain als Faktor: " + plugin.Current.ClassGain);
+                // Quelldaten: jede gelesene SimHub-Property steht auf der Karte und umgekehrt
+                var sourceRows = control.SourceGroupsLeft.Concat(control.SourceGroupsRight).SelectMany(g => g.Items).ToList();
+                var read = Directory.GetFiles(Path.Combine(root.FullName, @"src\CarData\Templates"), "*.js").SelectMany(x => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(x), "prop\\('([^']+)'").Cast<System.Text.RegularExpressions.Match>()).Select(m => m.Groups[1].Value).Where(n => !n.StartsWith("CarData."))
+                    .Concat(System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(root.FullName, @"src\CarData\CarData.cs")), @"\bnd\.(\w+)").Cast<System.Text.RegularExpressions.Match>().Select(m => "DataCorePlugin.GameData." + m.Groups[1].Value))
+                    .Concat(new[] { "DataCorePlugin.CurrentGame", "DataCorePlugin.GameRunning" }).Distinct().OrderBy(n => n).ToList();
+                var listed = sourceRows.Select(r => r.Name).OrderBy(n => n).ToList();
+                sim(listed.Count == 13 && listed.SequenceEqual(read), "Quelldaten vollständig, abweichend: " + string.Join(", ", read.Except(listed).Concat(listed.Except(read))));
+                var source = SourceValues();
+                control.ReadSource = n => { object x; return source.TryGetValue(n, out x) ? x : null; };
+                Action refresh = () => { typeof(CarDataControl).GetMethod("RefreshLiveUi", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(control, null); Pump(); };
+                Func<string, PropertyRow> src = n => sourceRows.Single(r => r.Name.EndsWith("." + n));
+                refresh();
+                sim(src("Rpms").Value == "3512.4" && src("kerbVibration").Value == "0.0125" && src("StarterActive").Value == "0" && sourceRows.Count(r => r.IsMissing) == 1 && src("CarClass").IsMissing, "Quelldaten: 0 ist ein Wert, leere Klasse fehlt");
+                source["DataCorePlugin.GameData.StarterActive"] = -1; source.Remove("DataCorePlugin.GameRawData.Physics.kerbVibration"); refresh();
+                sim(src("StarterActive").Value == "Not provided" && src("kerbVibration").IsMissing && sourceRows.Count(r => r.IsMissing) == 3, "Quelldaten: fehlende Werte markiert");
+                ((FrameworkElement)control.FindName("SourceCard")).BringIntoView(); Pump(); Save(window, control, Path.Combine(outDir, "en-source.png"));
+                source["DataCorePlugin.GameRawData.Physics.kerbVibration"] = new[] { 0.01f, -0.06f, 0f, 0f }; refresh();
+                sim(src("kerbVibration").Value == "0.01 / -0.06 / 0 / 0", "Quelldaten: ein Wert je Rad: " + src("kerbVibration").Value);
+                plugin.Settings.Enabled = false; plugin.DataEdited(DataPart.Settings); refresh();
+                sim(src("Rpms").Value == "3512.4", "Quelldaten auch bei inaktivem Plugin");
+                plugin.Settings.Enabled = true; plugin.DataEdited(DataPart.Settings);
+                source["DataCorePlugin.GameRunning"] = 0; refresh();
+                sim(src("StarterActive").Value == "–" && sourceRows.All(r => !r.IsMissing), "Quelldaten ohne laufende Sim: Striche");
+                source["DataCorePlugin.GameRunning"] = 1; refresh();
                 activate("de-DE");
                 typeof(User.CarDataPlugin.CarData).GetMethod("Loc_LanguageChanged", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(plugin, new object[] { null, EventArgs.Empty });
                 main.SelectedIndex = DataTab; Pump();
@@ -635,6 +673,7 @@ namespace UiTest
                     UseTheme(app.Resources, look.Item2, look.Item3);
                     window.Width = look.Item4;
                     for (var i = 0; i < main.Items.Count; i++) { main.SelectedIndex = i; Pump(); Save(window, control, Path.Combine(outDir, look.Item1 + "-tab" + i + ".png")); }
+                    main.SelectedIndex = DataTab; Pump(); ((FrameworkElement)control.FindName("SourceCard")).BringIntoView(); Pump(); Save(window, control, Path.Combine(outDir, look.Item1 + "-source.png"));
                     main.SelectedIndex = EffectsTab; Pump(); overrideBox("road").BringIntoView(); Pump(); Save(window, control, Path.Combine(outDir, look.Item1 + "-override.png"));
                 }
                 foreach (var look in new[] { Tuple.Create("de-small", true, "#119EDA"), Tuple.Create("de-small-light", false, "#D9600F") })

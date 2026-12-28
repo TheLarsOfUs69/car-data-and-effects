@@ -8,6 +8,24 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.11.0] - 2026-12-28
+
+**ShakeIt formulas:** changed. Click "Update" once at Engine Vibration, Engine Start, Fuel Pump and Curb Rumble on the tab "Effects".
+
+### Added
+
+- **Rumble** slider for Engine Start (0-100%, default 50%): sets how much strength and tone vary while the starter is running. 0% is a flat, constant
+  vibration. At the default, the effect is softer than before; the average strength stays the same.
+- **Source Data** on the tab "Current Data": all SimHub values that the plugin and its custom effects read. Values that the running sim does not provide are marked.
+
+### Changed
+
+- The custom effects read the common values of SimHub instead of the raw data of the sim, so Engine Start and Fuel Pump can also work in other sims
+  that report the starter and the ignition. Only Curb Rumble still needs raw data.
+- Gear Shift is now directly below Engine Start in the list of effects.
+- Engine Start no longer needs the "System Info" source of SimHub. Without it, the random part of the spikes was missing.
+- Fuel Pump stays off if the engine is already running when the ignition is switched on, and in sims without an ignition signal.
+
 ## [0.10.0] - 2026-12-28
 
 **ShakeIt formulas:** no change, nothing to update.

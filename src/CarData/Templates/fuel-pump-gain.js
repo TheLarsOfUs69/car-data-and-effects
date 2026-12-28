@@ -8,22 +8,25 @@
 // The pump runs for a short time after the ignition is switched on, except in
 // vehicles of the class with the ID "road". The running time and the stored state
 // are in the part of the formula that SimHub runs only once.
-// Needs the raw data of the sim; without it, the result is 0.
+// Needs a sim that reports the ignition. Otherwise SimHub derives the ignition from
+// the RPM (on above 300), so the engine is already running when the ignition is
+// switched on; the pump stays off then.
 //
 // ES5 only (SimHub uses Jint): var and function, no arrow functions.
 // =====================================================================
 
 var now = Date.now();
 
-if (!$prop('GameRawData.Physics.ignitionOn')) {
+if (!($prop('DataCorePlugin.GameData.EngineIgnitionOn') > 0)) {
   wasOn = false;
   endTime = 0;
   return 0;
 }
 if (!wasOn) {
   // ignition has just been switched on
+  var engineOn = $prop('DataCorePlugin.GameData.EngineStarted') > 0 || $prop('DataCorePlugin.GameData.Rpms') > 300;
   wasOn = true;
-  endTime = now + DURATION_MS;
+  endTime = engineOn ? 0 : now + DURATION_MS;
 }
 // checked last, so that a change of the class does not start the pump later
 if ($prop('CarData.ActiveClassId') === 'road') { return 0; }

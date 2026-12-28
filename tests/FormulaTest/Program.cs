@@ -153,8 +153,8 @@ namespace EvHarness
             Check(at("ActiveGainLoad", 40, 4000, 0, 0) == at("ActiveGainLoad", 0, 4000, 0, 0), "Gain Last wirkt nicht ohne Gas");
             Check(at("ActiveGainOverrun", 40, 4000, 0, 100) > at("ActiveGainOverrun", 0, 4000, 0, 100) + 10, "Gain Schub wirkt im Schubbetrieb");
             Check(at("ActiveGainOverrun", 40, 4000, 50, 100) == at("ActiveGainOverrun", 0, 4000, 50, 100), "Gain Schub wirkt nicht unter Gas");
-            var noRaw = Props(audi, 3500, 50, 100); noRaw["DataCorePlugin.GameRawData.Physics.rpms"] = null;
-            Check(Run(freq, noRaw, times[0]) == Run(freq, Props(audi, 3500, 50, 100), times[0]), "Ohne Rohdrehzahl gilt GameData.Rpms");
+            var rawNames = Directory.GetFiles(args[0], "*.js").SelectMany(x => Regex.Matches(File.ReadAllText(x), @"[\w.]*GameRawData[\w.]*").Cast<Match>().Select(m => m.Value)).Distinct();
+            Check(rawNames.SequenceEqual(new[] { "DataCorePlugin.GameRawData.Physics.kerbVibration" }), "Rohdaten nur dort, wo SimHub keine eigene Property hat: " + string.Join(", ", rawNames));
 
             foreach (var dir in args.Skip(1)) { Compare(gain, freq, dir, times); }
 
@@ -206,7 +206,9 @@ namespace EvHarness
             Console.WriteLine("=== Engine Start, Fuel Pump und Curb Rumble gegen die Originale ===");
             Func<string, string> now = name => File.ReadAllText(Path.Combine(templates, name + ".js"));
             Func<string, string> old = name => File.ReadAllText(Path.Combine(reference, "user." + name + ".js"));
-            const string raw = "GameRawData.Physics.";
+            // Die Originale lesen die Rohdaten, die neuen Skripte dieselben Werte aus GameData.
+            const string raw = "GameRawData.Physics.", data = "DataCorePlugin.GameData.";
+            Func<object, object> flag = x => x == null ? -1 : (bool)x ? 1 : 0;   // wie in SimHub, -1 = nicht unterstützt
             int count = 0, different = 0, active = 0;
             Action<Formula, Formula> same = (a, b) =>
             {
@@ -224,22 +226,36 @@ namespace EvHarness
             var start = new Formula(now("engine-start-gain")); var oldStart = new Formula(old("engine-start"));
             foreach (var engineOn in new object[] { true, false, null })
             foreach (var starter in new object[] { true, false, null })
-            for (var t = 0; t < 400; t += 7)
+            for (var t = 50; t < 4000; t += 100)   // hier ist der Zufall der neuen Formel 0
             {
                 start.Now = oldStart.Now = 1.7e12 + t;
-                start.Props = oldStart.Props = new Dictionary<string, object> { { raw + "isEngineRunning", engineOn }, { raw + "starterEngineOn", starter }, { "SystemInfoPlugin.Uptime_TotalMilliseconds", 5000.0 + t } };
+                start.Props = oldStart.Props = new Dictionary<string, object> { { raw + "isEngineRunning", engineOn }, { raw + "starterEngineOn", starter }, { data + "EngineStarted", flag(engineOn) }, { data + "StarterActive", flag(starter) }, { "SystemInfoPlugin.Uptime_TotalMilliseconds", 5000.0 }, { "CarData.EngineStartRumble", 100.0 } };
                 same(start, oldStart);
             }
-            done("Engine Start");
+            done("Engine Start (Rumble 100 %, ohne Zufall)");
+
+            // Rumble: 0 % ist flach, mehr schwankt stärker, die mittlere Stärke bleibt
+            Func<object, double[]> strength = rumble => Enumerable.Range(0, 1200).Select(t =>
+            {
+                start.Now = 1.7e12 + t; start.Props = new Dictionary<string, object> { { data + "StarterActive", 1 }, { "CarData.EngineStartRumble", rumble } };
+                return double.Parse(start.Run().Split(' ')[0], CultureInfo.InvariantCulture);
+            }).ToArray();
+            foreach (var rumble in new[] { 0.0, 25, 50, 100 })
+            {
+                var g = strength(rumble); var low = 42.5 * (1 - rumble / 100); var high = 42.5 + 57.5 * rumble / 100;
+                Console.WriteLine(S($"  Rumble {rumble} %: Stärke {g.Min():0.0}..{g.Max():0.0}, Mittel {g.Average():0.0}"));
+                Check(Math.Abs(g.Min() - low) < 0.01 && g.Max() <= high + 0.01 && g.Max() > high - 1.5 && Math.Abs(g.Average() - 42.5) < 1.5, "Rumble " + rumble + " %: Bereich und Mittel");
+            }
+            Check(strength(null).SequenceEqual(strength(50.0)) && strength(500.0).SequenceEqual(strength(100.0)), "Rumble: ohne Property 50 %, höchstens 100 %");
 
             // Frequenz: Hochlauf, Absacken im Takt der Zylinder, Grenzen, Neustart
             foreach (var cyl in new object[] { 4, 5, 6, 8, 12, 0, null })
             {
-                var f = new Formula(now("engine-start-frequency"), now("engine-start-setup"));
+                var f = new Formula(now("engine-start-frequency"), now("engine-start-setup")); var rumble = 100.0;
                 Func<double, bool, bool, double> hz = (t, starter, on) =>
                 {
                     f.Now = 1.7e12 + t;
-                    f.Props = new Dictionary<string, object> { { raw + "isEngineRunning", on }, { raw + "starterEngineOn", starter }, { "CarData.ActiveCylinders", cyl }, { "CarData.EngineStartMinHz", 35.0 }, { "CarData.EngineStartMaxHz", 90.0 } };
+                    f.Props = new Dictionary<string, object> { { data + "EngineStarted", flag(on) }, { data + "StarterActive", flag(starter) }, { "CarData.ActiveCylinders", cyl }, { "CarData.EngineStartMinHz", 35.0 }, { "CarData.EngineStartMaxHz", 90.0 }, { "CarData.EngineStartRumble", rumble } };
                     return double.Parse(f.Run().Trim(), CultureInfo.InvariantCulture);
                 };
                 Check(hz(0, false, false) == 35, "Anlasser aus: untere Grenze");
@@ -251,7 +267,12 @@ namespace EvHarness
                 Check(first < 45 && v.Max() > 80 && v.All(x => x >= 35 && x <= 90), "Engine Start: Hochlauf und Grenzen");
                 if (expected > 0) { Check(Math.Abs(dips - expected) <= 1, "Engine Start: Takt passt nicht, erwartet " + expected); }
                 Check(hz(3000, true, true) == 35 && hz(3010, true, false) < 45, "Engine Start: nach dem Anspringen beginnt der nächste Start wieder unten");
-                f.Props = new Dictionary<string, object> { { raw + "starterEngineOn", true } }; f.Now += 1000;
+                Func<double[]> steady = () => { hz(3990, false, false); hz(4000, true, false); return Enumerable.Range(0, 200).Select(i => hz(5000 + i * 10, true, false)).ToArray(); };
+                var full = steady(); rumble = 50; var half = steady(); rumble = 0; var flat = steady();
+                Check(flat.Min() > 89.9 && flat.Max() <= 90, "Rumble 0 %: gleichbleibender Ton nach dem Hochlauf");
+                Check(half.Max() - half.Min() > 0.5 && half.Max() - half.Min() < full.Max() - full.Min(), "Rumble 50 %: Ton schwankt weniger als bei 100 %");
+                f.Props[data + "StarterActive"] = -1; Check(double.Parse(f.Run().Trim(), CultureInfo.InvariantCulture) == 35, "Engine Start: Starter -1 (nicht unterstützt) gilt als aus");
+                f.Props = new Dictionary<string, object> { { data + "StarterActive", 1 } }; f.Now += 1000;
                 var plain = double.Parse(f.Run().Trim(), CultureInfo.InvariantCulture);
                 Check(plain >= 30 && plain <= 70, "Engine Start: ohne Plugin-Werte 30-70 Hz");
             }
@@ -263,7 +284,7 @@ namespace EvHarness
             for (var t = 0; t < 20000; t += 20)
             {
                 var ignition = t > 1000 && t < 7000 || t > 9000 && t < 10000 || t > 12000;
-                foreach (var f in new[] { pump, oldPump, road }) { f.Now = 1.7e12 + t; f.Props = new Dictionary<string, object> { { raw + "ignitionOn", ignition }, { "CarData.ActiveClassId", f == road && t < 15000 ? "road" : "race" } }; }
+                foreach (var f in new[] { pump, oldPump, road }) { f.Now = 1.7e12 + t; f.Props = new Dictionary<string, object> { { raw + "ignitionOn", ignition }, { data + "EngineIgnitionOn", flag(ignition) }, { data + "EngineStarted", t > 2000 && t < 6000 ? 1 : 0 }, { data + "Rpms", t > 2000 && t < 6000 ? 900.0 : 0.0 }, { "CarData.ActiveClassId", f == road && t < 15000 ? "road" : "race" } }; }
                 same(pump, oldPump);
                 if (t < 7000 && !pump.Run().StartsWith("0.0")) { onTime += 20; }
                 if (!road.Run().StartsWith("0.0")) { roadSum++; }
@@ -272,7 +293,19 @@ namespace EvHarness
             Check(onTime == 2500, "Fuel Pump läuft 2,5 s: " + onTime + " ms");
             Check(roadSum == 0, "Fuel Pump bleibt bei Straßenautos aus, auch nach einem Klassenwechsel bei Zündung an");
             foreach (var f in new[] { pump, oldPump }) { f.Props.Clear(); }
-            Check(pump.Run() == oldPump.Run() && pump.Run().StartsWith("0.0"), "Fuel Pump ohne Rohdaten aus");
+            Check(pump.Run() == oldPump.Run() && pump.Run().StartsWith("0.0"), "Fuel Pump ohne Daten aus");
+            // Sim ohne Zündungssignal: SimHub meldet die Zündung erst über 300 U/min
+            foreach (var reportsEngine in new[] { true, false })
+            {
+                var derived = new Formula(now("fuel-pump-gain"), now("fuel-pump-setup")); var sum = 0;
+                for (var t = 0; t < 10000; t += 20)
+                {
+                    var rpm = t % 4000 < 1000 ? t % 1000 * 0.3 : 900.0; var on = rpm > 300 ? 1 : 0;
+                    derived.Now = 1.7e12 + t; derived.Props = new Dictionary<string, object> { { data + "EngineIgnitionOn", on }, { data + "EngineStarted", reportsEngine ? on : 0 }, { data + "Rpms", rpm } };
+                    if (!derived.Run().StartsWith("0.0")) { sum++; }
+                }
+                Check(sum == 0, "Fuel Pump bleibt ohne Zündungssignal aus: " + sum);
+            }
 
             var curbs = new Formula(now("curb-rumble-gain")); var oldCurbs = new Formula(old("curbs-gain"));
             var tone = new Formula(now("curb-rumble-frequency")); var oldTone = new Formula(old("curbs-frequency"));
@@ -283,14 +316,14 @@ namespace EvHarness
                 for (var t = 0; t < 200; t += 13)
                 {
                     curbs.Now = oldCurbs.Now = 1.7e12 + t;
-                    curbs.Props = oldCurbs.Props = new Dictionary<string, object> { { raw + "kerbVibration", signal }, { "SpeedKmh", speed } };
+                    curbs.Props = oldCurbs.Props = new Dictionary<string, object> { { raw + "kerbVibration", signal }, { "DataCorePlugin." + raw + "kerbVibration", signal }, { "SpeedKmh", speed }, { data + "SpeedKmh", speed } };
                     same(curbs, oldCurbs);
                 }
             }
             done("Curb Rumble Gain");
             foreach (var speed in new object[] { null, 0.0, 50.0, 50.1, 80.0, 125.5, 199.9, 200.0, 310.0 })
             {
-                tone.Props = oldTone.Props = new Dictionary<string, object> { { "SpeedKmh", speed } };
+                tone.Props = oldTone.Props = new Dictionary<string, object> { { "SpeedKmh", speed }, { data + "SpeedKmh", speed } };
                 var a = tone.Run(); Check(a == oldTone.Run(), "Curb Rumble Frequenz bei " + speed + ": " + a);
             }
         }

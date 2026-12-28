@@ -6,7 +6,8 @@
 // Changes made here are lost with the next update.
 //
 // The tone follows the speed of the starter motor: it spins up, and every
-// compression stroke slows it down for a moment. The time of the start is in the
+// compression stroke slows it down for a moment. The setting "Rumble" sets how much;
+// at 0% the tone stays constant after the spin-up. The time of the start is in the
 // part of the formula that SimHub runs only once.
 //
 // ES5 only (SimHub uses Jint): var and function, no arrow functions.
@@ -32,9 +33,14 @@ function prop(name, fallback) {
 var fmin = prop('CarData.EngineStartMinHz', 30);
 var fmax = prop('CarData.EngineStartMaxHz', 70);
 var cylinders = prop('CarData.ActiveCylinders', 4);
+var rumble = clamp(prop('CarData.EngineStartRumble', 50) / 100, 0, 1);
+
+// 1 = on, 0 = off; the starter is -1 if the sim does not report it
+var engineOn = $prop('DataCorePlugin.GameData.EngineStarted') > 0;
+var starterOn = $prop('DataCorePlugin.GameData.StarterActive') > 0;
 
 var now = Date.now();
-if ($prop('GameRawData.Physics.isEngineRunning') || !$prop('GameRawData.Physics.starterEngineOn')) {
+if (engineOn || !starterOn) {
   startTime = 0;
   return fmin;
 }
@@ -48,11 +54,11 @@ if (cylinders > 0) {
   // 4-stroke engine: every cylinder compresses once per two revolutions
   var phase = t * CRANK_RPM / 60 * cylinders / 2;
   var wave = 0.5 - 0.5 * Math.cos(phase * 2 * Math.PI);   // 1 = highest compression
-  speed = speed * (1 - clamp(DIP / cylinders, DIP_MIN, DIP_MAX) * wave * wave);
+  speed = speed * (1 - rumble * clamp(DIP / cylinders, DIP_MIN, DIP_MAX) * wave * wave);
 }
 
 // based on the clock and not on the start, so that every start is slightly different
 var s = now / 1000;
-speed = speed + SHAKE * (Math.sin(s * 11.3) + Math.sin(s * 17.9 + 1.7)) / 2;
+speed = speed + rumble * SHAKE * (Math.sin(s * 11.3) + Math.sin(s * 17.9 + 1.7)) / 2;
 
 return fmin + (fmax - fmin) * clamp(speed, 0, 1);

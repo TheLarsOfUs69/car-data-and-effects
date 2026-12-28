@@ -106,6 +106,11 @@ namespace User.CarDataPlugin
         /// <summary>All properties exposed to SimHub, in the two columns of the tab "Current Data".</summary>
         public List<PropertyGroup> PropertyGroupsLeft { get; private set; }
         public List<PropertyGroup> PropertyGroupsRight { get; private set; }
+        /// <summary>All SimHub properties that the plugin and its formulas read.</summary>
+        public List<PropertyGroup> SourceGroupsLeft { get; private set; }
+        public List<PropertyGroup> SourceGroupsRight { get; private set; }
+        /// <summary>Reads a source property; replaced in the tests.</summary>
+        internal Func<string, object> ReadSource;
 
         public CarDataControl(CarData plugin)
         {
@@ -127,11 +132,11 @@ namespace User.CarDataPlugin
                     () => _plugin.Settings.FrequencyMaxHz, x => _plugin.Settings.FrequencyMaxHz = x, _plugin.ResetFrequencyRange) { DefaultMin = EngineModel.DefaultMinHz, DefaultMax = EngineModel.DefaultMaxHz }),
                 new EffectRow(EffectKind.EngineStart, "Effect_Start", new EffectRange("UI_Range_StartHint", "UI_Range_ResetStartButton",
                     () => _plugin.Settings.EngineStartMinHz, x => _plugin.Settings.EngineStartMinHz = x,
-                    () => _plugin.Settings.EngineStartMaxHz, x => _plugin.Settings.EngineStartMaxHz = x, _plugin.ResetEngineStartRange) { DefaultMin = EngineModel.DefaultStartMinHz, DefaultMax = EngineModel.DefaultStartMaxHz }),
+                    () => _plugin.Settings.EngineStartMaxHz, x => _plugin.Settings.EngineStartMaxHz = x, _plugin.ResetEngineStartRange) { DefaultMin = EngineModel.DefaultStartMinHz, DefaultMax = EngineModel.DefaultStartMaxHz }) { Rumble = new EffectRumble(_plugin.Settings) },
+                new EffectRow(EffectKind.GearShift, "Effect_Gear") { Gearbox = new EffectGearbox(_plugin.Settings, () => _plugin.Current.Gearbox) },
                 new EffectRow(EffectKind.FuelPump, "Effect_Pump"),
                 new EffectRow(EffectKind.RoadVibration, "Effect_Road"),
-                new EffectRow(EffectKind.CurbRumble, "Effect_CurbRumble"),
-                new EffectRow(EffectKind.GearShift, "Effect_Gear") { Gearbox = new EffectGearbox(_plugin.Settings, () => _plugin.Current.Gearbox) }
+                new EffectRow(EffectKind.CurbRumble, "Effect_CurbRumble")
             };
             foreach (var row in EffectRows) { row.Override = new EffectOverride(row.Kind, _plugin.Settings, _plugin.Classes); }
 
@@ -144,7 +149,19 @@ namespace User.CarDataPlugin
             {
                 new PropertyGroup("UI_Col_EnginePreset", "ActiveCylinders", "ActiveLayout", "ActiveIsElectric", "ActiveIdleRpm", "ActiveMaxRpm",
                     "ActiveRoughness", "ActiveGainIdle", "ActiveGainMaxRpm", "ActiveGainLoad", "ActiveGainOverrun"),
-                new PropertyGroup("UI_Section_FrequencyRange", "FrequencyMinHz", "FrequencyMaxHz", "EngineStartMinHz", "EngineStartMaxHz")
+                new PropertyGroup("UI_Section_FrequencyRange", "FrequencyMinHz", "FrequencyMaxHz", "EngineStartMinHz", "EngineStartMaxHz"),
+                new PropertyGroup("Effect_Start", "EngineStartRumble")
+            };
+            ReadSource = _plugin.ReadProperty;
+            SourceGroupsLeft = new List<PropertyGroup>
+            {
+                PropertyGroup.ForSources("UI_Sim_Label", "DataCorePlugin.CurrentGame", SourceGameRunning, "DataCorePlugin.GameData.CarId", "DataCorePlugin.GameData.CarModel",
+                    "DataCorePlugin.GameData.CarClass", "DataCorePlugin.GameData.MaxRpm")
+            };
+            SourceGroupsRight = new List<PropertyGroup>
+            {
+                PropertyGroup.ForSources("UI_Tab_Effects", "DataCorePlugin.GameData.EngineIgnitionOn", SourceStarter, "DataCorePlugin.GameData.EngineStarted", "DataCorePlugin.GameData.Rpms",
+                    "DataCorePlugin.GameData.Throttle", "DataCorePlugin.GameData.SpeedKmh", "DataCorePlugin.GameRawData.Physics.kerbVibration")
             };
 
             InitializeComponent();
@@ -976,6 +993,13 @@ namespace User.CarDataPlugin
             RefreshLiveUi();
         }
 
+        private void ResetRumble_Click(object sender, RoutedEventArgs e)
+        {
+            ((EffectRumble)((FrameworkElement)sender).DataContext).Reset();
+            FlushSave();
+            RefreshLiveUi();
+        }
+
         // ---------- Language change in SimHub ----------
 
         private void Loc_LanguageChanged(object sender, EventArgs e)
@@ -1072,6 +1096,7 @@ namespace User.CarDataPlugin
                 row.CanSetUp = state == EffectState.Missing || state == EffectState.Outdated;
                 row.IsSetUp = state != EffectState.Missing && state != EffectState.Unavailable;
                 if (row.Range != null) { row.Range.Refresh(row.Name); }
+                if (row.Rumble != null) { row.Rumble.Refresh(); }
                 if (row.Gearbox != null) { row.Gearbox.Refresh(); }
                 row.Override.Refresh();
             }
@@ -1169,6 +1194,7 @@ namespace User.CarDataPlugin
                 { "FrequencyMaxHz", s.FrequencyMaxHz },
                 { "EngineStartMinHz", s.EngineStartMinHz },
                 { "EngineStartMaxHz", s.EngineStartMaxHz },
+                { "EngineStartRumble", s.EngineStartRumble },
                 { "GameRunning", s.GameRunning },
                 { "GameCarId", s.LiveCarId },
                 { "GameCarModel", s.LiveCarModel },
@@ -1180,6 +1206,38 @@ namespace User.CarDataPlugin
                 group.Title = Loc.T(group.TitleKey);
                 foreach (var row in group.Items) { row.Value = s.Enabled ? Convert.ToString(values[row.Key], CultureInfo.InvariantCulture) : ""; }
             }
+            RefreshSources();
+        }
+
+        private const string SourceGameRunning = "DataCorePlugin.GameRunning";
+        private const string SourceStarter = "DataCorePlugin.GameData.StarterActive";
+
+        /// <summary>Shows the source values, also while the plugin is disabled. Missing values are only marked while the sim is running.</summary>
+        private void RefreshSources()
+        {
+            var running = FormatSource(SourceGameRunning, ReadSource(SourceGameRunning));
+            var isRunning = running == "1" || running == "True";
+            foreach (var group in SourceGroupsLeft.Concat(SourceGroupsRight))
+            {
+                group.Title = Loc.T(group.TitleKey);
+                foreach (var row in group.Items)
+                {
+                    var text = FormatSource(row.Key, ReadSource(row.Key));
+                    row.IsMissing = text.Length == 0 && isRunning;
+                    row.Value = text.Length > 0 ? text : isRunning ? Loc.T("Source_Missing") : "–";
+                }
+            }
+        }
+
+        /// <summary>Value as text, empty if the sim does not provide it.</summary>
+        private static string FormatSource(string name, object value)
+        {
+            // SimHub reports -1 if the sim does not support the starter.
+            if (value == null || name == SourceStarter && Equals(value, -1)) { return ""; }
+            if (value is double || value is float) { return Convert.ToDouble(value, CultureInfo.InvariantCulture).ToString("0.####", CultureInfo.InvariantCulture); }
+            var list = value as System.Collections.IEnumerable;
+            if (list != null && !(value is string)) { return string.Join(" / ", list.Cast<object>().Select(x => FormatSource("", x))); }
+            return (Convert.ToString(value, CultureInfo.InvariantCulture) ?? "").Trim();
         }
 
         // ---------- About ----------
@@ -1240,6 +1298,8 @@ namespace User.CarDataPlugin
         public string NameKey { get; }
         /// <summary>Adjustable frequency range, null for the other effects.</summary>
         public EffectRange Range { get; }
+        /// <summary>Rumble of the engine start, null for the other effects.</summary>
+        public EffectRumble Rumble { get; set; }
         /// <summary>Gain of the gear shift for each gear box, null for the other effects.</summary>
         public EffectGearbox Gearbox { get; set; }
         /// <summary>Own gain of this effect for each class.</summary>
@@ -1308,6 +1368,22 @@ namespace User.CarDataPlugin
                 : Loc.F("Status_RangeWarning", "effect", effectName,
                     "min", _minHz.ToString("0.#", CultureInfo.InvariantCulture), "max", _maxHz.ToString("0.#", CultureInfo.InvariantCulture));
         }
+    }
+
+    /// <summary>Rumble of the engine start. The value belongs to the settings of the plugin.</summary>
+    public sealed class EffectRumble : ObservableModel
+    {
+        private readonly PluginSettings _settings;
+        private double _percent;
+
+        public EffectRumble(PluginSettings settings) { _settings = settings; _percent = settings.EngineStartRumble; }
+
+        public double Percent { get { return _percent; } set { _settings.EngineStartRumble = value; _percent = _settings.EngineStartRumble; Raise(); } }
+
+        public void Reset() { _settings.EngineStartRumble = EngineModel.DefaultStartRumble; }
+
+        /// <summary>Takes over a changed setting.</summary>
+        public void Refresh() { Set(ref _percent, _settings.EngineStartRumble, nameof(Percent)); }
     }
 
     /// <summary>Gain of the gear shift: one field per gear box. The values belong to the settings of the plugin.</summary>
@@ -1486,16 +1562,19 @@ namespace User.CarDataPlugin
         }
     }
 
-    /// <summary>Property of the plugin with its current value.</summary>
+    /// <summary>Property of the plugin or of SimHub with its current value.</summary>
     public sealed class PropertyRow : ObservableModel
     {
         private string _value = "";
+        private bool _isMissing;
 
-        public PropertyRow(string key) { Key = key; }
+        public PropertyRow(string key, string name) { Key = key; Name = name; }
 
         public string Key { get; }
-        public string Name { get { return "CarData." + Key; } }
+        public string Name { get; }
         public string Value { get { return _value; } set { Set(ref _value, value); } }
+        /// <summary>The running sim does not provide the value.</summary>
+        public bool IsMissing { get { return _isMissing; } set { Set(ref _isMissing, value); } }
     }
 
     /// <summary>Properties that belong together, with a heading.</summary>
@@ -1506,7 +1585,19 @@ namespace User.CarDataPlugin
         public PropertyGroup(string titleKey, params string[] properties)
         {
             TitleKey = titleKey;
-            Items = properties.Select(x => new PropertyRow(x)).ToList();
+            Items = properties.Select(x => new PropertyRow(x, "CarData." + x)).ToList();
+        }
+
+        private PropertyGroup(string titleKey, List<PropertyRow> items)
+        {
+            TitleKey = titleKey;
+            Items = items;
+        }
+
+        /// <summary>Group of SimHub properties with their full names.</summary>
+        public static PropertyGroup ForSources(string titleKey, params string[] names)
+        {
+            return new PropertyGroup(titleKey, names.Select(x => new PropertyRow(x, x)).ToList());
         }
 
         public string TitleKey { get; }

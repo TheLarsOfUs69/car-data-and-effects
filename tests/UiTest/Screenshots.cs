@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -57,6 +58,9 @@ namespace UiTest
             if (plugin.Current.VehicleId != CarId) { Console.WriteLine("ERROR: " + CarId + " is not active"); return 1; }
 
             var control = new CarDataControl(plugin);
+            var source = SourceValues();
+            source["DataCorePlugin.GameData.CarId"] = car.Id; source["DataCorePlugin.GameData.CarModel"] = car.Name; source["DataCorePlugin.GameData.MaxRpm"] = (double)car.MaxRpm;
+            control.ReadSource = n => { object x; return source.TryGetValue(n, out x) ? x : null; };
             control.SetResourceReference(Control.BackgroundProperty, "WhiteBrush");
             var window = new Window { Content = control, Width = 1220, Height = 820, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Left = -5000, Top = 0 };
             window.Show();
@@ -91,6 +95,18 @@ namespace UiTest
             if (!PopupButton(popup, "OK").IsEnabled) { Console.WriteLine("ERROR: the popup is not complete"); return 1; }
             SavePopup(popup, Path.Combine(outDir, "popup-new-car.png"));
             return BindingMessages.Count == 0 ? 0 : 1;
+        }
+
+        /// <summary>Values of SimHub while driving in ACE, which does not provide a car class.</summary>
+        private static Dictionary<string, object> SourceValues()
+        {
+            const string data = "DataCorePlugin.GameData.";
+            return new Dictionary<string, object>
+            {
+                { "DataCorePlugin.CurrentGame", "AssettoCorsaEVO" }, { "DataCorePlugin.GameRunning", 1 }, { data + "CarId", "test_car" }, { data + "CarModel", "Test Car" }, { data + "CarClass", "" },
+                { data + "MaxRpm", 7200.0 }, { data + "EngineIgnitionOn", 1 }, { data + "StarterActive", 0 }, { data + "EngineStarted", 1 }, { data + "Rpms", 3512.4 }, { data + "Throttle", 62.5 },
+                { data + "SpeedKmh", 87.31 }, { "DataCorePlugin.GameRawData.Physics.kerbVibration", 0.0125f }
+            };
         }
     }
 }

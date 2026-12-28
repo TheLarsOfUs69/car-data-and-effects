@@ -17,7 +17,7 @@ var SPEED_LOW = 50;     // km/h
 var SPEED_HIGH = 200;   // km/h
 
 // ---- Calculation ----
-var speed = $prop('SpeedKmh') || 0;
+var speed = $prop('DataCorePlugin.GameData.SpeedKmh') || 0;
 if (speed <= SPEED_LOW) { return FREQ_LOW; }
 if (speed >= SPEED_HIGH) { return FREQ_HIGH; }
 return FREQ_LOW + (speed - SPEED_LOW) / (SPEED_HIGH - SPEED_LOW) * (FREQ_HIGH - FREQ_LOW);

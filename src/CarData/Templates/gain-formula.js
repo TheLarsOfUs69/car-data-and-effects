@@ -60,9 +60,7 @@ var gainMax = prop('CarData.ActiveGainMaxRpm');        // base strength at max R
 var gainLoad = prop('CarData.ActiveGainLoad');         // additional strength at full throttle
 var gainOverrun = prop('CarData.ActiveGainOverrun');   // additional strength on full overrun
 
-// raw RPM from the game, if available (not every game provides it)
-var rpm = prop('DataCorePlugin.GameRawData.Physics.rpms');
-if (!(rpm > 0)) { rpm = Math.max(0, prop('DataCorePlugin.GameData.Rpms')); }
+var rpm = Math.max(0, prop('DataCorePlugin.GameData.Rpms'));
 var thr = clamp(prop('DataCorePlugin.GameData.Throttle'), 0, 100) / 100;
 
 // smooth the throttle: fast up, slower down (substitute for the missing engine load)

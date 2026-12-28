@@ -471,7 +471,7 @@ If the switch is off, the class gain applies. Your values are kept.</value>
     <value>Set up, but outside its own group, so the class gain has no effect. Drag it back into the group with its name in ShakeIt, or delete it and create it again.</value>
   </data>
   <data name="Effect_State_Outdated" xml:space="preserve">
-    <value>The formulas in ShakeIt differ from the plugin. A click updates them.</value>
+    <value>The formulas in ShakeIt differ from the plugin. Update for the latest version.</value>
   </data>
   <data name="Effect_State_Ready" xml:space="preserve">
     <value>Set up.</value>
@@ -538,6 +538,26 @@ If the switch is off, the class gain applies. Your values are kept.</value>
   </data>
 
   <!-- Diagnostics -->
+  <data name="UI_Rumble_Label" xml:space="preserve">
+    <value>Rumble</value>
+  </data>
+  <data name="UI_Rumble_Hint" xml:space="preserve">
+    <value>Sets how much strength and tone vary while the starter is running (0–100%). At 0% the effect is flat: constant strength and, after the starter has spun up, a constant tone. At 100% it rattles hard.
+The average strength stays the same. Set it with the volume of the effect in ShakeIt.</value>
+  </data>
+  <data name="UI_Rumble_Reset" xml:space="preserve">
+    <value>Reset to 50%</value>
+  </data>
+  <data name="UI_Section_SourceData" xml:space="preserve">
+    <value>Source Data</value>
+  </data>
+  <data name="UI_Data_SourceHint" xml:space="preserve">
+    <value>These SimHub values are read by the plugin and its custom effects. If something does not work, you can check here which value the simulation does not provide.
+A value that always stays at 0 while driving may also be missing. Road Vibration and Gear Shift get their data from SimHub itself.</value>
+  </data>
+  <data name="Source_Missing" xml:space="preserve">
+    <value>Not provided</value>
+  </data>
   <data name="UI_Data_PropertiesHint" xml:space="preserve">
     <value>These properties can also be used directly in other effects and dashboards. All values are fully computed.</value>
   </data>

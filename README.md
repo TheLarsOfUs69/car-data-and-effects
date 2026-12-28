@@ -5,8 +5,8 @@ properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shak
 
 - **Cars, Engine Presets, Car Classes:** maintain cars (ID, name, engine, idle, max RPM, car class),
   engine presets and car classes. Everything is saved automatically.
-- **Effects:** set the frequency range (default 20-80 Hz) and create engine vibration, engine start, fuel pump,
-  road vibration, curb rumble and gear shift in ShakeIt with one click each.
+- **Effects:** set the frequency range (default 20-80 Hz) and create engine vibration, engine start, gear shift, fuel pump,
+  road vibration and curb rumble in ShakeIt with one click each.
 - **Current Data:** live values of all SimHub properties of the plugin.
 - **About:** description, version, developer, project link, license and the release notes of all versions.
 - **Updates:** the plugin shows when a new version is available and installs it with a click.
@@ -162,11 +162,17 @@ Engine presets and car classes are shared by all simulations, so renaming and de
 - **Frequency range:** in the row below engine vibration (default 20–80 Hz) and engine start (default 30–70 Hz). Lower and upper
   limit are adjustable from 10 to 120 Hz with a distance of at least 2 Hz; inputs are clamped so that these rules always hold.
   A note appears outside the recommended shaker range of 20–80 Hz. The button next to the fields restores the default.
+- **Rumble:** slider in the row below the frequency range of engine start (0–100%, default 50%). It sets how much strength and tone vary while the starter is
+  running: 0% is a flat vibration with a constant tone after the spin-up, 100% rattles hard. The average strength stays the same; set it with
+  the volume of the effect in ShakeIt.
 
 ### Current Data
 
 - **SimHub Properties:** the current values of all `CarData.*` properties. They can be used directly
   in other effects and dashboards. Names and values can be selected and copied.
+- **Source Data:** the current values of all SimHub properties that the plugin and its custom effects read, also while the plugin is disabled.
+  If something does not work, check here whether the sim provides the value: missing ones are marked with "Not provided" while the sim is running.
+  A value that always stays at 0 while driving may also be missing. Road Vibration and Gear Shift are effects of SimHub that get their data themselves.
 
 ---
 
@@ -266,10 +272,10 @@ The buttons on the tab "Effects" work in the current profile of **ShakeIt Bass S
 | --- | --- | --- | --- |
 | Engine Vibration | custom effect, gain and frequency formula | 60 | mono |
 | Engine Start | custom effect, gain and frequency formula | 12.3 | mono, 200 ms delay |
+| Gear Shift | SimHub effect "Gear shift" | 84.7 | 48 Hz, 86 ms |
 | Fuel Pump | custom effect, gain formula | 5.8 | mono, 100 Hz |
 | Road Vibration | SimHub effect "Road vibration" | 25 | left/right, 28-68 Hz |
 | Curb Rumble | custom effect, gain and frequency formula | 100 | mono |
-| Gear Shift | SimHub effect "Gear shift" | 84.7 | 48 Hz, 86 ms |
 
 These are only start values, everything can be changed in ShakeIt.
 
@@ -295,8 +301,11 @@ These are only start values, everything can be changed in ShakeIt.
   The rhythm follows the number of cylinders at 250 RPM: about 8 dips per second with 4 cylinders, 25 with 12.
 - **Fuel Pump** runs for 2.5 seconds after the ignition is switched on. It stays off for cars of the class with the ID
   `road`; if this ID is changed in the class table, the pump also runs for road cars.
-- **Engine Start, Fuel Pump and Curb Rumble** read raw data (`GameRawData.Physics.*`) and were tuned for Assetto Corsa EVO. They stay
-  silent in sims that do not provide these values.
+  Without an ignition signal of the sim, SimHub derives the ignition from the RPM; the pump stays off then, as it does when the ignition is
+  already on with the engine running.
+- **Engine Start, Fuel Pump and Curb Rumble** were tuned for Assetto Corsa EVO. They stay silent in sims that do not provide the starter, the
+  ignition or the curb vibration. Only the curb vibration is read from the raw data (`GameRawData.Physics.kerbVibration`), all other values
+  from the common properties of SimHub (`DataCorePlugin.GameData.*`). The tab "Current Data" shows what the sim provides.
 - **Delete an effect:** "Delete Effect" shows the same confirmation dialog as ShakeIt and then deletes only this effect from the
   current profile, including its settings in ShakeIt (e.g. volume and outputs), and its group, unless it contains other effects. The main group stays, and the
   frequency ranges and overrides are kept in the plugin. If the effect is created again, it has the start values of the table above.
@@ -310,8 +319,7 @@ These are only start values, everything can be changed in ShakeIt.
 
 - Both scripts are plain **ES5** (`var`, `function`, no arrow functions) for Jint in SimHub. They do not share any state:
   gain only returns the strength, frequency only the tone frequency.
-- RPM source: `DataCorePlugin.GameRawData.Physics.rpms` (raw), otherwise `DataCorePlugin.GameData.Rpms` (normalized),
-  otherwise 0.
+- RPM source: `DataCorePlugin.GameData.Rpms`, otherwise 0.
 - **Gain:** the base strength rises with RPM and throttle up to "Gain Max RPM", which alone sets the level of the RPM
   band. "Gain Idle" sets the strength at idle and fades out within the first 15% of the band (`IDLE_END_R`), so it does
   not affect higher RPM. Under throttle, "Gain Load" is added. On overrun, "Gain Overrun" is added with a rumble; at
@@ -341,6 +349,7 @@ All properties are located under `CarData.*`:
 | `ActiveClassGain` | class gain as a factor: 1.0 = 100%, 0.6 = 60% (0 to 2). For dashboards and for custom effects outside the groups of the plugin; overrides are not included, e.g. `* $prop('CarData.ActiveClassGain')` |
 | `FrequencyMinHz`, `FrequencyMaxHz` | configured frequency range of the engine vibration |
 | `EngineStartMinHz`, `EngineStartMaxHz` | configured frequency range of the engine start |
+| `EngineStartRumble` | how much the engine start varies, in percent (0–100) |
 | `ActiveCarId`, `ActiveCarName` | active car |
 | `ActiveEngineName`, `ActiveClassId`, `ActiveClassName` | engine preset and class (standard names in the display language) |
 | `ActiveSource` | source in the display language, e.g. "Sim car detected", "Manually selected", "Default car" |
@@ -362,7 +371,7 @@ Stored via `ReadCommonSettings` / `SaveCommonSettings` in `C:\Program Files (x86
 | `CarData.Vehicles.<Simulation>.json`, e.g. `CarData.Vehicles.Assetto Corsa EVO.json` | `{"Simulation":"AssettoCorsaEVO","Name":"Assetto Corsa EVO","ManualVehicleId":"","DefaultCar":{"Id":"default-car","Name":"Default Car","Engine":"i6","IdleRpm":900,"MaxRpm":7000,"Gearbox":"sequential","CarClass":"track"},"Vehicles":[{"Id":"…","Name":"…","Engine":"…","IdleRpm":700,"MaxRpm":7200,"Gearbox":"sequential","CarClass":"…"}]}` |
 | `CarData.Engines.json` | `{"Engines":[{"Id":"i6","Name":"…","Cylinders":6,"Layout":"I","Roughness":1.0,"GainIdle":25.0,"GainMaxRpm":80.0,"GainLoad":0.0,"GainOverrun":20.0}]}` |
 | `CarData.Classes.json` | `{"Classes":[{"Id":"road","Name":"Road","Gain":50,"GainOverrides":{"GearShift":80}}]}`, `GainOverrides` only if there are any |
-| `CarData.Settings.json` | `{"Enabled":true,"ProfilesAlreadyOff":null,"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0,"EngineStartMinHz":30.0,"EngineStartMaxHz":70.0,"SetupExpanded":true,"AskForMissingData":true,"GearShiftManual":0.0,"GearShiftSequential":100.0,"GearShiftDualClutch":70.0,"GearShiftAutomatic":20.0,"OverriddenEffects":["GearShift"]}` |
+| `CarData.Settings.json` | `{"Enabled":true,"ProfilesAlreadyOff":null,"FrequencyMinHz":20.0,"FrequencyMaxHz":80.0,"EngineStartMinHz":30.0,"EngineStartMaxHz":70.0,"EngineStartRumble":50.0,"SetupExpanded":true,"AskForMissingData":true,"GearShiftManual":0.0,"GearShiftSequential":100.0,"GearShiftDualClutch":70.0,"GearShiftAutomatic":20.0,"OverriddenEffects":["GearShift"]}` |
 
 - `Simulation` is SimHub's code of the simulation and determines the assignment; `Name` is the readable name shown in the
   UI. The file name is derived from it when the list is created.

@@ -60,7 +60,10 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
   shared between electric and combustion cars. There is no choice "no engine" or "no class". A default car always has a valid engine and class
   (`RepairDefaultCarsLocked`: i6 and track, else the first entry).
 - Formulas are ES5 only (Jint) and read single `CarData.*` properties. Tell the user when a formula change means clicking
-  "Update" at "Engine Vibration" on the tab "Effects" again.
+  "Update" at the custom effects on the tab "Effects" again.
+- Source values come from `DataCorePlugin.GameData.*` with the full name, raw data only if SimHub has no such property (now only `kerbVibration`). Flags are
+  compared with `> 0`, as SimHub reports -1 for a starter that the sim does not support. Every property that is read is listed in "Source Data" (tested).
+- Fuel pump: off in sims without an ignition signal (SimHub derives it from RPM > 300), so it only starts while the engine is not running.
 - Effects are set up directly in ShakeIt, not via the clipboard. Every effect is in a group of its own inside the
   main group (fixed IDs in `ShakeItEffects.cs`, never change them). The class gain or its override applies only through the gain of this inner
   group, not inside the formulas. The gain of the main group belongs to the user: 100% when created or converted, never changed afterwards.
@@ -71,7 +74,9 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 - The main group is always created at the top level of the profile. The buttons only create, update and delete the plugin's own effects
   (fixed IDs, never change them); effects of the user are never moved or changed.
 - The gain scripts of engine start and fuel pump and both curb rumble scripts must calculate exactly like the originals in `tests\FormulaTest\reference`
-  (exception: no fuel pump for the class ID `road`).
+  (exceptions: no fuel pump for the class ID `road` and without an ignition signal; engine start only at rumble 100% and without the random part).
+- Rumble of the engine start (slider, 0-100%, default 50%): scales the variation of strength and tone around a constant average
+  strength; 0% must stay completely flat after the spin-up. The random part comes from `Date.now()`, never from properties of `SystemInfoPlugin` (often off).
 - Main switch (`Settings.Enabled`): while it is off, no detection, no popup, empty properties, main groups off in all profiles (checked every second); create,
   update, delete and editing still work. `ProfilesAlreadyOff` keeps the profiles whose group the user had switched off before; those stay off.
 - ShakeIt profiles are only changed after a click and after a backup. Automatic changes are only the gain of the inner groups, the main switch and,

@@ -84,7 +84,7 @@ namespace LogicTest
             Console.WriteLine("=== 0. Sprachen und Standardnamen ===");
             var embedded = (System.Collections.IDictionary)typeof(Loc).GetField("Embedded", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var en = (Dictionary<string, string>)embedded["en"]; var de = (Dictionary<string, string>)embedded["de-DE"];
-            Check(en.Count == 215 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
+            Check(en.Count == 221 && en.Keys.OrderBy(k => k).SequenceEqual(de.Keys.OrderBy(k => k)), "Gleiche Schlüssel in beiden Sprachen: " + en.Count + "/" + de.Count);
             var oldWord = en.Where(x => x.Value.Replace("{vehicle}", "").IndexOf("vehicle", StringComparison.OrdinalIgnoreCase) >= 0).Select(x => x.Key).ToList();
             Check(oldWord.Count == 0, "Englische Texte sagen car statt vehicle: " + string.Join(", ", oldWord));
             Check(new[] { en, de }.All(x => x["Status_OtherSim"].Contains("{shown}") && x["Class_ChoiceName"].Contains("{gain}")), "Platzhalter unverändert");
@@ -541,6 +541,8 @@ namespace LogicTest
             p.ResetEngineStartRange();
             Check(p.Settings.EngineStartMinHz == 30 && p.Settings.EngineStartMaxHz == 70, "Engine Start: Reset auf 30-70");
             Func<string, PluginSettings> read = json => Newtonsoft.Json.JsonConvert.DeserializeObject<PluginSettings>(json);
+            Check(p.Settings.EngineStartRumble == 50 && read("{}").EngineStartRumble == 50 && read("{\"EngineStartRumble\":0}").EngineStartRumble == 0 && read("{\"EngineStartRumble\":250}").EngineStartRumble == 100, "Rumble: Standard 50, 0 bleibt, höchstens 100");
+            p.Settings.EngineStartRumble = 12.34; Check(p.Settings.EngineStartRumble == 12.3 && EngineModel.Clone(p.Settings).EngineStartRumble == 12.3, "Rumble: eine Nachkommastelle, in der Kopie"); p.Settings.EngineStartRumble = -5; Check(p.Settings.EngineStartRumble == 0, "Rumble: mindestens 0"); p.Settings.EngineStartRumble = 50;
             var high = read("{\"FrequencyMinHz\":85,\"FrequencyMaxHz\":110,\"EngineStartMinHz\":75.5,\"EngineStartMaxHz\":95}");
             Check(high.FrequencyMinHz == 85 && high.FrequencyMaxHz == 110 && high.EngineStartMinHz == 75.5 && high.EngineStartMaxHz == 95, "Hohe Bereiche überstehen das Laden: " + high.FrequencyMinHz + ", " + high.EngineStartMinHz);
             var oldFile = read("{\"FrequencyMinHz\":20.0,\"FrequencyMaxHz\":80.0}");

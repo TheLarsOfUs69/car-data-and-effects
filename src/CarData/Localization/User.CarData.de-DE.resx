@@ -471,7 +471,7 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
     <value>Eingerichtet, liegt aber außerhalb seiner Untergruppe. Der Klassen-Gain wirkt daher nicht. Zieh ihn in ShakeIt zurück in die Gruppe mit seinem Namen oder lösche ihn und leg ihn neu an.</value>
   </data>
   <data name="Effect_State_Outdated" xml:space="preserve">
-    <value>Die Formeln in ShakeIt weichen vom Plugin ab. Ein Klick aktualisiert sie.</value>
+    <value>Die Formeln in ShakeIt weichen vom Plugin ab. Für die neueste Version aktualisieren.</value>
   </data>
   <data name="Effect_State_Ready" xml:space="preserve">
     <value>Eingerichtet.</value>
@@ -538,6 +538,26 @@ Ist der Schalter aus, gilt der Klassen-Gain. Deine Werte bleiben erhalten.</valu
   </data>
 
   <!-- Diagnostics -->
+  <data name="UI_Rumble_Label" xml:space="preserve">
+    <value>Rumble</value>
+  </data>
+  <data name="UI_Rumble_Hint" xml:space="preserve">
+    <value>Legt fest, wie stark Kraft und Ton schwanken, solange der Anlasser läuft (0–100 %). Bei 0 % ist der Effekt flach: gleichbleibende Kraft und nach dem Hochlaufen ein gleichbleibender Ton. Bei 100 % rattert er hart.
+Die mittlere Stärke bleibt gleich. Sie wird mit der Lautstärke des Effekts in ShakeIt eingestellt.</value>
+  </data>
+  <data name="UI_Rumble_Reset" xml:space="preserve">
+    <value>Auf 50 % zurücksetzen</value>
+  </data>
+  <data name="UI_Section_SourceData" xml:space="preserve">
+    <value>Quelldaten</value>
+  </data>
+  <data name="UI_Data_SourceHint" xml:space="preserve">
+    <value>Diese SimHub-Werte lesen das Plugin und seine Custom-Effekte aus. Wenn etwas nicht funktioniert, siehst du hier, welchen Wert die Simulation nicht liefert.
+Auch ein Wert, der beim Fahren immer 0 bleibt, kann fehlen. Road Vibration und Gear Shift holen sich ihre Daten direkt von SimHub.</value>
+  </data>
+  <data name="Source_Missing" xml:space="preserve">
+    <value>Nicht geliefert</value>
+  </data>
   <data name="UI_Data_PropertiesHint" xml:space="preserve">
     <value>Diese Properties lassen sich direkt auch in anderen Effekten und Dashboards verwenden. Alle Werte sind fertig berechnet.</value>
   </data>

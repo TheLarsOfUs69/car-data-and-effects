@@ -46,9 +46,7 @@ var rough = prop('CarData.ActiveRoughness');
 var fmin = prop('CarData.FrequencyMinHz');
 var fmax = prop('CarData.FrequencyMaxHz');
 
-// raw RPM from the game, if available (not every game provides it)
-var rpm = prop('DataCorePlugin.GameRawData.Physics.rpms');
-if (!(rpm > 0)) { rpm = Math.max(0, prop('DataCorePlugin.GameData.Rpms')); }
+var rpm = Math.max(0, prop('DataCorePlugin.GameData.Rpms'));
 
 // ---- Calculation ----
 var r = clamp((rpm - idleRpm) / Math.max(1, maxRpm - idleRpm), 0, 1);

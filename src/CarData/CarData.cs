@@ -323,6 +323,13 @@ namespace User.CarDataPlugin
 
         // ---------- Properties for SimHub / ShakeIt ----------
 
+        /// <summary>Value of a SimHub property, null if it does not exist.</summary>
+        internal object ReadProperty(string name)
+        {
+            try { return PluginManager != null ? PluginManager.GetPropertyValue(name) : null; }
+            catch { return null; }
+        }
+
         /// <summary>The value of a property; empty while the plugin is disabled.</summary>
         private Func<object> WhileEnabled<T>(Func<T> value)
         {
@@ -363,6 +370,7 @@ namespace User.CarDataPlugin
             Provide("FrequencyMaxHz", () => _settings.FrequencyMaxHz);
             Provide("EngineStartMinHz", () => _settings.EngineStartMinHz);
             Provide("EngineStartMaxHz", () => _settings.EngineStartMaxHz);
+            Provide("EngineStartRumble", () => _settings.EngineStartRumble);
 
             // Live information from the game
             Provide("GameRunning", () => _gameRunning);
@@ -569,6 +577,7 @@ namespace User.CarDataPlugin
             }
             _settings.SetFrequencyRange(loadedSettings.FrequencyMinHz, loadedSettings.FrequencyMaxHz);
             _settings.SetEngineStartRange(loadedSettings.EngineStartMinHz, loadedSettings.EngineStartMaxHz);
+            _settings.EngineStartRumble = loadedSettings.EngineStartRumble;
             _settings.Enabled = loadedSettings.Enabled;
             _settings.ProfilesAlreadyOff = loadedSettings.ProfilesAlreadyOff;
             _settings.SetupExpanded = loadedSettings.SetupExpanded;
@@ -1512,7 +1521,8 @@ namespace User.CarDataPlugin
                     FrequencyMinHz = _settings.FrequencyMinHz,
                     FrequencyMaxHz = _settings.FrequencyMaxHz,
                     EngineStartMinHz = _settings.EngineStartMinHz,
-                    EngineStartMaxHz = _settings.EngineStartMaxHz
+                    EngineStartMaxHz = _settings.EngineStartMaxHz,
+                    EngineStartRumble = _settings.EngineStartRumble
                 };
             }
         }

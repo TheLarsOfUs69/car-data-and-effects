@@ -551,7 +551,7 @@ namespace ShakeItTest
             window.Show();
             ((TabControl)control.FindName("MainTabs")).SelectedIndex = 3;
             Pump();
-            var buttons = Children<Button>(control).Where(x => x.IsVisible && x.DataContext is EffectRow && !Equals(x.Content, Loc.T("UI_Effects_Delete"))).ToList();
+            var buttons = Children<Button>(control).Where(x => x.IsVisible && x.DataContext is EffectRow && !Equals(x.Content, Loc.T("UI_Effects_Delete"))).OrderBy(x => ((EffectRow)x.DataContext).Kind).ToList();   // Gear Shift ist schon eingerichtet und steht so am Ende
             Check(buttons.Count == 6 && buttons.Select(x => x.IsEnabled).SequenceEqual(new[] { true, true, true, true, true, false }), "Sechs Buttons, eingerichteter Effekt gesperrt");
             Save(control, "effects-before.png");
             foreach (var b in buttons.Take(5)) { b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Pump(); Console.WriteLine("    " + control.EffectStatusText); }
@@ -608,7 +608,7 @@ namespace ShakeItTest
             Setup(s, EffectKind.CurbRumble, 85);
             s.CurrentProfile.EffectsContainers.Add(new GearEffectContainer { IsEnabled = true });
             control.Dispatcher.Invoke(() => typeof(CarDataControl).GetMethod("RefreshEffects", Any).Invoke(control, null)); Pump();
-            Check(control.EffectRows.Count(x => x.WarningText.Length > 0) == 1 && control.EffectRows.Last().WarningText.Length > 0, "Hinweis steht nur beim ähnlichen Effekt");
+            Check(control.EffectRows.Count(x => x.WarningText.Length > 0) == 1 && control.EffectRows.Single(x => x.Kind == EffectKind.GearShift).WarningText.Length > 0, "Hinweis steht nur beim ähnlichen Effekt");
             Save(control, "effects-similar.png");
             // Gruppe steht 40 neben dem Profil, ein langer Profilname wird gekürzt
             var normalName = s.CurrentProfile.Name;
