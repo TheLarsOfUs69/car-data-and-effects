@@ -758,13 +758,7 @@ namespace User.CarDataPlugin
                 if (list == null)
                 {
                     created = true;
-                    var name = SimulationNames.DisplayName(simulation);
-                    var storeName = StoreVehicles + "." + SimulationNames.FileName(name);
-                    // Two simulations with the same readable name must not share a file.
-                    if (_simLists.Any(x => EngineModel.SameKey(x.StoreName, storeName))) { storeName += " (" + SimulationNames.FileName(simulation) + ")"; }
-                    list = new SimVehicleList { Simulation = simulation, Name = name, StoreName = storeName, IsDirty = true };
-                    InsertSimListLocked(list);
-                    _dirtyParts |= DataPart.Vehicles;
+                    list = CreateSimListLocked(simulation);
                     RepairDefaultCarsLocked();
                 }
                 _activeList = list;
@@ -781,6 +775,19 @@ namespace User.CarDataPlugin
 
             var handler = ActiveListChanged;
             if (handler != null) { handler(this, EventArgs.Empty); }
+        }
+
+        /// <summary>New list with only the default car.</summary>
+        private SimVehicleList CreateSimListLocked(string simulation)
+        {
+            var name = SimulationNames.DisplayName(simulation);
+            var storeName = StoreVehicles + "." + SimulationNames.FileName(name);
+            // Two simulations with the same readable name must not share a file.
+            if (_simLists.Any(x => EngineModel.SameKey(x.StoreName, storeName))) { storeName += " (" + SimulationNames.FileName(simulation) + ")"; }
+            var list = new SimVehicleList { Simulation = simulation, Name = name, StoreName = storeName, IsDirty = true };
+            InsertSimListLocked(list);
+            _dirtyParts |= DataPart.Vehicles;
+            return list;
         }
 
         /// <summary>Vehicles of all simulations including the default cars. Engines and classes are shared, so renaming or deleting them affects all lists.</summary>
@@ -1216,6 +1223,136 @@ namespace User.CarDataPlugin
             {
                 return AllVehicles().Count(v => EngineModel.SameKey(v.CarClass, carClass.Id) || EngineModel.SameKey(v.CarClass, carClass.Name));
             }
+        }
+
+        // ---------- Export / import ----------
+
+        /// <summary>Vehicle list of the simulation, null if there is none.</summary>
+        internal SimVehicleList FindSimList(string simulation)
+        {
+            lock (_sync) { return string.IsNullOrWhiteSpace(simulation) ? null : FindSimListLocked(simulation); }
+        }
+
+        /// <param name="list">Only needed for the vehicles.</param>
+        internal string Export(SimVehicleList list, DataPart parts)
+        {
+            lock (_sync) { return DataFile.Write(parts, list, _engines, _classes, Version); }
+        }
+
+        /// <summary>What an import of these sections would do. Changes nothing.</summary>
+        internal ImportPlan PlanImport(DataFile file, DataPart parts)
+        {
+            lock (_sync) { return PlanImportLocked(file, parts); }
+        }
+
+        private ImportPlan PlanImportLocked(DataFile file, DataPart parts)
+        {
+            var plan = new ImportPlan();
+            if (parts.HasFlag(DataPart.Engines))
+            {
+                foreach (var e in file.Engines)
+                {
+                    var entry = new ImportEntry<EnginePreset> { Existing = _engines.FirstOrDefault(x => EngineModel.SameKey(x.Id, e.Id)), Result = EngineModel.Clone(e) };
+                    if (entry.Existing != null) { entry.Result.Id = entry.Existing.Id; }
+                    plan.Engines.Add(entry);
+                }
+            }
+            if (parts.HasFlag(DataPart.Classes))
+            {
+                foreach (var c in file.Classes)
+                {
+                    var entry = new ImportEntry<CarClass> { Existing = _classes.FirstOrDefault(x => EngineModel.SameKey(x.Id, c.Id)), Result = EngineModel.Clone(c) };
+                    if (entry.Existing != null) { entry.Result.Id = entry.Existing.Id; }
+                    plan.Classes.Add(entry);
+                }
+            }
+            if (!parts.HasFlag(DataPart.Vehicles)) { return plan; }
+
+            var engines = _engines.Concat(plan.Engines.Where(x => x.IsNew).Select(x => x.Result)).ToList();
+            var classes = _classes.Concat(plan.Classes.Where(x => x.IsNew).Select(x => x.Result)).ToList();
+            var list = FindSimListLocked(file.Simulation);
+            foreach (var v in file.Vehicles)
+            {
+                var entry = new ImportEntry<Vehicle> { Existing = list != null ? list.Vehicles.FirstOrDefault(x => EngineModel.SameKey(x.Id, v.Id)) : null, Result = EngineModel.Clone(v) };
+                if (entry.Existing != null) { entry.Result.Id = entry.Existing.Id; }
+                var complete = true;
+                // An engine or class that does not exist here stays blank, as after deleting it.
+                if (v.Engine.Length > 0)
+                {
+                    var engine = engines.FirstOrDefault(x => EngineModel.SameKey(x.Id, v.Engine)) ?? engines.FirstOrDefault(x => EngineModel.SameKey(x.Name, v.Engine));
+                    entry.Result.Engine = engine != null ? engine.Id : "";
+                    complete = engine != null;
+                }
+                if (v.CarClass.Length > 0)
+                {
+                    var cls = classes.FirstOrDefault(x => EngineModel.SameKey(x.Id, v.CarClass)) ?? classes.FirstOrDefault(x => EngineModel.SameKey(x.Name, v.CarClass));
+                    entry.Result.CarClass = cls != null ? cls.Id : "";
+                    complete &= cls != null;
+                }
+                if (!complete) { plan.Incomplete.Add(DisplayName(v.Name, v.Id, "?")); }
+                plan.Vehicles.Add(entry);
+            }
+            if (file.DefaultCar != null)
+            {
+                // The default car always needs a valid engine and class, so it keeps its own if those of the file do not exist here.
+                var own = list != null ? list.DefaultCar : null;
+                var result = EngineModel.Clone(file.DefaultCar);
+                var fallback = own ?? Vehicle.CreateDefaultCar();
+                var engine = engines.FirstOrDefault(x => EngineModel.SameKey(x.Id, result.Engine)) ?? engines.FirstOrDefault(x => EngineModel.SameKey(x.Name, result.Engine));
+                var cls = classes.FirstOrDefault(x => EngineModel.SameKey(x.Id, result.CarClass)) ?? classes.FirstOrDefault(x => EngineModel.SameKey(x.Name, result.CarClass));
+                if (engine == null || cls == null) { plan.Incomplete.Insert(0, fallback.Name); }
+                result.Id = fallback.Id;
+                result.Name = fallback.Name;
+                result.Engine = engine != null ? engine.Id : fallback.Engine;
+                result.CarClass = cls != null ? cls.Id : fallback.CarClass;
+                if (engine == null)
+                {
+                    EngineModel.AdjustGearbox(result, engines.FirstOrDefault(x => EngineModel.SameKey(x.Id, result.Engine)));
+                    if (result.Gearbox.Length == 0) { result.Gearbox = EngineModel.GearboxSequential; }
+                }
+                plan.DefaultCar = new ImportEntry<Vehicle> { Existing = own, Result = result };
+            }
+            return plan;
+        }
+
+        /// <summary>
+        /// Adds the entries of these sections and overwrites those with the same ID; all others stay. Existing entries keep their ID, so that all references
+        /// stay valid. The vehicles go to the list of their simulation, which is created if necessary. Without saving; must be called on the UI thread.
+        /// </summary>
+        /// <returns>The list of the imported vehicles, null without vehicles.</returns>
+        internal SimVehicleList Import(DataFile file, DataPart parts)
+        {
+            SimVehicleList list = null;
+            lock (_sync)
+            {
+                var plan = PlanImportLocked(file, parts);
+                // Engines and classes first, as the vehicles refer to them.
+                foreach (var x in plan.Engines)
+                {
+                    if (x.IsNew) { _engines.Add(x.Result); }
+                    else { EngineModel.CopyTo(x.Result, x.Existing); }
+                }
+                foreach (var x in plan.Classes)
+                {
+                    if (x.IsNew) { _classes.Insert(_classes.Count(c => c.Gain <= x.Result.Gain), x.Result); }
+                    else { EngineModel.CopyTo(x.Result, x.Existing); }
+                }
+                SortClasses();
+                if (parts.HasFlag(DataPart.Vehicles))
+                {
+                    list = FindSimListLocked(file.Simulation) ?? CreateSimListLocked(file.Simulation);
+                    foreach (var x in plan.Vehicles)
+                    {
+                        if (x.IsNew) { list.Vehicles.Add(x.Result); }
+                        else { EngineModel.CopyTo(x.Result, x.Existing); }
+                    }
+                    if (plan.DefaultCar != null) { EngineModel.CopyTo(plan.DefaultCar.Result, list.DefaultCar); }
+                }
+                RepairDefaultCarsLocked();
+            }
+            DataEdited(parts);
+            LogInfo("Data imported: " + parts + (list != null ? " (" + list.Name + ")" : ""));
+            return list;
         }
 
         /// <summary>

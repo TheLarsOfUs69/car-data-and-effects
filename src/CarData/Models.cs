@@ -1201,6 +1201,39 @@ namespace User.CarDataPlugin
             return new CarClass { Id = c.Id, Name = c.Name, Gain = c.Gain, GainOverrides = c.GainOverrides };
         }
 
+        /// <summary>Takes over all values except the ID.</summary>
+        public static void CopyTo(Vehicle from, Vehicle to)
+        {
+            to.Name = from.Name;
+            to.Engine = from.Engine;
+            to.IdleRpm = from.IdleRpm;
+            to.MaxRpm = from.MaxRpm;
+            to.Gearbox = from.Gearbox;
+            to.CarClass = from.CarClass;
+        }
+
+        /// <summary>Takes over all values except the ID.</summary>
+        public static void CopyTo(EnginePreset from, EnginePreset to)
+        {
+            to.Name = from.Name;
+            // Both depend on each other: first the cylinders, then the layout.
+            to.Cylinders = from.Cylinders;
+            to.Layout = from.Layout;
+            to.Roughness = from.Roughness;
+            to.GainIdle = from.GainIdle;
+            to.GainMaxRpm = from.GainMaxRpm;
+            to.GainLoad = from.GainLoad;
+            to.GainOverrun = from.GainOverrun;
+        }
+
+        /// <summary>Takes over all values except the ID.</summary>
+        public static void CopyTo(CarClass from, CarClass to)
+        {
+            to.Name = from.Name;
+            to.Gain = from.Gain;
+            foreach (EffectKind kind in Enum.GetValues(typeof(EffectKind))) { to.SetOverride(kind, from.GetOverride(kind)); }
+        }
+
         public static PluginSettings Clone(PluginSettings s)
         {
             s = s ?? new PluginSettings();

@@ -684,6 +684,8 @@ namespace UiTest
                 }
                 UseTheme(app.Resources, true, "#119EDA");
                 window.Width = fullWidth;
+                CheckTransfer(app, plugin, control, main, outDir, activate, sim);
+                UseTheme(app.Resources, true, "#119EDA");
                 CheckUpdate(app, plugin, control, outDir, activate, sim);
                 activate("de-DE");
                 UseTheme(app.Resources, true, "#119EDA");

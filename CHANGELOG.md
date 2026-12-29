@@ -8,6 +8,18 @@ All notable changes to this project. The version is set in `src\CarData\CarData.
 
 Every entry states whether the formulas have to be updated in ShakeIt.
 
+## [0.12.0] - 2026-12-29
+
+**ShakeIt formulas:** no change, nothing to update.
+
+### Added
+
+- **Export and import** of cars, engine presets and car classes: new buttons at the top right of these three tabs. You choose what the file contains.
+  - An import adds new entries and overwrites those with the same ID. All your other entries stay.
+  - If something would be overwritten, the popup says what and offers a backup first.
+  - Cars always go to the list of the simulation they come from, even if another one is displayed.
+  - Settings of the effects, the main switch and the manual car selection are never exported.
+
 ## [0.11.0] - 2026-12-28
 
 **ShakeIt formulas:** changed. Click "Update" once at Engine Vibration, Engine Start, Fuel Pump and Curb Rumble on the tab "Effects".

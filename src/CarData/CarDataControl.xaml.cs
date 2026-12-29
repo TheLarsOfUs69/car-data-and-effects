@@ -53,6 +53,8 @@ namespace User.CarDataPlugin
         private string _activeWarningText = "";
         private string _otherSimText = "";
         private bool _appendNewVehicle;
+        // Meanwhile, the page is not updated after every single value.
+        private bool _importing;
         private string _profileText = "";
         private string _profileWarningText = "";
         private string _groupText = "";
@@ -427,8 +429,11 @@ namespace User.CarDataPlugin
         private void Vehicles_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
             SyncItemSubscriptions();
-            SyncVehicleRows();
-            SyncVehicleChoices();
+            if (!_importing)
+            {
+                SyncVehicleRows();
+                SyncVehicleChoices();
+            }
             HandleEdit(DataPart.Vehicles);
         }
 
@@ -474,7 +479,7 @@ namespace User.CarDataPlugin
                 }
                 _lastVehicleIds[v] = v.Id ?? "";
             }
-            if (e.PropertyName == nameof(Vehicle.Id) || e.PropertyName == nameof(Vehicle.Name))
+            if (!_importing && (e.PropertyName == nameof(Vehicle.Id) || e.PropertyName == nameof(Vehicle.Name)))
             {
                 SyncVehicleChoices();
             }
@@ -540,6 +545,7 @@ namespace User.CarDataPlugin
         private void HandleEdit(DataPart part)
         {
             _pendingSave |= part;
+            if (_importing) { return; }
             _plugin.DataEdited(part);
             if (_hooked)
             {
@@ -827,6 +833,33 @@ namespace User.CarDataPlugin
             if (string.IsNullOrEmpty(id)) { return ""; }
             var choice = choices.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
             return choice != null ? choice.Name : "";
+        }
+
+        // ---------- Buttons: export and import ----------
+
+        private void Export_Click(object sender, RoutedEventArgs e)
+        {
+            Transfer.Export(this, _plugin, _displayedList, (DataPart)((FrameworkElement)sender).Tag);
+        }
+
+        private void Import_Click(object sender, RoutedEventArgs e)
+        {
+            Transfer.Import(this, _plugin, (DataPart)((FrameworkElement)sender).Tag, ApplyImport);
+        }
+
+        private void ApplyImport(DataFile file, DataPart parts)
+        {
+            SimVehicleList list;
+            _importing = true;
+            try { list = _plugin.Import(file, parts); }
+            finally { _importing = false; }
+            ShowList(list);
+            SyncVehicleChoices();
+            SortVehicleRows();
+            // A default car may have changed as well.
+            _pendingSave |= parts | DataPart.Vehicles;
+            FlushSave();
+            RefreshLiveUi();
         }
 
         // ---------- Buttons: vehicles ----------

@@ -45,11 +45,12 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 
 ## Styleguide
 
-- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.10.0**. `src\CarData\Style` contains the unchanged copies of its
+- The look is based on `C:\Users\Lars\DEV\simhub-styleguide` version **1.12.0**. `src\CarData\Style` contains the unchanged copies of its
   `components` (only the namespace differs); own styles are in `CarDataControl.xaml`.
 - Check the pictures of the UI test after every change of the look: dark, light, narrow, English and German.
 - Deliberate deviations: the main switch in the status card has the text "Enabled" or "Disabled" (German "Aktiv", "Inaktiv"); the active simulation has no game controller in
-  the drop-down list, as the status card shows it.
+  the drop-down list, as the status card shows it. The buttons for import and export are at the top right of the card, to the right of the "+" button, not below the
+  list; this is an exception of this plugin and does not go into the styleguide.
 
 ## Fixed decisions
 
@@ -94,5 +95,9 @@ Maintain the versions independently; the user only decides when `1.0.0` is reach
 - The new-car popup opens only with `GameRunning`, ignition on and `EngineStarted = 1`; stalling does not close it.
 - The same popup asks for missing data of the active, detected car, only for the missing fields and without a preselection; existing data is never
   changed. Switch "Missing Data" (default on, for all sims); new cars are always asked for. RPM values that are not plausible are never saved.
+- Export and import (`DataFile.cs`, `Transfer.cs`): an import merges, it never deletes. Same ID = overwritten, existing entries keep the spelling of their ID. Cars go
+  to the simulation of the file. Unknown engines and classes stay blank and are named; a default car keeps its own. Never export settings, main switch or manual selection.
+  Raise `Format` only if older versions would misunderstand the file. At first, only the section of the tab is checked; only the export on the tab "Cars" checks all
+  sections (deviation from the styleguide).
 - High idle values of race cars (about 1900-2000 RPM) are correct.
 - Hybrids in LMU have low priority.

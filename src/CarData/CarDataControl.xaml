@@ -13,6 +13,30 @@
             <BooleanToVisibilityConverter x:Key="BoolToVis" />
             <loc:NumberTextConverter x:Key="NumberText" />
 
+            <!-- Symbol and text of the buttons for import and export; the text is the content of the button -->
+            <DataTemplate x:Key="ImportLabel">
+                <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource LineIcon}" Data="{StaticResource ImportIcon}" Margin="0,0,9,0" />
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate x:Key="ExportLabel">
+                <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource LineIcon}" Data="{StaticResource ExportIcon}" Margin="0,0,9,0" />
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DataTemplate>
+            <Style x:Key="ImportButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="ContentTemplate" Value="{StaticResource ImportLabel}" />
+                <Setter Property="ToolTip" Value="{loc:Loc UI_Import_Tooltip}" />
+                <Setter Property="Width" Value="118" />
+                <Setter Property="Margin" Value="8,0,0,0" />
+            </Style>
+            <Style x:Key="ExportButton" TargetType="Button" BasedOn="{StaticResource ImportButton}">
+                <Setter Property="ContentTemplate" Value="{StaticResource ExportLabel}" />
+                <Setter Property="ToolTip" Value="{loc:Loc UI_Export_Tooltip}" />
+            </Style>
+
             <!-- Live value: semi-bold text below its small label -->
             <Style x:Key="LiveValue" TargetType="TextBlock">
                 <Setter Property="FontWeight" Value="SemiBold" />
@@ -247,7 +271,11 @@
                 <ScrollViewer Style="{StaticResource Page}">
                     <loc:Card Icon="&#xE804;" Header="{loc:Loc UI_Tab_Vehicles}" Info="{loc:Loc UI_Vehicles_AssignmentHint}" VerticalAlignment="Top">
                         <loc:Card.Actions>
-                            <Button Style="{StaticResource Accent}" Click="AddVehicle_Click" Content="{loc:Loc UI_Vehicles_AddButton}" IsEnabled="{Binding DisplayedList.HasSimulation}" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource Accent}" Click="AddVehicle_Click" Content="{loc:Loc UI_Vehicles_AddButton}" IsEnabled="{Binding DisplayedList.HasSimulation}" />
+                                <Button Style="{StaticResource ImportButton}" Click="Import_Click" Content="{loc:Loc UI_Import}" Tag="{x:Static loc:DataPart.Vehicles}" />
+                                <Button Style="{StaticResource ExportButton}" Click="Export_Click" Content="{loc:Loc UI_Export}" Tag="{x:Static loc:DataPart.Vehicles}" IsEnabled="{Binding DisplayedList.HasSimulation}" />
+                            </StackPanel>
                         </loc:Card.Actions>
                         <StackPanel>
                             <!-- Simulation whose list is displayed, and the selection that belongs to this list -->
@@ -341,7 +369,13 @@
             <TabItem Header="{loc:Loc UI_Tab_Engines}" Tag="&#xEC4A;">
                 <ScrollViewer Style="{StaticResource Page}">
                     <loc:Card Icon="&#xEC4A;" Header="{loc:Loc UI_Tab_Engines}" Info="{loc:Loc UI_Engines_Hint}" VerticalAlignment="Top">
-                        <loc:Card.Actions><Button Style="{StaticResource Accent}" Click="AddEngine_Click" Content="{loc:Loc UI_Engines_AddButton}" /></loc:Card.Actions>
+                        <loc:Card.Actions>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource Accent}" Click="AddEngine_Click" Content="{loc:Loc UI_Engines_AddButton}" />
+                                <Button Style="{StaticResource ImportButton}" Click="Import_Click" Content="{loc:Loc UI_Import}" Tag="{x:Static loc:DataPart.Engines}" />
+                                <Button Style="{StaticResource ExportButton}" Click="Export_Click" Content="{loc:Loc UI_Export}" Tag="{x:Static loc:DataPart.Engines}" />
+                            </StackPanel>
+                        </loc:Card.Actions>
                         <StackPanel>
                             <loc:WideTable Columns="80,120*,72,70,82,88,100,80,110">
                                 <StackPanel>
@@ -399,7 +433,13 @@
             <TabItem Header="{loc:Loc UI_Tab_Classes}" Tag="&#xE8EC;">
                 <ScrollViewer Style="{StaticResource Page}">
                     <loc:Card Icon="&#xE8EC;" Header="{loc:Loc UI_Tab_Classes}" Info="{loc:Loc UI_Classes_Hint}" VerticalAlignment="Top">
-                        <loc:Card.Actions><Button Style="{StaticResource Accent}" Click="AddClass_Click" Content="{loc:Loc UI_Classes_AddButton}" /></loc:Card.Actions>
+                        <loc:Card.Actions>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource Accent}" Click="AddClass_Click" Content="{loc:Loc UI_Classes_AddButton}" />
+                                <Button Style="{StaticResource ImportButton}" Click="Import_Click" Content="{loc:Loc UI_Import}" Tag="{x:Static loc:DataPart.Classes}" />
+                                <Button Style="{StaticResource ExportButton}" Click="Export_Click" Content="{loc:Loc UI_Export}" Tag="{x:Static loc:DataPart.Classes}" />
+                            </StackPanel>
+                        </loc:Card.Actions>
                         <StackPanel>
                             <loc:WideTable Columns="180,160*,110">
                                 <StackPanel>

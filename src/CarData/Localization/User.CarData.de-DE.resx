@@ -840,6 +840,76 @@ Auch ein Wert, der beim Fahren immer 0 bleibt, kann fehlen. Road Vibration und G
   <data name="Status_WarnNoEngine" xml:space="preserve">
     <value>Dem Fahrzeug ist kein gültiger Motor zugeordnet – bis zur Auswahl gilt der Motor des Standardfahrzeugs.</value>
   </data>
+  <!-- Export and import -->
+  <data name="UI_Import" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="UI_Import_Tooltip" xml:space="preserve">
+    <value>Fahrzeuge, Motor-Presets und Fahrzeugklassen aus einer Datei importieren. Deine übrigen Einträge bleiben erhalten.</value>
+  </data>
+  <data name="UI_Import_Title" xml:space="preserve">
+    <value>Daten importieren</value>
+  </data>
+  <data name="UI_Import_Message" xml:space="preserve">
+    <value>Wähle aus, was aus der Datei importiert wird. Neue Einträge kommen dazu, Einträge mit gleicher ID werden überschrieben, alle anderen bleiben.</value>
+  </data>
+  <data name="UI_Import_WarnReplace" xml:space="preserve">
+    <value>Vorhandene Einträge werden überschrieben: {list}. Ein Backup wird empfohlen.</value>
+  </data>
+  <data name="UI_Import_Incomplete" xml:space="preserve">
+    <value>Motor-Preset oder Klasse dieser Fahrzeuge gibt es hier nicht. Bitte prüfe sie nach dem Import: {cars}</value>
+  </data>
+  <data name="UI_Import_BackupFailed" xml:space="preserve">
+    <value>Das Backup konnte nicht gespeichert werden. Es wurde nichts importiert. {error}</value>
+  </data>
+  <data name="UI_Import_Done" xml:space="preserve">
+    <value>Der Import ist abgeschlossen:</value>
+  </data>
+  <data name="UI_Import_DoneLine" xml:space="preserve">
+    <value>{section}: {added} hinzugefügt, {changed} überschrieben</value>
+  </data>
+  <data name="UI_Import_BackupPath" xml:space="preserve">
+    <value>Backup: {path}</value>
+  </data>
+  <data name="UI_Import_Failed" xml:space="preserve">
+    <value>Die Datei konnte nicht importiert werden. Es wurde nichts geändert. {error}</value>
+  </data>
+  <data name="UI_Import_Damaged" xml:space="preserve">
+    <value>Sie ist beschädigt oder enthält ungültige Werte.</value>
+  </data>
+  <data name="UI_Import_Foreign" xml:space="preserve">
+    <value>Sie enthält keine Daten dieses Plugins.</value>
+  </data>
+  <data name="UI_Import_Newer" xml:space="preserve">
+    <value>Sie stammt aus einer neueren Version des Plugins. Bitte aktualisiere zuerst das Plugin.</value>
+  </data>
+  <data name="UI_Export" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="UI_Export_Tooltip" xml:space="preserve">
+    <value>Fahrzeuge, Motor-Presets und Fahrzeugklassen in einer Datei speichern.</value>
+  </data>
+  <data name="UI_Export_Title" xml:space="preserve">
+    <value>Daten exportieren</value>
+  </data>
+  <data name="UI_Export_Message" xml:space="preserve">
+    <value>Wähle aus, was die Datei enthalten soll. Das Standardfahrzeug gehört zu den Fahrzeugen. Nutzen deine Fahrzeuge eigene Motor-Presets oder Klassen, exportiere diese mit.</value>
+  </data>
+  <data name="UI_Export_Failed" xml:space="preserve">
+    <value>Die Datei konnte nicht gespeichert werden. {error}</value>
+  </data>
+  <data name="UI_Transfer_Cars" xml:space="preserve">
+    <value>Fahrzeuge: {sim}</value>
+  </data>
+  <data name="UI_Transfer_Backup" xml:space="preserve">
+    <value>Aktuelle Daten vorher sichern</value>
+  </data>
+  <data name="UI_Transfer_BackupName" xml:space="preserve">
+    <value>Backup {date}</value>
+  </data>
+  <data name="UI_Transfer_FileType" xml:space="preserve">
+    <value>Fahrzeugdaten</value>
+  </data>
   <data name="Status_RangeWarning" xml:space="preserve">
     <value>Hinweis: {effect} liegt außerhalb des empfohlenen Shaker-Bereichs von 20–80 Hz. Die Formel begrenzt die Ausgabe weiterhin auf {min}–{max} Hz.</value>
   </data>

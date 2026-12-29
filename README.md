@@ -4,7 +4,7 @@ SimHub plugin (`User.CarData.dll`) that manages car and engine data, exposes it 
 properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shakers**.
 
 - **Cars, Engine Presets, Car Classes:** maintain cars (ID, name, engine, idle, max RPM, car class),
-  engine presets and car classes. Everything is saved automatically.
+  engine presets and car classes. Everything is saved automatically and can be exported and imported.
 - **Effects:** set the frequency range (default 20-80 Hz) and create engine vibration, engine start, gear shift, fuel pump,
   road vibration and curb rumble in ShakeIt with one click each.
 - **Current Data:** live values of all SimHub properties of the plugin.
@@ -143,6 +143,24 @@ Renaming an ID automatically updates the references in cars, default cars and ma
 engine or class clears the affected references, deleting a car clears the manual selection. A default car always keeps a valid engine and class: if its
 own is deleted, it gets the inline 6-cylinder or track, or else the first entry of the list.
 Engine presets and car classes are shared by all simulations, so renaming and deleting them affects all lists.
+
+### Export and Import
+
+The buttons **Import** and **Export** are at the top right of the tabs "Cars", "Engine Presets" and "Car Classes". A popup asks for the sections of the file. At
+first, only the one of the tab is checked; for an export on the tab "Cars", all of them are:
+
+- **Cars** of the displayed simulation, including its default car. If they use engine presets or classes of your own, export these as well.
+- **Engine presets** and **car classes**, the classes including their overrides.
+
+Settings of the effects, the main switch and the manual car selection are never exported.
+
+- **An import merges:** new entries are added, entries with the same ID are overwritten, all others stay. IDs are compared ignoring case.
+- Cars always go to the list of the simulation they come from; the list is created if necessary and then displayed.
+- If the engine preset or class of a car exists neither in the plugin nor in the imported sections, the field stays blank and the popup names the car. The default car
+  keeps its own engine or class in this case.
+- If existing entries would get other values, the popup shows how many and offers a **backup** of the engine presets, the classes and the cars of this
+  simulation. It has the same format as an export: importing it restores the old values, but entries added since then stay.
+- The file is checked completely first. If it is damaged, from another plugin or from a newer version, nothing is changed.
 
 ### Effects
 
@@ -488,6 +506,8 @@ header of copied formulas. The changes of every version are listed in [CHANGELOG
 | `FormulaGenerator.cs` | loads the formula templates, sets version and timestamp, compares formulas |
 | `ShakeItEffects.cs` | sets up the effects in ShakeIt and controls the gain of their groups |
 | `CarDataControl.xaml(.cs)` | settings page, auto-save |
+| `DataFile.cs` | format and checks of exported files, plan of an import |
+| `Transfer.cs` | popups and file dialogs of the export and import |
 | `Style\*` | look of the settings page and the popup, copied from the styleguide (see `AGENTS.md`) |
 | `NewVehiclePopup.xaml(.cs)` | topmost popup for newly detected, unknown sim cars and for missing data |
 | `Templates\*.js` | ES5 formulas of the effects (`gain-formula.js` and `frequency-formula.js` belong to the engine vibration) |

@@ -840,6 +840,76 @@ A value that always stays at 0 while driving may also be missing. Road Vibration
   <data name="Status_WarnNoEngine" xml:space="preserve">
     <value>No valid engine is assigned to the car – until one is selected, the engine of the default car applies.</value>
   </data>
+  <!-- Export and import -->
+  <data name="UI_Import" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="UI_Import_Tooltip" xml:space="preserve">
+    <value>Import cars, engine presets and car classes from a file. Your other entries stay.</value>
+  </data>
+  <data name="UI_Import_Title" xml:space="preserve">
+    <value>Import Data</value>
+  </data>
+  <data name="UI_Import_Message" xml:space="preserve">
+    <value>Select what is imported from the file. New entries are added, entries with the same ID are overwritten, all others stay.</value>
+  </data>
+  <data name="UI_Import_WarnReplace" xml:space="preserve">
+    <value>Existing entries will be overwritten: {list}. A backup is recommended.</value>
+  </data>
+  <data name="UI_Import_Incomplete" xml:space="preserve">
+    <value>The engine preset or class of these cars does not exist here. Please check them after the import: {cars}</value>
+  </data>
+  <data name="UI_Import_BackupFailed" xml:space="preserve">
+    <value>The backup could not be saved. Nothing was imported. {error}</value>
+  </data>
+  <data name="UI_Import_Done" xml:space="preserve">
+    <value>The import is complete:</value>
+  </data>
+  <data name="UI_Import_DoneLine" xml:space="preserve">
+    <value>{section}: {added} added, {changed} overwritten</value>
+  </data>
+  <data name="UI_Import_BackupPath" xml:space="preserve">
+    <value>Backup: {path}</value>
+  </data>
+  <data name="UI_Import_Failed" xml:space="preserve">
+    <value>The file could not be imported. Nothing was changed. {error}</value>
+  </data>
+  <data name="UI_Import_Damaged" xml:space="preserve">
+    <value>It is damaged or contains invalid values.</value>
+  </data>
+  <data name="UI_Import_Foreign" xml:space="preserve">
+    <value>It does not contain data of this plugin.</value>
+  </data>
+  <data name="UI_Import_Newer" xml:space="preserve">
+    <value>It comes from a newer version of the plugin. Please update the plugin first.</value>
+  </data>
+  <data name="UI_Export" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="UI_Export_Tooltip" xml:space="preserve">
+    <value>Save cars, engine presets and car classes to a file.</value>
+  </data>
+  <data name="UI_Export_Title" xml:space="preserve">
+    <value>Export Data</value>
+  </data>
+  <data name="UI_Export_Message" xml:space="preserve">
+    <value>Select what the file should contain. The default car belongs to the cars. If your cars use engine presets or classes of your own, export these as well.</value>
+  </data>
+  <data name="UI_Export_Failed" xml:space="preserve">
+    <value>The file could not be saved. {error}</value>
+  </data>
+  <data name="UI_Transfer_Cars" xml:space="preserve">
+    <value>Cars: {sim}</value>
+  </data>
+  <data name="UI_Transfer_Backup" xml:space="preserve">
+    <value>Back up the current data first</value>
+  </data>
+  <data name="UI_Transfer_BackupName" xml:space="preserve">
+    <value>Backup {date}</value>
+  </data>
+  <data name="UI_Transfer_FileType" xml:space="preserve">
+    <value>Car data</value>
+  </data>
   <data name="Status_RangeWarning" xml:space="preserve">
     <value>Note: {effect} is outside the recommended shaker range of 20–80 Hz. The formula still limits the output to {min}–{max} Hz.</value>
   </data>
