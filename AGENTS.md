@@ -14,6 +14,7 @@ SimHub plugin (`User.CarData.dll`, C#/WPF, net48) with two ShakeIt formulas. See
 4. Run `tools\update-data.ps1` before every commit, so that `data` contains the current vehicles and engines.
 5. Run `tools\screenshots.ps1` only when the user has approved an upload, directly before its commit, and check the pictures. They show the current ACE data
    with the Audi RS 3 as the active car, and the completed popup for a new car. Only in the theme and accent color selected in SimHub, no light picture. At most 4 thumbnails per row in the README; long lists may run out of the picture.
+   The script also creates the gallery `docs\index.html` and links the thumbnails to it (`tools\gallery.ps1`); never edit it by hand.
 
 Never overwrite the user's live data in `PluginsData\Common` or their edits to the installed language files without a backup.
 

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!-- Created by tools\gallery.ps1, do not edit -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Data &amp; Effects – SimHub Plugin</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px; background: #1e1e1e; color: #eee; font: 15px "Segoe UI", system-ui, sans-serif; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 6px; }
+  header a { color: #4fb3e8; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 24px; }
+  main a { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid #3a3a3a; border-radius: 10px; background: #282828; color: inherit; text-decoration: none; }
+  main a:hover, main a:focus-visible { border-color: #4fb3e8; outline: none; }
+  main img { width: 100%; height: 180px; object-fit: contain; }
+  main span { text-align: center; }
+  dialog { border: 0; padding: 0; margin: auto; background: none; color: #eee; max-width: 100vw; max-height: 100vh; }
+  dialog::backdrop { background: rgba(0, 0, 0, .85); }
+  dialog img { display: block; max-width: calc(100vw - 140px); max-height: calc(100vh - 90px); border-radius: 8px; }
+  dialog p { margin: 12px 0 0; text-align: center; }
+  dialog button { position: fixed; border: 0; background: none; color: #eee; font-size: 34px; line-height: 1; padding: 14px; cursor: pointer; opacity: .7; }
+  dialog button:hover, dialog button:focus-visible { opacity: 1; }
+  #prev { left: 8px; top: calc(50% - 31px); } #next { right: 8px; top: calc(50% - 31px); } #close { right: 8px; top: 4px; }
+</style>
+</head>
+<body>
+<header><h1>Car Data &amp; Effects – SimHub Plugin</h1><a href="https://github.com/TheLarsOfUs69/car-data-and-effects">Back to the project on GitHub</a></header>
+<main>
+    <a href="#cars" id="thumb-cars"><img src="screenshots/cars.png" alt="Cars"><span>Cars</span></a>
+    <a href="#engine-presets" id="thumb-engine-presets"><img src="screenshots/engine-presets.png" alt="Engine Presets"><span>Engine Presets</span></a>
+    <a href="#car-classes" id="thumb-car-classes"><img src="screenshots/car-classes.png" alt="Car Classes"><span>Car Classes</span></a>
+    <a href="#effects" id="thumb-effects"><img src="screenshots/effects.png" alt="Effects"><span>Effects</span></a>
+    <a href="#popup-new-car" id="thumb-popup-new-car"><img src="screenshots/popup-new-car.png" alt="Popup for a new car"><span>Popup for a new car</span></a>
+    <a href="#current-data" id="thumb-current-data"><img src="screenshots/current-data.png" alt="Current Data"><span>Current Data</span></a>
+    <a href="#about" id="thumb-about"><img src="screenshots/about.png" alt="About"><span>About</span></a>
+</main>
+<dialog id="viewer" aria-label="Enlarged picture">
+  <img id="large" alt=""><p id="caption"></p>
+  <button id="prev" aria-label="Previous picture">&#8249;</button><button id="next" aria-label="Next picture">&#8250;</button><button id="close" aria-label="Close">&#215;</button>
+</dialog>
+<script>
+  const thumbs = [...document.querySelectorAll('main a')], viewer = document.getElementById('viewer'), large = document.getElementById('large');
+  let current = -1;
+  function show(index) {
+    current = (index + thumbs.length) % thumbs.length;
+    const image = thumbs[current].querySelector('img');
+    large.src = image.src; large.alt = image.alt;
+    document.getElementById('caption').textContent = image.alt;
+    history.replaceState(null, '', thumbs[current].hash);
+    if (!viewer.open) { viewer.showModal(); }
+  }
+  // The address of the page may name a picture, as in the links of the README.
+  function open() {
+    const index = thumbs.findIndex(t => t.hash === location.hash);
+    if (index >= 0) { show(index); }
+  }
+  thumbs.forEach((t, i) => t.addEventListener('click', e => { e.preventDefault(); show(i); }));
+  document.getElementById('prev').onclick = () => show(current - 1);
+  document.getElementById('next').onclick = () => show(current + 1);
+  document.getElementById('close').onclick = () => viewer.close();
+  viewer.addEventListener('click', e => { if (e.target === viewer) { viewer.close(); } });
+  viewer.addEventListener('close', () => history.replaceState(null, '', location.pathname + location.search));
+  document.addEventListener('keydown', e => {
+    if (!viewer.open) { return; }
+    if (e.key === 'ArrowLeft') { show(current - 1); }
+    if (e.key === 'ArrowRight') { show(current + 1); }
+  });
+  window.addEventListener('hashchange', open);
+  open();
+</script>
+</body>
+</html>

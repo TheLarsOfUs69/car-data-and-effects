@@ -15,13 +15,13 @@ properties (`CarData.*`) and sets up the matching effects in **ShakeIt Bass Shak
 
 ## Screenshots
 
-Click a picture to enlarge it.
+Click a picture to enlarge it in the gallery.
 
 | Cars | Engine Presets | Car Classes | Effects |
 | :---: | :---: | :---: | :---: |
-| <a href="docs/screenshots/cars.png"><img src="docs/screenshots/cars.png" width="210" alt="Cars"></a> | <a href="docs/screenshots/engine-presets.png"><img src="docs/screenshots/engine-presets.png" width="210" alt="Engine Presets"></a> | <a href="docs/screenshots/car-classes.png"><img src="docs/screenshots/car-classes.png" width="210" alt="Car Classes"></a> | <a href="docs/screenshots/effects.png"><img src="docs/screenshots/effects.png" width="210" alt="Effects"></a> |
+| <a href="https://thelarsofus69.github.io/car-data-and-effects/#cars"><img src="docs/screenshots/cars.png" width="210" alt="Cars"></a> | <a href="https://thelarsofus69.github.io/car-data-and-effects/#engine-presets"><img src="docs/screenshots/engine-presets.png" width="210" alt="Engine Presets"></a> | <a href="https://thelarsofus69.github.io/car-data-and-effects/#car-classes"><img src="docs/screenshots/car-classes.png" width="210" alt="Car Classes"></a> | <a href="https://thelarsofus69.github.io/car-data-and-effects/#effects"><img src="docs/screenshots/effects.png" width="210" alt="Effects"></a> |
 | **New Car Detected** | **Current Data** | **About** | |
-| <a href="docs/screenshots/popup-new-car.png"><img src="docs/screenshots/popup-new-car.png" width="210" alt="Popup for a new car"></a> | <a href="docs/screenshots/current-data.png"><img src="docs/screenshots/current-data.png" width="210" alt="Current Data"></a> | <a href="docs/screenshots/about.png"><img src="docs/screenshots/about.png" width="210" alt="About"></a> | |
+| <a href="https://thelarsofus69.github.io/car-data-and-effects/#popup-new-car"><img src="docs/screenshots/popup-new-car.png" width="210" alt="Popup for a new car"></a> | <a href="https://thelarsofus69.github.io/car-data-and-effects/#current-data"><img src="docs/screenshots/current-data.png" width="210" alt="Current Data"></a> | <a href="https://thelarsofus69.github.io/car-data-and-effects/#about"><img src="docs/screenshots/about.png" width="210" alt="About"></a> | |
 
 ---
 
@@ -473,7 +473,8 @@ Run in PowerShell from the project folder, e.g. `powershell -ExecutionPolicy Byp
 | `tools\test.ps1` | builds the plugin and runs all tests; SimHub is not changed. `-Only LogicTest,UiTest` runs only these, `-IfChanged` skips them if exactly this state has already passed all tests |
 | `tools\install.ps1` | installs the built plugin and restarts SimHub, even if a sim is running (effects and dashboards pause briefly) |
 | `tools\release.ps1` | publishes the pushed state as a GitHub release with tag and ZIP, tests it only if that has not been done yet |
-| `tools\screenshots.ps1` | creates the pictures of this README in `docs\screenshots` with the current data; SimHub is not changed |
+| `tools\screenshots.ps1` | creates the pictures of this README in `docs\screenshots` with the current data and then runs `gallery.ps1`; SimHub is not changed |
+| `tools\gallery.ps1` | creates the gallery `docs\index.html` (GitHub Pages) from the thumbnails of this README and links them to it |
 | `tools\update-data.ps1` | copies the current cars, engines, classes and settings from SimHub to `data` |
 
 The plugin updates its language files itself. `tools\install.ps1 -UpdateLanguages` also replaces edited ones, after a backup.
@@ -492,7 +493,7 @@ header of copied formulas. The changes of every version are listed in [CHANGELOG
 | `tests\FormulaTest` | all formulas, including a comparison with the tuned originals in `reference` |
 | `tests\ShakeItTest` | setting up the effects with the real ShakeIt classes, including an in-memory copy of the installed profiles |
 | `tests\UiTest` | settings page and popup, with screenshots in `tests\UiTest\bin\shots` |
-| `docs\screenshots` | pictures of this README |
+| `docs` | gallery, published with GitHub Pages; the pictures of it and of this README are in `docs\screenshots` |
 | `data` | snapshot of the SimHub data; to restore, close SimHub and copy the files to `PluginsData\Common` |
 
 ### Source files

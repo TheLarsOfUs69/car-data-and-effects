@@ -10,3 +10,4 @@ New-Item -ItemType Directory $out -Force | Out-Null
 dotnet run --project "$root\tests\UiTest" -c Release "-p:SimHubPath=$SimHubPath" -- --screenshots "$SimHubPath\PluginsData\Common" $out
 if ($LASTEXITCODE) { throw 'The pictures could not be created.' }
 Write-Host "Pictures saved in $out"
+& "$PSScriptRoot\gallery.ps1"

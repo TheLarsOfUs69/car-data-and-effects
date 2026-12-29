@@ -10,7 +10,7 @@ $stamp = "$root\bin\tested.txt"
 
 # All files known to Git and new ones, except those without an effect on plugin and tests: a file of a new kind counts until it is excluded here.
 function Get-SourceFingerprint {
-    $without = '^(docs|data|drafts)/|^(?!CHANGELOG)[^/]+\.md$|^\.git|^tools/(install|release|screenshots|update-data|pack-goveetest)\.ps1$'
+    $without = '^(docs|data|drafts)/|^(?!CHANGELOG)[^/]+\.md$|^\.git|^tools/(install|release|screenshots|gallery|update-data|pack-goveetest)\.ps1$'
     $files = git -C $root -c core.quotepath=off ls-files --cached --others --exclude-standard
     if ($LASTEXITCODE -or -not $files) { return '' }
     $lines = @("SimHub $((Get-Item "$SimHubPath\SimHubWPF.exe" -ErrorAction SilentlyContinue).VersionInfo.FileVersion)")
